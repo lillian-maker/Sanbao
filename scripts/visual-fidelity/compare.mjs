@@ -31,62 +31,90 @@ function decodePng(buffer) {
   const channels = colorType === 6 ? 4 : 3
   const raw = inflateSync(Buffer.concat(idat))
   const stride = width * channels
-  const out = Buffer.alloc(width * height * 3)
-  let prev = Buffer.alloc(stride)
+  const stridePlus1 = stride + 1
+  const out = new Uint8Array(width * height * 3)
+  let prev = new Uint8Array(stride)
+  let cur = new Uint8Array(stride)
   for (let y = 0; y < height; y += 1) {
-    const filter = raw[y * (stride + 1)]
-    const line = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1))
-    const cur = Buffer.alloc(stride)
-    for (let i = 0; i < stride; i += 1) {
-      const a = i >= channels ? cur[i - channels] : 0
-      const b = prev[i]
-      const c = i >= channels ? prev[i - channels] : 0
-      let v = line[i]
-      if (filter === 1) v += a
-      else if (filter === 2) v += b
-      else if (filter === 3) v += (a + b) >> 1
-      else if (filter === 4) {
+    const rowIn = y * stridePlus1 + 1
+    const filter = raw[rowIn - 1]
+    if (filter === 0) {
+      cur.set(raw.subarray(rowIn, rowIn + stride))
+    } else if (filter === 1) {
+      for (let i = 0; i < channels; i += 1) cur[i] = raw[rowIn + i]
+      for (let i = channels; i < stride; i += 1) cur[i] = (raw[rowIn + i] + cur[i - channels]) & 0xff
+    } else if (filter === 2) {
+      for (let i = 0; i < stride; i += 1) cur[i] = (raw[rowIn + i] + prev[i]) & 0xff
+    } else if (filter === 3) {
+      for (let i = 0; i < channels; i += 1) cur[i] = (raw[rowIn + i] + (prev[i] >> 1)) & 0xff
+      for (let i = channels; i < stride; i += 1) cur[i] = (raw[rowIn + i] + ((cur[i - channels] + prev[i]) >> 1)) & 0xff
+    } else if (filter === 4) {
+      for (let i = 0; i < channels; i += 1) cur[i] = (raw[rowIn + i] + prev[i]) & 0xff
+      for (let i = channels; i < stride; i += 1) {
+        const a = cur[i - channels]
+        const b = prev[i]
+        const c = prev[i - channels]
         const p = a + b - c
-        const pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c)
-        v += (pa <= pb && pa <= pc) ? a : (pb <= pc ? b : c)
+        const pa = p >= a ? p - a : a - p
+        const pb = p >= b ? p - b : b - p
+        const pc = p >= c ? p - c : c - p
+        const pr = (pa <= pb && pa <= pc) ? a : (pb <= pc ? b : c)
+        cur[i] = (raw[rowIn + i] + pr) & 0xff
       }
-      cur[i] = v & 0xff
+    } else {
+      cur.set(raw.subarray(rowIn, rowIn + stride))
     }
-    for (let x = 0; x < width; x += 1) {
-      out[(y * width + x) * 3] = cur[x * channels]
-      out[(y * width + x) * 3 + 1] = cur[x * channels + 1]
-      out[(y * width + x) * 3 + 2] = cur[x * channels + 2]
+    const outRow = y * width * 3
+    if (channels === 3) {
+      out.set(cur, outRow)
+    } else {
+      for (let x = 0, s = 0, d = outRow; x < width; x += 1, s += 4, d += 3) {
+        out[d] = cur[s]
+        out[d + 1] = cur[s + 1]
+        out[d + 2] = cur[s + 2]
+      }
     }
+    const tmp = prev
     prev = cur
+    cur = tmp
   }
   return { width, height, pixels: out }
 }
 
 function sampleRegions({ width, height, pixels }, grid = Number(process.env.VF_GRID ?? 4)) {
   const regions = []
+  const counts = new Uint32Array(4096)
   for (let gy = 0; gy < grid; gy += 1) {
     for (let gx = 0; gx < grid; gx += 1) {
       const x0 = Math.floor(width * gx / grid), x1 = Math.floor(width * (gx + 1) / grid)
       const y0 = Math.floor(height * gy / grid), y1 = Math.floor(height * (gy + 1) / grid)
-      const counts = new Map()
+      counts.fill(0)
       let n = 0
       let edges = 0
-      let prevKey = null
+      let prevKey = -1
+      let bestKey = -1
+      let bestCount = 0
       for (let y = y0; y < y1; y += 4) {
+        const rowBase = y * width * 3
         for (let x = x0; x < x1; x += 4) {
-          const i = (y * width + x) * 3
-          const key = `${pixels[i] >> 4},${pixels[i + 1] >> 4},${pixels[i + 2] >> 4}`
-          counts.set(key, (counts.get(key) ?? 0) + 1)
+          const i = rowBase + x * 3
+          const key = ((pixels[i] >> 4) << 8) | ((pixels[i + 1] >> 4) << 4) | (pixels[i + 2] >> 4)
+          const nextCount = counts[key] + 1
+          counts[key] = nextCount
+          if (nextCount > bestCount) {
+            bestCount = nextCount
+            bestKey = key
+          }
           n += 1
-          if (prevKey !== null && key !== prevKey) edges += 1
+          if (prevKey !== -1 && key !== prevKey) edges += 1
           prevKey = key
         }
       }
-      const dominant = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]
+      const dominantKey = bestKey === -1 ? '?' : `${bestKey >> 8},${(bestKey >> 4) & 0xf},${bestKey & 0xf}`
       regions.push({
         gx, gy,
-        dominantKey: dominant?.[0] ?? '?',
-        dominantShare: dominant ? Number((dominant[1] / n).toFixed(3)) : 0,
+        dominantKey,
+        dominantShare: bestKey !== -1 ? Number((bestCount / n).toFixed(3)) : 0,
         edgeDensity: Number((edges / n).toFixed(3)),
       })
     }

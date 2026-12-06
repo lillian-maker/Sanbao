@@ -183,7 +183,11 @@ export function mutateReviewStore(root: string, request: ReviewWriteRequest): Re
     if (reports.length > MAX_REVIEW_REPORTS) return reject('review-capacity-exceeded', '审核报告数量超出上限。')
     if (findings.length > MAX_REVIEW_FINDINGS) return reject('review-capacity-exceeded', '审核 finding 数量超出上限。')
     if (!writeEnvelope(reviewReportsPath(root), REVIEW_REPORTS_SCHEMA, reports)) return { state: 'unavailable' }
-    if (!writeEnvelope(reviewFindingsPath(root), REVIEW_FINDINGS_SCHEMA, findings)) return { state: 'unavailable' }
+    if (!writeEnvelope(reviewFindingsPath(root), REVIEW_FINDINGS_SCHEMA, findings)) {
+      // Compensating rollback: keep reports and findings consistent if the second file write fails.
+      writeEnvelope(reviewReportsPath(root), REVIEW_REPORTS_SCHEMA, current.reports)
+      return { state: 'unavailable' }
+    }
     return null
   }
 

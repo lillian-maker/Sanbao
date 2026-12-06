@@ -179,6 +179,7 @@ export function createAutomationScheduler(deps: AutomationSchedulerDeps): Automa
   const intervalMs = deps.intervalMs ?? DEFAULT_INTERVAL_MS
   let schedulerState: AutomationSchedulerState = 'stopped'
   let timer: ReturnType<typeof setInterval> | undefined
+  let stopEpoch = 0
 
   const disarm = (): void => {
     if (timer !== undefined) clearInterval(timer)
@@ -189,12 +190,15 @@ export function createAutomationScheduler(deps: AutomationSchedulerDeps): Automa
   const finishFiring = async (firing: AutomationDueFiring): Promise<void> => {
     const execute = deps.execute
     if (execute === undefined) return
+    const startedEpoch = stopEpoch
     let result: AutomationExecutionResult
     try {
       result = await execute(firing.playbookRef)
     } catch {
       result = { ok: false, reason: 'executor-failed' }
     }
+    // Never write back to the ledger after shutdown `stop()` has already drained the root.
+    if (schedulerState === 'stopped' && stopEpoch !== startedEpoch) return
     const ledger = deps.ledger.read()
     if (ledger === null) return
     const runs = ledger.runs.map((run) => run.runId === firing.runId
@@ -271,7 +275,9 @@ export function createAutomationScheduler(deps: AutomationSchedulerDeps): Automa
     },
     stop() {
       // Criterion 4: app exit clears the timer. The persisted `nextRunAt` is left untouched so
-      // the next boot resumes from it.
+      // the next boot resumes from it. Advance `stopEpoch` so detached in-flight firings cannot
+      // mutate the ledger after shutdown drain completes.
+      stopEpoch += 1
       disarm()
       schedulerState = 'stopped'
     },

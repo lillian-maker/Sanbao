@@ -1913,3 +1913,18 @@
 - **根因类**：P-02 与 P-52 同族。仪器采样范围窄于断言；CSS px、页面 zoom、内容区 DIP 与截图像素混用。
 - **已落地机制**：`gate:sage-shell-quality`（test 段跑 `artifact-window.spec.ts` 的 slot/zoom 转换、`preview-container-layout.spec.ts` 的菜单缩放/slot 消失/关闭清理、`product-app/preview-workface.spec.tsx` 的工作面与 Tab/焦点保留）。真实原生矩阵与窗口级目标接收方证据见 [实施记录](notes/implemented/surface/2026-12-05-preview-workface-geometry.md)，它是独立验收，不冒充自动 gate 覆盖。
 - **下一版默认动作**：跨 renderer 与原生视图的布局先统一坐标。目标 hit-test、完整可见矩形、窗口级事件与实际动作结果必须对应同一控件；不得仅凭 isTrusted、renderer 有事件或退出码 0 判绿。
+
+## P-88 · 跨进程与跨模块隐式状态机竞态：自锁、未回滚事务与热重启自砖
+
+- **症状**：OIDC token 刷新成功后误发 `identity-lost` 自锁业务路由；MCP 重启跳过 `root-lock.json` 与 Host 清理致二次启动永久拒启；SQLite 写事务抛错漏 `rollback()` 锁死全库；草稿超时进入 `unknown` 被 `settleAttempt` 拒收；并发 `resume()` 与双文件存储写失败导致重复派发或磁盘分裂。
+- **根因类**：P-08 同族。多个状态变量（`TokenVault`/`DeviceAuthFacade`、`RootLock`/`Host`、`draft`/`attempt`、`reports`/`findings`）分散在独立模块靠口头约定同步，缺少统一状态机不变量与形式化穷举验证。
+- **已落地机制**：`gate:sage-shell-quality`（test 段跑 `tla-state-machine-regressions.spec.ts` 覆盖全部 P0/P1 并发与回滚反例），以及四套可执行 TLA+/TLC 形式化模型（[TLA+ 形式化模型说明](formal/tla/README.md) 与 [ADR-0628](adr/ADR-0628.md)）。
+- **下一版默认动作**：凡引入跨进程锁、鉴权租约、长会话队列或双文件落盘的状态转换，先列出所有失败/重启/并发交错分支，再在单测和对应 TLA+ 规约里固定不变量与反例回归。
+
+## P-89 · 门禁隐性遍历拖慢与孤儿进程树泄漏
+
+- **症状**：`sage-gate-scope-selftest` 单项耗时 250 s（漏列 22 GB `tmp/` 等 ignored 前缀做全盘扫描）；`sage-sanbao-state-matrix` 逐条拉起上千个 `git ls-files` 子进程耗时 73 s；`sage-idle-render` `finally` 仅 `SIGKILL` 父进程导致 Electron 6 进程树永久残留占用内存与调试端口。
+- **根因类**：P-02 与 P-08 同族。脚本把「进程退出码 0」当作无副作用，忽略子进程组回收与算法复杂度退化（$O(N)$ 次子进程冷启、全盘 ignored 目录递归、串行长尾门禁）。
+- **已落地机制**：`gate:sage-gate-scope-selftest`、`gate:sage-sanbao-state-matrix-selftest`、`gate:sage-idle-render`（`detached: true` + `process.kill(-pid)` 整组回收）与 `script:scripts/lib/repo-snapshot.mjs`。
+- **下一版默认动作**：新增或修改门禁与探针时，批量化 git/文件查询（单次 `git status`/`git ls-files -z`），任何派生 Electron/子进程树的探针必须使用独立进程组并在 `finally` 中整组回收。
+

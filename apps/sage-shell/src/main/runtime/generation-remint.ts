@@ -163,21 +163,30 @@ async function resealGenerationAttestation(input: {
 }): Promise<string | undefined> {
   const source = readSourceAttestation(input.profileDir)
   if (source === undefined) return undefined
+  const stagingDir = join(input.profileDir, `.reseal-${randomUUID()}`)
   try {
-    await rm(join(input.profileDir, RUNTIME_ARTIFACT_ATTESTATION_FILE))
+    // Stage the replacement attestation in an isolated sibling dir and atomically rename it over
+    // the live file so a mid-reseal failure or crash never leaves an active generation unattested.
+    await mkdir(stagingDir, { mode: 0o700 })
     await writeRuntimeArtifactAttestation({
-      profileDir: input.profileDir,
+      profileDir: stagingDir,
       generation: input.generation,
       ownedProfileDigest: source.ownedProfileDigest,
       artifactSetDigest: source.artifactSetDigest,
       installerMetadataDigest: source.installerMetadataDigest,
     })
+    await rename(
+      join(stagingDir, RUNTIME_ARTIFACT_ATTESTATION_FILE),
+      join(input.profileDir, RUNTIME_ARTIFACT_ATTESTATION_FILE),
+    )
+    await rm(stagingDir, { recursive: true, force: true })
     const rows = await resealedRows({
       stageDir: input.profileDir,
       sourceRows: readSourceReceiptRows(input.profileDir),
     })
     return await writeResealedManifest(input.profileDir, input.generation, rows)
   } catch {
+    await rm(stagingDir, { recursive: true, force: true }).catch(() => {})
     return undefined
   }
 }

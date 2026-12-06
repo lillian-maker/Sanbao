@@ -41,33 +41,66 @@ export function probePngContent(filePath, region = {}) {
   const stride = width * bpp
   const raw = inflateSync(Buffer.concat(idatChunks))
   const pixels = new Uint8Array(height * stride)
-
-  const paeth = (a, b, c) => {
-    const p = a + b - c
-    const pa = Math.abs(p - a)
-    const pb = Math.abs(p - b)
-    const pc = Math.abs(p - c)
-    if (pa <= pb && pa <= pc) return a
-    if (pb <= pc) return b
-    return c
-  }
+  const stridePlus1 = stride + 1
 
   for (let y = 0; y < height; y++) {
-    const filter = raw[y * (stride + 1)]
-    const rowIn = y * (stride + 1) + 1
+    const rowIn = y * stridePlus1 + 1
+    const filter = raw[rowIn - 1]
     const rowOut = y * stride
-    const prevOut = (y - 1) * stride
-    for (let x = 0; x < stride; x++) {
-      const byte = raw[rowIn + x]
-      const a = x >= bpp ? pixels[rowOut + x - bpp] : 0
-      const b = y > 0 ? pixels[prevOut + x] : 0
-      const c = y > 0 && x >= bpp ? pixels[prevOut + x - bpp] : 0
-      if (filter === 0) pixels[rowOut + x] = byte
-      else if (filter === 1) pixels[rowOut + x] = (byte + a) & 0xff
-      else if (filter === 2) pixels[rowOut + x] = (byte + b) & 0xff
-      else if (filter === 3) pixels[rowOut + x] = (byte + ((a + b) >> 1)) & 0xff
-      else if (filter === 4) pixels[rowOut + x] = (byte + paeth(a, b, c)) & 0xff
-      else throw new Error(`Unknown PNG filter=${filter}`)
+    const prevOut = rowOut - stride
+    if (filter === 0) {
+      pixels.set(raw.subarray(rowIn, rowIn + stride), rowOut)
+    } else if (filter === 1) {
+      for (let x = 0; x < bpp; x++) pixels[rowOut + x] = raw[rowIn + x]
+      for (let x = bpp; x < stride; x++) {
+        pixels[rowOut + x] = (raw[rowIn + x] + pixels[rowOut + x - bpp]) & 0xff
+      }
+    } else if (filter === 2) {
+      if (y === 0) {
+        pixels.set(raw.subarray(rowIn, rowIn + stride), rowOut)
+      } else {
+        for (let x = 0; x < stride; x++) {
+          pixels[rowOut + x] = (raw[rowIn + x] + pixels[prevOut + x]) & 0xff
+        }
+      }
+    } else if (filter === 3) {
+      if (y === 0) {
+        for (let x = 0; x < bpp; x++) pixels[rowOut + x] = raw[rowIn + x]
+        for (let x = bpp; x < stride; x++) {
+          pixels[rowOut + x] = (raw[rowIn + x] + (pixels[rowOut + x - bpp] >> 1)) & 0xff
+        }
+      } else {
+        for (let x = 0; x < bpp; x++) {
+          pixels[rowOut + x] = (raw[rowIn + x] + (pixels[prevOut + x] >> 1)) & 0xff
+        }
+        for (let x = bpp; x < stride; x++) {
+          pixels[rowOut + x] = (raw[rowIn + x] + ((pixels[rowOut + x - bpp] + pixels[prevOut + x]) >> 1)) & 0xff
+        }
+      }
+    } else if (filter === 4) {
+      if (y === 0) {
+        for (let x = 0; x < bpp; x++) pixels[rowOut + x] = raw[rowIn + x]
+        for (let x = bpp; x < stride; x++) {
+          pixels[rowOut + x] = (raw[rowIn + x] + pixels[rowOut + x - bpp]) & 0xff
+        }
+      } else {
+        for (let x = 0; x < bpp; x++) {
+          pixels[rowOut + x] = (raw[rowIn + x] + pixels[prevOut + x]) & 0xff
+        }
+        for (let x = bpp; x < stride; x++) {
+          const a = pixels[rowOut + x - bpp]
+          const b = pixels[prevOut + x]
+          const c = pixels[prevOut + x - bpp]
+          const p = a + b - c
+          const pa = p >= a ? p - a : a - p
+          const pb = p >= b ? p - b : b - p
+          const pc = p >= c ? p - c : c - p
+          const pr = pa <= pb && pa <= pc ? a : (pb <= pc ? b : c)
+          pixels[rowOut + x] = (raw[rowIn + x] + pr) & 0xff
+        }
+      }
+    } else {
+      throw new Error(`Unknown PNG filter=${filter}`)
     }
   }
 
@@ -80,7 +113,8 @@ export function probePngContent(filePath, region = {}) {
   let totalPixels = 0
   let nonBlackPixels = 0
   let maxChannel = 0
-  const buckets = new Set()
+  const bucketSeen = new Uint8Array(4096)
+  let colorBuckets = 0
 
   for (let y = y0; y < y1; y += step) {
     const rowOut = y * stride
@@ -90,10 +124,14 @@ export function probePngContent(filePath, region = {}) {
       const g = pixels[idx + 1]
       const b = pixels[idx + 2]
       totalPixels++
-      const m = Math.max(r, g, b)
+      const m = r > g ? (r > b ? r : b) : (g > b ? g : b)
       if (m > maxChannel) maxChannel = m
       if (m > 12) nonBlackPixels++
-      buckets.add(((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4))
+      const bucket = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4)
+      if (bucketSeen[bucket] === 0) {
+        bucketSeen[bucket] = 1
+        colorBuckets++
+      }
     }
   }
 
@@ -106,6 +144,6 @@ export function probePngContent(filePath, region = {}) {
     nonBlackPixels,
     nonBlackRatio,
     maxChannel,
-    colorBuckets: buckets.size,
+    colorBuckets,
   }
 }

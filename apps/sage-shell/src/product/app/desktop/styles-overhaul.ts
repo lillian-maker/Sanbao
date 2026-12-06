@@ -246,11 +246,10 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .tool-results-section > ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
 .sage-desktop .tool-results-section li.tool-result-row { display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 16px 16px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-raised); min-width: 0; }
 .sage-desktop .tool-result-head { font-size: 13px; font-weight: 600; color: var(--sage-ink); padding-bottom: 8px; border-bottom: 1px solid var(--sage-divider-hairline); }
-.sage-desktop .tool-result-table { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--sage-surface); border-radius: 6px; overflow: hidden; }
+.sage-desktop .tool-result-table { width: 100%; min-width: 100%; border-collapse: collapse; font-size: 13px; background: var(--sage-surface); border-radius: 6px; overflow: hidden; }
 .sage-desktop .tool-result-table th { background: var(--sage-bubble); color: var(--sage-ink); font-weight: 600; padding: 8px 12px; }
 .sage-desktop .tool-result-table td { padding: 8px 12px; color: var(--sage-ink); }
 .sage-desktop .user-message { display: flex; flex-direction: column; align-items: flex-end; margin-bottom: 16px; }
-.sage-desktop .assistant-message { width: 100%; border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); padding: 20px 24px; }
 .sage-desktop .assistant-message table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px; }
 .sage-desktop .assistant-message th, .sage-desktop .assistant-message td { border: 1px solid var(--sage-border); padding: 8px 12px; text-align: left; }
 .sage-desktop .assistant-message th { background: var(--sage-raised); font-weight: 600; }
@@ -534,7 +533,6 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .settings-modal p { margin: 0; color: var(--sage-muted); font-size: 14px; overflow-wrap: anywhere; }
 .sage-desktop .settings-modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .sage-desktop .settings-memory-group h3 { color: var(--sage-ink); font-size: 14px; font-weight: 600; }
-.sage-desktop .settings-memory-item { display: grid; gap: 8px; }
 .sage-desktop .settings-memory-content { margin: 0; font-size: 14px; font-weight: 600; color: var(--sage-ink); overflow-wrap: anywhere; }
 .sage-desktop .settings-memory-actions { padding: 0; gap: 8px; }
 .sage-desktop .settings-memory-actions small { color: var(--sage-muted); font-size: 12px; }
@@ -573,7 +571,7 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .composer-entry[aria-expanded="true"] { border-color: var(--sage-focus); }
 .sage-desktop .composer-entry-menu { min-width: 220px; }
 .sage-desktop .composer-expert-menu { min-width: 280px; max-width: min(360px, calc(100vw - 48px)); }
-.sage-desktop .market-snapshot-grid { grid-template-columns: repeat(auto-fill, minmax(min(268px, 100%), 1fr)); gap: 16px; align-items: stretch; }
+.sage-desktop .market-snapshot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(268px, 100%), 1fr)); gap: 16px; align-items: stretch; }
 .sage-desktop .market-snapshot-card.extension-card { height: 100%; min-height: 152px; display: flex; flex-direction: column; justify-content: space-between; align-items: stretch; gap: 8px; padding: 16px; transition: border-color var(--sage-motion); }
 .sage-desktop .market-snapshot-card.extension-card:hover { border-color: var(--sage-brand-border); }
 .sage-desktop .extension-card .market-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }

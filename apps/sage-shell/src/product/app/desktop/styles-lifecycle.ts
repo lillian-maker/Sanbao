@@ -112,8 +112,6 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 
 /* Frame 13: the rail tab bar selects one section; the author display rule would otherwise win
    over the UA [hidden] rule and keep every section painted. */
-.sage-desktop .artifact-rail-tabs { flex-wrap: wrap; }
-.sage-desktop .artifact-rail-tabs [role="tab"] { min-height: 28px; padding: 4px 12px; }
 .sage-desktop .rail-section[hidden] { display: none; }
 
 /* Frames 47-49: Inbox view switch plus sub-filters; 看板 renders the same rows as a card grid. */
@@ -178,7 +176,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 /* Frame 13: two equal tabs. The artifacts count rides a pseudo-element so the tab's text
    stays exactly 产出 for the pinned rail contract. */
 .sage-desktop .artifact-rail-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; width: 100%; }
-.sage-desktop .artifact-rail-tabs [role="tab"] { display: flex; align-items: center; justify-content: center; }
+.sage-desktop .artifact-rail-tabs [role="tab"] { display: flex; align-items: center; justify-content: center; max-width: 160px; min-height: 28px; padding: 4px 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sage-desktop .artifact-rail-tabs [role="tab"][data-count]::after { content: attr(data-count); margin-left: 8px; padding: 0 8px; border-radius: 999px; background: var(--sage-overlay); color: var(--sage-muted); font-size: 11px; font-weight: 600; }
 .sage-desktop .rail-empty { padding: 12px; border: 1px dashed var(--sage-border-tertiary); border-radius: 10px; text-align: center; }
 

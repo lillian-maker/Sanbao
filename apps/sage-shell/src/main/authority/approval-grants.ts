@@ -295,23 +295,39 @@ export function createApprovalGrantHooks(deps: {
       readonly toolName: string
       readonly reason: string | null
     }): void {
+      const deliverNotice = (): void => {
+        const reason = event.reason === null || event.reason === '' ? '' : ` — ${clipNoticeText(event.reason)}`
+        deps.deliver({
+          category: 'needsAction',
+          kind: 'task',
+          title: '需要你批准',
+          body: `${clipNoticeText(event.toolName)}${reason}`,
+          deepLink: { matterRef: event.matterRef, requestId: event.requestId },
+        })
+      }
       const covered = deps.grants.covers({
         matterRef: event.matterRef,
         workspaceRoot: deps.workspaceRootOf(event.matterRef),
         toolName: event.toolName,
       })
       if (covered !== null) {
-        void deps.answer({ matterRef: event.matterRef, requestId: event.requestId, outcome: 'allowed-once', via: 'grant' })
+        // Never fire-and-forget silently: if auto-answer fails or is refused after consuming a
+        // grant, fall back to notifying the user so the approval cannot stall forever.
+        void Promise.resolve(
+          deps.answer({ matterRef: event.matterRef, requestId: event.requestId, outcome: 'allowed-once', via: 'grant' }),
+        ).then(
+          (outcome) => {
+            if (isRecord(outcome) && (outcome.state === 'refused' || outcome.state === 'unavailable')) {
+              deliverNotice()
+            }
+          },
+          () => {
+            deliverNotice()
+          },
+        )
         return
       }
-      const reason = event.reason === null || event.reason === '' ? '' : ` — ${clipNoticeText(event.reason)}`
-      deps.deliver({
-        category: 'needsAction',
-        kind: 'task',
-        title: '需要你批准',
-        body: `${clipNoticeText(event.toolName)}${reason}`,
-        deepLink: { matterRef: event.matterRef, requestId: event.requestId },
-      })
+      deliverNotice()
     },
     onApprovalGrantScopes(input: {
       readonly scopes: readonly ApprovalGrantScope[]

@@ -10,14 +10,15 @@
  *   packaged + product.trialBuild     -> trial is active on the artifact's own declaration
  *   packaged, no trial marker         -> refuse to start when SAGE_TRIAL_MODE is set
  */
-import { closeSync, existsSync, lstatSync, openSync, readFileSync, renameSync, writeSync, constants } from 'node:fs'
+import { closeSync, existsSync, lstatSync, openSync, readFileSync, renameSync, constants } from 'node:fs'
 import { join } from 'node:path'
 
 import type { SagePaths } from '../../profile/paths.js'
 
-const { O_RDONLY, O_WRONLY, O_CREAT, O_TRUNC, O_NOFOLLOW } = constants
+const { O_RDONLY, O_NOFOLLOW } = constants
 import { readTrialRootMarker, writeTrialRootMarker, type TrialRootMarker } from '../../profile/trial-root-marker.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
+import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
 
 export const TRIAL_MODE_ENV = 'SAGE_TRIAL_MODE'
 export const TRIAL_WORKSPACE_ENV = 'SAGE_TRIAL_WORKSPACE'
@@ -343,15 +344,16 @@ function readPlainFile(path: string): string {
   }
 }
 
-/** TRT-1: write through an O_NOFOLLOW descriptor. A link planted after the `lstat` makes this
- *  throw instead of redirecting the write outside the root. */
+/** TRT-1: refuse non-plain targets (symlinks/dirs) and write atomically via canonical 0600
+ *  temp+rename so a mid-write crash never leaves a zero-byte truncated trial policy. */
 function writePlainFile(path: string, body: string): void {
-  const handle = openSync(path, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0o600)
-  try {
-    writeSync(handle, body)
-  } finally {
-    closeSync(handle)
+  if (plainFileKind(path) === 'not-plain') {
+    const err = new Error(`ELOOP: refusing to overwrite non-plain path ${path}`) as NodeJS.ErrnoException
+    err.code = 'ELOOP'
+    throw err
   }
+  const written = writeAtomicBytes0600(path, body)
+  if (!written.ok) throw new Error(`sage shell: trial policy write failed: ${written.code}`)
 }
 
 /** Where the shipped template lives, in both packaged and unpackaged layouts.

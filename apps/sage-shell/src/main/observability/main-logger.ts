@@ -86,6 +86,7 @@ export function createMainLogger(options: {
   const maxFiles = options.maxFiles ?? DEFAULT_MAIN_LOG_MAX_FILES
   const now = options.now ?? (() => new Date().toISOString())
   const logFilePath = join(options.logsDir, MAIN_LOG_FILE_NAME)
+  let dirEnsured = false
 
   return {
     logFilePath,
@@ -93,23 +94,43 @@ export function createMainLogger(options: {
       const sanitized = sanitizeMainLogLine(line)
       const entry = `${now()} ${sanitized === '' ? '(empty)' : sanitized}\n`
       try {
-        mkdirSync(options.logsDir, { recursive: true, mode: 0o700 })
-        if (existsSync(logFilePath)) {
+        if (!dirEnsured) {
+          mkdirSync(options.logsDir, { recursive: true, mode: 0o700 })
+          dirEnsured = true
+        }
+        let needsChmod = true
+        try {
           const st = lstatSync(logFilePath)
           if (st.isSymbolicLink()) {
             rmSync(logFilePath, { force: true })
           } else if (st.isFile() && st.size + Buffer.byteLength(entry, 'utf8') > maxBytes) {
             rotateLogFiles(options.logsDir, maxFiles)
+          } else if (st.isFile() && (st.mode & 0o777) === 0o600) {
+            needsChmod = false
+          }
+        } catch (err) {
+          if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err
+        }
+        let fd: number
+        try {
+          fd = openSync(logFilePath, constants.O_WRONLY | constants.O_CREAT | constants.O_APPEND | constants.O_NOFOLLOW, 0o600)
+        } catch (err) {
+          if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+            mkdirSync(options.logsDir, { recursive: true, mode: 0o700 })
+            dirEnsured = true
+            fd = openSync(logFilePath, constants.O_WRONLY | constants.O_CREAT | constants.O_APPEND | constants.O_NOFOLLOW, 0o600)
+          } else {
+            throw err
           }
         }
-        const fd = openSync(logFilePath, constants.O_WRONLY | constants.O_CREAT | constants.O_APPEND | constants.O_NOFOLLOW, 0o600)
         try {
           writeSync(fd, entry, undefined, 'utf8')
         } finally {
           closeSync(fd)
         }
-        chmodSync(logFilePath, 0o600)
+        if (needsChmod) chmodSync(logFilePath, 0o600)
       } catch {
+        dirEnsured = false
         // Observability logging is best-effort and must never throw on the caller path.
       }
       if (options.mirrorStderr === true) {

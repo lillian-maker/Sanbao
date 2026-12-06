@@ -76,7 +76,7 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 .sage-desktop .primary-button:active:not(:disabled), .sage-desktop .sg-button:active:not(:disabled), .sage-desktop .send-button:active:not(:disabled), .sage-desktop .text-button:active:not(:disabled), .sage-desktop .icon-button:active:not(:disabled), .sage-desktop .suggestion-card:active:not(:disabled) { transform: scale(0.96); }
 @keyframes sageDialogEnter { from { opacity: 0; transform: translateY(4px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
 .sage-desktop .sg-dialog, .sage-desktop .automation-dialog, .sage-desktop .knowledge-dialog { animation: sageDialogEnter var(--sage-motion) both; }
-.sage-desktop .settings-memory-item { padding: 12px 16px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-surface); }
+.sage-desktop .settings-memory-item { display: grid; gap: 8px; padding: 12px 16px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-surface); }
 .sage-desktop .expert-card p, .sage-desktop .market-snapshot-card .page-note, .sage-desktop .extension-card-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .sage-desktop *, .sage-desktop *::before, .sage-desktop *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
@@ -223,10 +223,7 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 .sage-desktop .session-stages li[data-stage-state="error"] .session-stage-dot { background: var(--sage-danger); border-color: var(--sage-danger); }
 .sage-desktop .session-stage-hint { font-weight: 400; opacity: .8; }
 .sage-desktop .session-pending-scroll { width: min(100%, 780px); margin-inline: auto; }
-.sage-desktop .message-scroll { width: min(100%, 780px); margin-inline: auto; }
-.sage-desktop .conversation-tail { width: min(100%, 780px); margin-inline: auto; }
-.sage-desktop .assistant-message { padding: 0; border: 0; background: transparent; }
-.sage-desktop .assistant-heading { margin-bottom: 8px; }
+.sage-desktop .assistant-message { width: 100%; min-width: 0; max-width: 100%; margin-bottom: 24px; padding: 0; border: 0; border-radius: var(--sage-radius); background: transparent; }
 .sage-desktop .home-composer--session { width: min(780px, calc(100% - 48px)); }`,
   // Shell + home (W2, 2026-11-20): the topline carries a glanceable connection chip beside
   // the bell, the search page's page-hits show their keyboard shortcut, and the home's

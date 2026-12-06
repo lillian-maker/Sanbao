@@ -24,6 +24,15 @@ import { isRecord } from '../../base/record.js'
 const MAX_OBSERVED = 32
 const MAX_VERSION_HISTORY = 16
 const MAX_SNAPSHOT_BYTES = 262_144
+const UTF8_FATAL = new TextDecoder('utf-8', { fatal: true })
+
+function cloneRecord(entry: ArtifactRecord): ArtifactRecord {
+  return {
+    ...entry,
+    ...(entry.preflight === undefined ? {} : { preflight: { ...entry.preflight } }),
+    ...(entry.history === undefined ? {} : { history: entry.history.map((h) => ({ ...h })) }),
+  }
+}
 
 export interface ArtifactHistorySnapshot {
   readonly version: string
@@ -133,14 +142,13 @@ export function createArtifacts(deps: ArtifactsStoreDeps): ArtifactsStore {
   if (deps.filePath !== undefined && existsSync(deps.filePath)) {
     try {
       const raw = readFileSync(deps.filePath)
-      const text = raw.toString('utf8')
-      if (Buffer.from(text, 'utf8').equals(raw)) {
-        const parsed: unknown = JSON.parse(text)
-        if (isRecord(parsed) && Array.isArray(parsed.records)) {
-          for (const row of parsed.records as ArtifactRecord[]) {
-            if (row && typeof row.artifactId === 'string' && typeof row.matterRef === 'string') records.push(row)
-          }
-        }
+      const text = UTF8_FATAL.decode(raw)
+      const parsed: unknown = JSON.parse(text)
+      if (!isRecord(parsed) || !Array.isArray(parsed.records)) {
+        throw new Error('corrupt-artifacts-envelope')
+      }
+      for (const row of parsed.records as ArtifactRecord[]) {
+        if (row && typeof row.artifactId === 'string' && typeof row.matterRef === 'string') records.push(row)
       }
     } catch {
       try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${randomUUID()}`) } catch {}
@@ -167,7 +175,7 @@ export function createArtifacts(deps: ArtifactsStoreDeps): ArtifactsStore {
       }
       const { clues, ready } = cluesOf(frames)
       if (!ready) return { state: 'refused', code: 'artifact-feed-not-ready' }
-      const prevRecords = records.map((entry) => ({ ...entry }))
+      const prevRecords = records.map(cloneRecord)
       let observed = 0
       for (const clue of clues) {
         observed += 1
@@ -177,6 +185,7 @@ export function createArtifacts(deps: ArtifactsStoreDeps): ArtifactsStore {
           let canonical: string | null = null
           try { canonical = realpathSync(clue.path) } catch { canonical = null }
           if (canonical !== null && deps.protectedRoots.some((root) => isUnderRoot(canonical, root))) {
+            records.splice(0, records.length, ...prevRecords)
             return { state: 'refused', code: 'artifact-source-protected' }
           }
         }
@@ -194,9 +203,10 @@ export function createArtifacts(deps: ArtifactsStoreDeps): ArtifactsStore {
               if (st.isFile() && !st.isSymbolicLink()) {
                 const rawBytes = readFileSync(clue.path)
                 preflight = inspectArtifactPreflight({ name, kind, bytes: rawBytes.byteLength, rawBytes })
-                const decoded = rawBytes.toString('utf8')
-                if (!decoded.includes('\uFFFD') && Buffer.from(decoded, 'utf8').equals(rawBytes)) {
-                  snapshotText = decoded
+                try {
+                  snapshotText = UTF8_FATAL.decode(rawBytes)
+                } catch {
+                  // Non-UTF-8 binary payload: keep stat + preflight only.
                 }
               }
             } catch { /* stat-only fallback */ }
@@ -348,13 +358,24 @@ export function createArtifacts(deps: ArtifactsStoreDeps): ArtifactsStore {
         const preflight = inspectArtifactPreflight({ name: record.name, kind: record.kind, bytes: buf.byteLength, rawBytes: buf })
         const nextHistory = [...history, { version: minted, savedAt: now, size: buf.byteLength, snapshotText: target.snapshotText }]
           .slice(-MAX_VERSION_HISTORY)
+        const prevRecord = cloneRecord(record)
         record.version = minted
         record.bytes = buf.byteLength
         record.state = 'ready'
         record.observedAt = now
         record.preflight = preflight
         record.history = nextHistory
-        if (!persist()) return { state: 'unavailable', reason: 'persistence-unavailable' }
+        if (!persist()) {
+          record.version = prevRecord.version
+          record.bytes = prevRecord.bytes
+          record.state = prevRecord.state
+          record.observedAt = prevRecord.observedAt
+          if (prevRecord.preflight === undefined) delete record.preflight
+          else record.preflight = prevRecord.preflight
+          if (prevRecord.history === undefined) delete record.history
+          else record.history = prevRecord.history
+          return { state: 'unavailable', reason: 'persistence-unavailable' }
+        }
         return { state: 'restored', artifactId: record.artifactId, version: minted, fromVersion: targetVersion }
       } catch {
         return { state: 'unavailable', reason: 'artifact-restore-failed' }

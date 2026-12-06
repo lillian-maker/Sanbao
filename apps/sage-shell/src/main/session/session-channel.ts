@@ -240,6 +240,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
   const MAX_CACHED_MATTERS = 32
   const transcriptByMatter = new Map<string, readonly SessionChannelEntry[]>()
   const toolResultsByMatter = new Map<string, readonly unknown[]>()
+  const resumingMatters = new Set<string>()
   const setBoundedCache = <V>(map: Map<string, V>, key: string, value: V): void => {
     map.delete(key)
     map.set(key, value)
@@ -934,6 +935,12 @@ const ROUTE_UNUSABLE_CODES = new Set([
     },
     async resume(input) {
       const pending = deps.pending
+      if (resumingMatters.has(input.matterRef)) {
+        const snap = pending?.snapshot(input.matterRef)
+        return { state: 'refused', code: 'session-resume-in-flight', paused: snap?.paused ?? false, drained: [], consumed: [], dispatched: [], ...(snap?.revision === undefined ? {} : { revision: snap.revision }) }
+      }
+      resumingMatters.add(input.matterRef)
+      try {
       const binding = readBindings()
       if (!binding.ok) return { state: 'refused', code: binding.code, paused: false, drained: [], consumed: [], dispatched: [] }
       const sessionId = binding.bindings[input.matterRef]
@@ -1043,6 +1050,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
       if (queue.ok) pending.foldQueue(input.matterRef, queue.occurrences, undefined, { absent: 'keep' })
       const snapshot = pending.snapshot(input.matterRef)
       return { state: interrupted ? 'interrupted' : 'resumed', paused: snapshot.paused, drained: [], consumed: [], dispatched, revision: snapshot.revision, code: queue.ok ? null : queue.code }
+      } finally { resumingMatters.delete(input.matterRef) }
     },
   }
 }

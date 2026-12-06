@@ -430,42 +430,72 @@ function authorityFor(path, classification) {
   return { status: 'violation', mode: 'direct-provider-bypass' }
 }
 
+const MAX_PARSE_CACHE_TEXTS = 4
+const routeConstantsCache = new Map()
+const routeBranchesCache = new Map()
+const methodBlocksCache = new Map()
+const propertyBlocksCache = new Map()
+const functionBlocksCache = new Map()
+
+function getBoundedCache(cache, text, factory) {
+  let entry = cache.get(text)
+  if (entry !== undefined) return entry
+  entry = factory(text)
+  if (cache.size >= MAX_PARSE_CACHE_TEXTS) {
+    const oldest = cache.keys().next().value
+    if (oldest !== undefined) cache.delete(oldest)
+  }
+  cache.set(text, entry)
+  return entry
+}
+
 function discoverRouteConstants(text) {
   if (typeof text !== 'string') return []
-  return [...text.matchAll(/^const (SAGE_[A-Z0-9_]+_PATH) = '([^']+)'\s*$/gmu)].map((match) => ({
-    sourceConstant: match[1],
-    path: match[2],
-  }))
+  return getBoundedCache(routeConstantsCache, text, (src) =>
+    [...src.matchAll(/^const (SAGE_[A-Z0-9_]+_PATH) = '([^']+)'\s*$/gmu)].map((match) => ({
+      sourceConstant: match[1],
+      path: match[2],
+    })),
+  )
 }
 
 function discoverRouteBranches(text) {
   if (typeof text !== 'string') return []
-  const handlerIndex = text.indexOf('export async function handleSageServiceRequest')
-  if (handlerIndex < 0) return []
-  const handlerText = text.slice(handlerIndex)
-  const starts = [...handlerText.matchAll(/^  if \(url\.pathname === /gmu)].map((match) => match.index)
-  return starts.map((start, index) => {
-    const end = starts[index + 1] ?? handlerText.length
-    const source = handlerText.slice(start, end)
-    const constants = unique([...source.matchAll(/url\.pathname === (SAGE_[A-Z0-9_]+_PATH)/gu)].map((match) => match[1]))
-    // One branch may admit more than one method (the settings route): `=== 'M'` early returns
-    // name an admitted method, and a lone `!== 'M'` guard admits exactly the remaining one.
-    const admitted = unique([...source.matchAll(/request\.method === '(GET|POST)'/gu)].map((match) => match[1]))
-    const guarded = unique([...source.matchAll(/request\.method !== '(GET|POST)'/gu)].map((match) => match[1]))
-    const methods = admitted.length > 0 ? unique([...admitted, ...guarded]) : guarded
-    const providers = unique([...source.matchAll(/deps\.providers\.([A-Za-z0-9_]+)/gu)].map((match) => match[1]))
-    return { constants, methods, providers, projectionRead: source.includes('runProjectionRead(') }
-  }).filter((branch) => branch.constants.length > 0)
+  return getBoundedCache(routeBranchesCache, text, (src) => {
+    const handlerIndex = src.indexOf('export async function handleSageServiceRequest')
+    if (handlerIndex < 0) return []
+    const handlerText = src.slice(handlerIndex)
+    const starts = [...handlerText.matchAll(/^  if \(url\.pathname === /gmu)].map((match) => match.index)
+    return starts.map((start, index) => {
+      const end = starts[index + 1] ?? handlerText.length
+      const source = handlerText.slice(start, end)
+      const constants = unique([...source.matchAll(/url\.pathname === (SAGE_[A-Z0-9_]+_PATH)/gu)].map((match) => match[1]))
+      // One branch may admit more than one method (the settings route): `=== 'M'` early returns
+      // name an admitted method, and a lone `!== 'M'` guard admits exactly the remaining one.
+      const admitted = unique([...source.matchAll(/request\.method === '(GET|POST)'/gu)].map((match) => match[1]))
+      const guarded = unique([...source.matchAll(/request\.method !== '(GET|POST)'/gu)].map((match) => match[1]))
+      const methods = admitted.length > 0 ? unique([...admitted, ...guarded]) : guarded
+      const providers = unique([...source.matchAll(/deps\.providers\.([A-Za-z0-9_]+)/gu)].map((match) => match[1]))
+      return { constants, methods, providers, projectionRead: source.includes('runProjectionRead(') }
+    }).filter((branch) => branch.constants.length > 0)
+  })
 }
 
 function extractMethodBlock(text, methodName) {
   if (typeof text !== 'string') return null
+  const perText = getBoundedCache(methodBlocksCache, text, () => new Map())
+  if (perText.has(methodName)) return perText.get(methodName)
   const marker = `async ${methodName}(`
   const start = text.indexOf(marker)
-  if (start < 0) return null
+  if (start < 0) {
+    perText.set(methodName, null)
+    return null
+  }
   const nextMethod = text.indexOf('\n    async ', start + marker.length)
   const end = nextMethod < 0 ? text.length : nextMethod
-  return text.slice(start, end)
+  const result = text.slice(start, end)
+  perText.set(methodName, result)
+  return result
 }
 
 /**
@@ -480,20 +510,33 @@ function extractMethodBlock(text, methodName) {
  */
 function extractPropertyBlock(text, propertyName) {
   if (typeof text !== 'string') return ''
+  const perText = getBoundedCache(propertyBlocksCache, text, () => new Map())
+  if (perText.has(propertyName)) return perText.get(propertyName)
   let start = text.indexOf(`${propertyName}: `)
   if (start < 0) start = text.indexOf(`${propertyName}:()`)
-  if (start < 0) return ''
+  if (start < 0) {
+    perText.set(propertyName, '')
+    return ''
+  }
   const open = text.indexOf('{', start)
-  if (open < 0) return ''
+  if (open < 0) {
+    perText.set(propertyName, '')
+    return ''
+  }
   let depth = 0
   for (let i = open; i < text.length; i += 1) {
     const ch = text[i]
     if (ch === '{') depth += 1
     else if (ch === '}') {
       depth -= 1
-      if (depth === 0) return text.slice(open, i + 1)
+      if (depth === 0) {
+        const result = text.slice(open, i + 1)
+        perText.set(propertyName, result)
+        return result
+      }
     }
   }
+  perText.set(propertyName, '')
   return ''
 }
 
@@ -2076,15 +2119,24 @@ function sessionPromptRegistryViolations(input) {
 
 function extractFunctionBlock(text, functionName) {
   if (typeof text !== 'string') return null
+  const perText = getBoundedCache(functionBlocksCache, text, () => new Map())
+  if (perText.has(functionName)) return perText.get(functionName)
   const openParen = text.indexOf(`function ${functionName}(`)
   const openGeneric = text.indexOf(`function ${functionName}<`)
   const start = openParen >= 0 && (openGeneric < 0 || openParen < openGeneric) ? openParen : openGeneric
-  if (start < 0) return null
+  if (start < 0) {
+    perText.set(functionName, null)
+    return null
+  }
   const afterName = start + `function ${functionName}`.length + 1
-  const tail = text.slice(afterName)
-  const match = /\n(?:export )?function /u.exec(tail)
-  const end = match === null ? text.length : afterName + match.index
-  return text.slice(start, end)
+  const nextPlain = text.indexOf('\nfunction ', afterName)
+  const nextExport = text.indexOf('\nexport function ', afterName)
+  const end = nextPlain >= 0 && (nextExport < 0 || nextPlain < nextExport)
+    ? nextPlain
+    : nextExport >= 0 ? nextExport : text.length
+  const result = text.slice(start, end)
+  perText.set(functionName, result)
+  return result
 }
 
 const LOCAL_SYSTEM_KERNEL_IMPORT = "import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'"

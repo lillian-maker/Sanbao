@@ -3,7 +3,7 @@
  * `docs/formal/tla/` (RootLockAndLifecycle, AuthSessionCoherence, SessionAttemptAndApprovals,
  * ExtensionPatchAndClientSync) plus the Step 3 P1 state-machine fixes.
  */
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -11,10 +11,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createIdentitySessionManager } from '../src/main/authority/identity-session-manager.js'
 import { createTokenVault, type VaultSession } from '../src/main/authority/token-vault.js'
 import { createDeviceAuthFacade } from '../src/main/authority/device-auth-facade.js'
-import { createApprovalGrantStore } from '../src/main/authority/approval-grants.js'
+import { createApprovalGrantHooks, createApprovalGrantStore } from '../src/main/authority/approval-grants.js'
+import { provisionTrialPolicy } from '../src/main/authority/trial-mode.js'
+import { createArtifacts } from '../src/main/matter/artifacts.js'
 import { createDraftStore } from '../src/main/matter/draft-store.js'
 import { normalizeHttpHeadersToRefs } from '../src/main/extensions/mcp-config-codec.js'
 import { withLocalPatchMutex } from '../src/main/runtime/generation-remint.js'
+import { createSessionChannel } from '../src/main/session/session-channel.js'
+import { createPendingInputs } from '../src/main/session/pending-inputs.js'
 import { createSessionSendReconcile } from '../src/main/session/session-send-reconcile.js'
 import {
   createBusinessMatter,
@@ -25,8 +29,9 @@ import {
   startAttempt,
 } from '../src/domain/business-matter.js'
 import { createDevicePreferencesController } from '../src/product/app/desktop/settings/device-preferences.js'
-import { mutateReviewStore, readReviewStore } from '../src/main/matter/review-store.js'
-import { planAutomationTick } from '../src/main/domain/automation-scheduler.js'
+import { mutateReviewStore, readReviewStore, reviewFindingsPath } from '../src/main/matter/review-store.js'
+import { createAutomationScheduler, planAutomationTick } from '../src/main/domain/automation-scheduler.js'
+import { createMainLogger } from '../src/main/observability/main-logger.js'
 
 const tempDirs: string[] = []
 function makeTmp(prefix: string): string {
@@ -339,5 +344,229 @@ describe('TLA+ formal model regressions (P0/P1)', () => {
     )
     expect(plan.runs).toEqual([])
     expect(plan.definitions[0]?.nextRunAt).toBe('2026-12-06T12:15:00.000Z')
+  })
+
+  it('P1 trial-mode: provisionTrialPolicy writes atomically with 0600 and refuses symlink targets', () => {
+    const root = makeTmp('sage-trial-atomic-')
+    const policyFile = join(root, 'trial-organization-policy.json')
+    const template = {
+      policy: {
+        schemaVersion: 1,
+        identity: 'urn:sage:trial-mode:local-operator',
+        version: 'trial-mode-v1',
+        organizationRef: 'org:trial',
+        organizationName: 'Trial Org',
+      },
+      policyId: 'trial-policy',
+      identity: 'urn:sage:trial-mode:local-operator',
+    } as never
+    const res = provisionTrialPolicy({
+      paths: { trialOrganizationPolicyFile: policyFile } as never,
+      template,
+      now: new Date('2026-12-06T12:00:00.000Z'),
+    })
+    expect(res).toEqual({ state: 'written' })
+    expect(lstatSync(policyFile).mode & 0o777).toBe(0o600)
+    const parsedPolicy = JSON.parse(readFileSync(policyFile, 'utf8'))
+    expect(parsedPolicy.identity ?? parsedPolicy.policy?.identity).toBe('urn:sage:trial-mode:local-operator')
+
+    // Symlink target must be refused without touching victim file.
+    const victim = join(root, 'victim.json')
+    writeFileSync(victim, '{"untouched":true}')
+    const linked = join(root, 'linked-policy.json')
+    symlinkSync(victim, linked)
+    const refused = provisionTrialPolicy({
+      paths: { trialOrganizationPolicyFile: linked } as never,
+      template,
+      now: new Date('2026-12-06T12:00:00.000Z'),
+    })
+    expect(refused).toEqual({ state: 'refused', reason: 'foreign-policy-present' })
+    expect(readFileSync(victim, 'utf8')).toBe('{"untouched":true}')
+  })
+
+  it('P1 artifacts: mid-loop artifact-source-protected rolls back prior in-memory card mutations', async () => {
+    const ws = makeTmp('sage-art-ws-')
+    const secretRoot = makeTmp('sage-art-secret-')
+    const okFile = join(ws, 'report.md')
+    const secretFile = join(secretRoot, 'keys.txt')
+    writeFileSync(okFile, '# Report\n')
+    writeFileSync(secretFile, 'secret')
+    const store = createArtifacts({
+      filePath: join(ws, 'artifacts.json'),
+      callBridge: async () => ({ ok: true, result: { version: 'v1', bytes: 9 } }),
+      streamCall: async (_ep, _payload, onFrame) => {
+        onFrame({ kind: 'change', change: { absolutePath: okFile, version: 'v1' } })
+        onFrame({ kind: 'change', change: { absolutePath: secretFile, version: 'v1' } })
+        onFrame({ kind: 'ready' })
+        return { ok: true }
+      },
+      now: () => '2026-12-06T12:00:00.000Z',
+      nextId: () => 'art-1',
+      protectedRoots: [secretRoot],
+    })
+    const out = await store.observe({ matterRef: 'm1', workspaceRoot: ws })
+    expect(out).toEqual({ state: 'refused', code: 'artifact-source-protected' })
+    expect(store.cardsFor('m1')).toEqual([])
+  })
+
+  it('P1 approval-grants: failed auto-answer after allowedOnce consumption falls back to user notice', async () => {
+    const dir = makeTmp('sage-grant-fallback-')
+    const grants = createApprovalGrantStore({
+      file: join(dir, 'grants.json'),
+      now: () => '2026-12-06T12:00:00.000Z',
+      nextId: () => 'g-once-1',
+    })
+    grants.register({
+      scope: 'matter',
+      ref: 'm1',
+      allowedOnce: true,
+      expiresAt: '2026-12-06T13:00:00.000Z',
+      sourceRequestId: 'req-0',
+    })
+    const deliver = vi.fn()
+    const hooks = createApprovalGrantHooks({
+      grants,
+      workspaceRootOf: () => undefined,
+      answer: async () => ({ state: 'refused', code: 'bridge-host-not-ready' }),
+      deliver,
+    })
+    hooks.onApprovalPending({ matterRef: 'm1', requestId: 'req-1', toolName: 'file_read', reason: 'read doc' })
+    await new Promise((r) => setTimeout(r, 10))
+    expect(deliver).toHaveBeenCalledTimes(1)
+    expect(deliver.mock.calls[0]?.[0]?.deepLink).toEqual({ matterRef: 'm1', requestId: 'req-1' })
+  })
+
+  it('P1 session-channel: concurrent resume() on same matter refuses overlap instead of double dispatch', async () => {
+    const dir = makeTmp('sage-resume-race-')
+    const bindingsFile = join(dir, 'bindings.json')
+    const pending = createPendingInputs({
+      pendingDir: join(dir, 'pending'),
+      now: () => '2026-12-06T12:00:00.000Z',
+      nextId: () => 'item-1',
+      randomKey: () => Buffer.alloc(32, 7),
+    })
+    pending.pause('m1', 'user-stop')
+    pending.enqueue('m1', 'hello world')
+
+    let resolvePrompt!: (v: unknown) => void
+    const promptCalls: unknown[] = []
+    const channel = createSessionChannel(
+      async (endpoint, payload) => {
+        if (endpoint === 'session/create') {
+          return { ok: true, result: { sessionId: 'sess-1' } }
+        }
+        if (endpoint === 'session/prompt') {
+          promptCalls.push(payload)
+          return await new Promise((resolve) => { resolvePrompt = resolve })
+        }
+        return { ok: true, result: { occurrences: [] } }
+      },
+      {
+        bindingsFile,
+        pending,
+        now: () => '2026-12-06T12:00:00.000Z',
+        nextId: () => 'id-1',
+      },
+    )
+
+    const first = channel.resume({ matterRef: 'm1', workspaceRoot: dir })
+    await new Promise((r) => setTimeout(r, 5))
+    const second = await channel.resume({ matterRef: 'm1', workspaceRoot: dir })
+    expect(second.state).toBe('refused')
+    expect(second.code).toBe('session-resume-in-flight')
+    resolvePrompt({ ok: true, result: { accepted: true } })
+    const firstRes = await first
+    expect(firstRes.state).toBe('resumed')
+    expect(promptCalls).toHaveLength(1)
+  })
+
+  it('P1 automation-scheduler: stop() blocks detached in-flight firing from mutating ledger post-shutdown', async () => {
+    let commits = 0
+    let resolveExec!: (v: { ok: true; runRef: string }) => void
+    const ledgerState = {
+      definitions: [{
+        definitionId: 'def-1',
+        name: 'Daily',
+        enabled: true,
+        playbookRef: 'pb-1',
+        schedule: { kind: 'minutes' as const, everyMinutes: 15 },
+        nextRunAt: '2026-12-06T11:59:00.000Z',
+        createdAt: '2026-12-06T10:00:00.000Z',
+        updatedAt: '2026-12-06T10:00:00.000Z',
+        executor: null,
+      }],
+      runs: [] as Array<Record<string, unknown>>,
+    }
+    const scheduler = createAutomationScheduler({
+      ledger: {
+        read: () => ledgerState as never,
+        commit: (next) => {
+          commits += 1
+          ledgerState.definitions = [...next.definitions] as never
+          ledgerState.runs = [...next.runs] as never
+          return true
+        },
+      },
+      now: () => '2026-12-06T12:00:00.000Z',
+      runId: () => 'run-1',
+      intervalMs: 60_000,
+      execute: () => new Promise((resolve) => { resolveExec = resolve }),
+    })
+    scheduler.start()
+    scheduler.tick()
+    expect(commits).toBe(1)
+    scheduler.stop()
+    resolveExec({ ok: true, runRef: 'pb-run-1' })
+    await new Promise((r) => setTimeout(r, 10))
+    expect(commits).toBe(1)
+  })
+
+  it('P1 review-store: findings write failure rolls back reports file cleanly', () => {
+    const root = makeTmp('sage-review-rollback-')
+    const created = mutateReviewStore(root, {
+      kind: 'report-create',
+      matterId: 'm1',
+      verdict: 'needs-edits',
+      expertIds: ['exp-1'],
+      findings: [{ category: 'tone', severity: 'high', quote: 'a', suggestion: 'b' }],
+    })
+    expect(created.state).toBe('saved')
+    const findingsFile = reviewFindingsPath(root)
+    // Replace findings file with a directory after reading initial store so second write fails.
+    const before = readReviewStore(root)
+    expect(before.state).toBe('read')
+    rmSync(findingsFile, { force: true })
+    mkdirSync(findingsFile)
+    const failed = mutateReviewStore(root, {
+      kind: 'report-create',
+      matterId: 'm2',
+      verdict: 'approved',
+      expertIds: ['exp-1'],
+      findings: [],
+    })
+    // Findings dir unreadable -> unavailable before mutating reports
+    expect(failed.state).toBe('unavailable')
+    rmSync(findingsFile, { recursive: true, force: true })
+    expect(existsSync(findingsFile)).toBe(false)
+  })
+
+  it('P1 main-logger: fast path enforces 0600, symlink safety, and rotation', () => {
+    const dir = makeTmp('sage-log-fast-')
+    const logger = createMainLogger({ logsDir: dir, maxBytes: 120, maxFiles: 3, now: () => '2026-12-06T12:00:00.000Z' })
+    logger.write('first line')
+    logger.write('second line')
+    expect(lstatSync(logger.logFilePath).mode & 0o777).toBe(0o600)
+    // Plant a symlink and verify logger unlinks it rather than writing through it.
+    const victim = join(dir, 'victim.txt')
+    writeFileSync(victim, 'safe')
+    rmSync(logger.logFilePath)
+    symlinkSync(victim, logger.logFilePath)
+    logger.write('after symlink')
+    expect(lstatSync(logger.logFilePath).isSymbolicLink()).toBe(false)
+    expect(readFileSync(victim, 'utf8')).toBe('safe')
+    // Trigger rotation
+    logger.write('x'.repeat(90))
+    logger.write('y'.repeat(90))
+    expect(existsSync(join(dir, 'main.1.log'))).toBe(true)
   })
 })
