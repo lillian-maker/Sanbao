@@ -170,11 +170,41 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
     } else if (unboundReads.current >= UNBOUND_READ_BUDGET) {
       return
     }
-    const timer = setTimeout(() => {
-      if (!bound) unboundReads.current += 1
-      void refresh('background')
-    }, bound ? 2000 : UNBOUND_READ_INTERVAL_MS)
-    return () => clearTimeout(timer)
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const isHidden = (): boolean => typeof document !== 'undefined' && document.hidden === true
+    const schedule = (): void => {
+      if (cancelled || timer !== null || isHidden()) return
+      if (!bound && unboundReads.current >= UNBOUND_READ_BUDGET) return
+      timer = setTimeout(() => {
+        timer = null
+        if (cancelled || isHidden()) return
+        if (!bound) unboundReads.current += 1
+        void refresh('background').then((next) => {
+          // If readDesktopState returned an identical reference (zero React re-render), re-arm
+          // the next tick directly so background observation stays alive without waking React.
+          if (!cancelled && next === stateRef.current) schedule()
+        })
+      }, bound ? 2000 : UNBOUND_READ_INTERVAL_MS)
+    }
+    const onVisibility = (): void => {
+      if (cancelled) return
+      if (isHidden()) {
+        if (timer !== null) { clearTimeout(timer); timer = null }
+        return
+      }
+      if (timer !== null) { clearTimeout(timer); timer = null }
+      void refresh('background').then((next) => {
+        if (!cancelled && next === stateRef.current) schedule()
+      })
+    }
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility)
+    schedule()
+    return () => {
+      cancelled = true
+      if (timer !== null) clearTimeout(timer)
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility)
+    }
   }, [state, busy, refresh])
 
   // ADR-0298 + ADR-0585 CUX-02: rAF-batched live stream with Settling Bridge so stream EOF

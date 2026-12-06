@@ -15,7 +15,7 @@ import { assembleConversation, type DeliveryAcceptanceViewModel, type FailureAct
 import { useArtifactAutopen } from './use-artifact-autopen.js'
 import { useSessionSuggestions } from './use-session-suggestions.js'
 import { useSideChatLocalState } from './side-chat-local-state.js'
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import type { DesktopAcceptance, DesktopArtifacts, DesktopReviews } from '../client/client.js'
 import type { DesktopApprovalGrantScope, DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopJobs, DesktopModelQueue, DesktopPendingItem, DesktopQueue, DesktopSideChats, DesktopTerminal, DesktopToolResults, DesktopTurnProcess } from './session.js'
@@ -40,6 +40,8 @@ import { useSessionMessageFlags } from './session-message-flag.js'
 import { explainTurnFailure } from '../../turn-failure.js'
 import { recordRelayFailure } from '../../../models/relay-hub-engine.js'
 import { readGeneralToggle } from '../settings/settings-view.js'
+
+const EXPERT_BY_ID = new Map(EXPERT_REGISTRY.experts.map((expert) => [expert.id, expert]))
 
 export interface DesktopSessionViewProps {
   readonly title: string
@@ -397,7 +399,7 @@ export function DesktopSessionView({
     }
     node.addEventListener('scroll', onScroll, { passive: true })
     return () => node.removeEventListener('scroll', onScroll)
-  })
+  }, [])
   useEffect(() => {
     const node = scroller.current
     const end = transcriptEnd.current
@@ -458,45 +460,66 @@ export function DesktopSessionView({
   const showCompletedReplyActions = execution === 'idle' && !paused && !streamBroken
     && (lastTurnEnd === 'completed' || (lastTurnEnd === null && lastAssistantIndex >= 0))
 
-  const lastFlatUser = [...messages].reverse().find((item) => item.role === 'user')?.text ?? null
-  const lastTurnUser = [...turnStreams].reverse().flatMap((t) => [...t.parts].reverse()).find((p) => p.kind === 'user')?.text ?? null
+  let lastFlatUser: string | null = null
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    if (messages[i]?.role === 'user') { lastFlatUser = messages[i]!.text; break }
+  }
+  let lastTurnUser: string | null = null
+  if (lastFlatUser === null) {
+    for (let i = turnStreams.length - 1; i >= 0 && lastTurnUser === null; i -= 1) {
+      const parts = turnStreams[i]!.parts
+      for (let j = parts.length - 1; j >= 0; j -= 1) {
+        const part = parts[j]!
+        if (part.kind === 'user') { lastTurnUser = part.text; break }
+      }
+    }
+  }
   const lastUserPrompt = lastFlatUser ?? lastTurnUser
-  const visibleTurns = !streamBroken && turnStreams.length > MAX_VISIBLE_TURNS
-    ? turnStreams.slice(-MAX_VISIBLE_TURNS)
-    : turnStreams
+  const visibleTurns = useMemo(
+    () => (!streamBroken && turnStreams.length > MAX_VISIBLE_TURNS ? turnStreams.slice(-MAX_VISIBLE_TURNS) : turnStreams),
+    [streamBroken, turnStreams],
+  )
 
   const explainedFailure = lastTurnEnd === 'error' || replyError !== undefined ? explainDesktopTurnFailure(replyError) : null
-  const failureActions: FailureAction[] = []
-  if (lastUserPrompt !== null && onRetryTurn !== undefined) failureActions.push('retry')
-  if (onConfigureModels !== undefined && replyError !== undefined && explainedFailure !== null && MODEL_SETTINGS_FAILURE_KINDS.has(explainedFailure.kind)) {
-    failureActions.push('open-settings')
-  }
-  const failureCopy = explainedFailure === null
-    ? undefined
-    : { title: explainedFailure.label, body: turnFailureSummary(replyError), action: '重试' }
+  const hasRetryAction = lastUserPrompt !== null && onRetryTurn !== undefined
+  const hasModelSettingsAction = onConfigureModels !== undefined && replyError !== undefined && explainedFailure !== null && MODEL_SETTINGS_FAILURE_KINDS.has(explainedFailure.kind)
+  const failureActions = useMemo<FailureAction[]>(() => {
+    const out: FailureAction[] = []
+    if (hasRetryAction) out.push('retry')
+    if (hasModelSettingsAction) out.push('open-settings')
+    return out
+  }, [hasRetryAction, hasModelSettingsAction])
+  const failureCopy = useMemo(
+    () => (explainedFailure === null ? undefined : { title: explainedFailure.label, body: turnFailureSummary(replyError), action: '重试' }),
+    [explainedFailure, replyError],
+  )
 
-  const deliveryAcceptance: DeliveryAcceptanceViewModel | null = artifacts?.state === 'read' && artifacts.cards.length > 0
-    && (visibleTurns.length > 0 || (messages.length > 0 && lastAssistantIndex === messages.length - 1))
-    ? {
-        ...(matterRef === undefined ? {} : { matterRef }),
-        summary: `本轮共生成 ${String(artifacts.cards.length)} 份成果`,
-        verdict: matterRef !== undefined && acceptance?.state === 'read' && acceptance.locks.some((l) => l.matterRef === matterRef)
-          ? 'locked'
-          : matterRef !== undefined && acceptance?.state === 'read'
-            ? (acceptance.decisions.filter((d) => d.matterRef === matterRef).at(-1)?.outcome ?? 'pending')
-            : acceptance?.state === 'unavailable' ? 'unavailable' : 'pending',
-        items: artifacts.cards.map((c) => ({ name: c.name, state: c.state })),
-      }
-    : null
+  const deliveryAcceptance = useMemo<DeliveryAcceptanceViewModel | null>(() => (
+    artifacts?.state === 'read' && artifacts.cards.length > 0
+      && (visibleTurns.length > 0 || (messages.length > 0 && lastAssistantIndex === messages.length - 1))
+      ? {
+          ...(matterRef === undefined ? {} : { matterRef }),
+          summary: `本轮共生成 ${String(artifacts.cards.length)} 份成果`,
+          verdict: matterRef !== undefined && acceptance?.state === 'read' && acceptance.locks.some((l) => l.matterRef === matterRef)
+            ? 'locked'
+            : matterRef !== undefined && acceptance?.state === 'read'
+              ? (acceptance.decisions.filter((d) => d.matterRef === matterRef).at(-1)?.outcome ?? 'pending')
+              : acceptance?.state === 'unavailable' ? 'unavailable' : 'pending',
+          items: artifacts.cards.map((c) => ({ name: c.name, state: c.state })),
+        }
+      : null
+  ), [artifacts, visibleTurns.length, messages.length, lastAssistantIndex, matterRef, acceptance])
 
-  const scopedReports = reviews?.state === 'read' && matterRef !== undefined
-    ? reviews.reports.filter((r) => r.matterId === matterRef)
-    : []
-  const reviewReport: ReviewReportViewModel | null = scopedReports.length > 0 && reviews?.state === 'read'
-    ? { report: scopedReports[0]!, findings: reviews.findings.filter((f) => f.reportId === scopedReports[0]!.reportId) }
-    : null
+  const reviewReport = useMemo<ReviewReportViewModel | null>(() => {
+    const scopedReports = reviews?.state === 'read' && matterRef !== undefined
+      ? reviews.reports.filter((r) => r.matterId === matterRef)
+      : []
+    return scopedReports.length > 0 && reviews?.state === 'read'
+      ? { report: scopedReports[0]!, findings: reviews.findings.filter((f) => f.reportId === scopedReports[0]!.reportId) }
+      : null
+  }, [reviews, matterRef])
 
-  const nodes = assembleConversation({
+  const nodes = useMemo(() => assembleConversation({
     executing: execution === 'executing',
     turns: visibleTurns,
     coverageTurns: turnStreams,
@@ -546,18 +569,23 @@ export function DesktopSessionView({
     mgtAdvisor: isMgtAdvisoryRef(agentPreset),
     localTokenWarning,
     failureTechDetail: replyError?.message ?? null,
-  })
+  }), [execution, visibleTurns, turnStreams, messages, messageEditableRefs, turnProcess, lastTurnEnd, replyError, failureCopy, failureActions, streamBroken, approvals, clarifications, effectiveSuggestions, artifacts, subRuns, deliveryAcceptance, reviewReport, modelQueue, lastCommand, agentPreset, localTokenWarning])
 
-  const effectiveParticipants = participants !== undefined ? participants : (reviews?.state === 'read' && matterRef !== undefined
-    ? [...new Set(reviews.reports.filter((r) => r.matterId === matterRef).flatMap((r) => r.expertIds))].map((eid) => {
-        const exp = EXPERT_REGISTRY.experts.find((e) => e.id === eid)
-        return { id: eid, name: exp?.alias ?? eid, role: exp?.title ?? '协同审核专家' }
-      })
-    : undefined)
+  const effectiveParticipants = useMemo(() => (
+    participants !== undefined ? participants : (reviews?.state === 'read' && matterRef !== undefined
+      ? [...new Set(reviews.reports.filter((r) => r.matterId === matterRef).flatMap((r) => r.expertIds))].map((eid) => {
+          const exp = EXPERT_BY_ID.get(eid)
+          return { id: eid, name: exp?.alias ?? eid, role: exp?.title ?? '协同审核专家' }
+        })
+      : undefined)
+  ), [participants, reviews, matterRef])
 
   const railVisible = !railClosed
   const railAttention = railClosed && ((artifacts?.state === 'read' && artifacts.cards.length > 0) || (attachments?.state === 'read' && attachments.items.length > 0))
-  const turnStatusNodes = nodes.filter((n): n is Extract<typeof n, { kind: 'turn-status' }> => n.kind === 'turn-status')
+  const turnStatusNodes = useMemo(
+    () => nodes.filter((n): n is Extract<typeof n, { kind: 'turn-status' }> => n.kind === 'turn-status'),
+    [nodes],
+  )
   const turnStatusSummary = turnStatusNodes.at(-1)?.headline ?? null
 
   const pendingApprovals = approvals?.state === 'read' ? approvals.pending : []

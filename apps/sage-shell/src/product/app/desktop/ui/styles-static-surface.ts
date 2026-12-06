@@ -50,5 +50,7 @@ export const SAGE_DESKTOP_STATIC_SURFACE_CSS: string = [
   `.sage-desktop[data-content-width="standard"] .experts-page, .sage-desktop[data-content-width="standard"] .extensions-page, .sage-desktop[data-content-width="standard"] .collaboration-page, .sage-desktop[data-content-width="standard"] .notifications-page { width: min(1040px, calc(100% - 56px)); }`,
   `.sage-desktop[data-content-width="wide"] .experts-page, .sage-desktop[data-content-width="wide"] .extensions-page, .sage-desktop[data-content-width="wide"] .collaboration-page, .sage-desktop[data-content-width="wide"] .notifications-page { width: min(1480px, calc(100% - 40px)); }`,
   `@keyframes sageDialogEnter { from { opacity: 0; transform: translateY(4px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }`,
+  `.sage-desktop .sg-task-row-main:focus-visible, .sage-desktop .sg-toolbar input:focus-visible, .sage-desktop .sg-toolbar select:focus-visible { outline: 2px solid var(--sage-brand); outline-offset: 2px; }`,
+  `@media (prefers-reduced-motion: reduce) { .sage-desktop .sg-task-row, .sage-desktop .inbox-channels-drawer { transition: none; animation: none; } }`,
   `@media (max-width: 700px) { .sage-desktop .sg-page-header { flex-direction: column; } .sage-desktop .sg-task-row { flex-direction: column; align-items: stretch; } .sage-desktop .sg-task-row-trailing { justify-content: flex-end; } }`,
 ].join('\n')

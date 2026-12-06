@@ -751,6 +751,9 @@ export function classifyDesktopState(input: unknown): DesktopRead {
   }
 }
 
+let lastStateRaw: string | null = null
+let lastStateParsed: DesktopRead | null = null
+
 export async function readDesktopState(): Promise<DesktopRead> {
   try {
     const response = await fetch(SAGE_STATE_PATH, {
@@ -758,9 +761,25 @@ export async function readDesktopState(): Promise<DesktopRead> {
       cache: 'no-store',
       signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
     })
-    if (!response.ok) return { kind: 'unavailable' }
+    if (!response.ok) {
+      lastStateRaw = null
+      lastStateParsed = null
+      return { kind: 'unavailable' }
+    }
+    if (typeof response.text === 'function') {
+      const raw = await response.text()
+      if (raw === lastStateRaw && lastStateParsed !== null) return lastStateParsed
+      const parsed = classifyDesktopState(JSON.parse(raw))
+      lastStateRaw = raw
+      lastStateParsed = parsed
+      return parsed
+    }
+    lastStateRaw = null
+    lastStateParsed = null
     return classifyDesktopState(await response.json())
   } catch {
+    lastStateRaw = null
+    lastStateParsed = null
     return { kind: 'unavailable' }
   }
 }

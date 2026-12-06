@@ -155,14 +155,31 @@ export function createPreviewContainer(options: { readonly window: () => Browser
   let generation = 0
   let reportedMeasureFailure = false
   let lastBounds: Rectangle = { x: 0, y: 0, width: 0, height: 0 }
-  const setBounds = (next: Rectangle): void => {
-    if (destroyed || Object.keys(next).every(key => next[key as keyof Rectangle] === lastBounds[key as keyof Rectangle])) return
+  let stableTicks = 0
+  let layoutTimer: ReturnType<typeof setTimeout> | null = null
+  const setBounds = (next: Rectangle): boolean => {
+    if (destroyed || Object.keys(next).every(key => next[key as keyof Rectangle] === lastBounds[key as keyof Rectangle])) return false
     view.setBounds(next)
     lastBounds = next
+    return true
   }
   view.setBounds(lastBounds)
+  const scheduleLayoutCheck = (): void => {
+    if (destroyed || layoutTimer !== null) return
+    const delayMs = stableTicks >= 4 ? 1_000 : 250
+    layoutTimer = setTimeout(() => {
+      layoutTimer = null
+      void place()
+    }, delayMs)
+    layoutTimer.unref?.()
+  }
   const place = async (): Promise<void> => {
     if (destroyed || measuring || parent.isDestroyed() || parent.webContents.isDestroyed()) return
+    if (!parent.isVisible() || parent.isMinimized()) {
+      stableTicks = 4
+      scheduleLayoutCheck()
+      return
+    }
     measuring = true
     const mine = generation
     const zoom = parent.webContents.getZoomFactor()
@@ -177,25 +194,38 @@ export function createPreviewContainer(options: { readonly window: () => Browser
       })()`) as Rectangle | null
       if (destroyed || mine !== generation || parent.isDestroyed()) return
       if (zoom !== parent.webContents.getZoomFactor()) { invalidate(); return }
-      setBounds(previewBoundsFromSlot(slot, zoom, parent.getContentBounds()))
+      const changed = setBounds(previewBoundsFromSlot(slot, zoom, parent.getContentBounds()))
+      stableTicks = changed ? 0 : Math.min(stableTicks + 1, 4)
       reportedMeasureFailure = false
     } catch {
       if (destroyed || mine !== generation || parent.isDestroyed()) return
       setBounds({ x: 0, y: 0, width: 0, height: 0 })
+      stableTicks = 0
       if (!reportedMeasureFailure) console.error('artifact-preview-layout-unavailable')
       reportedMeasureFailure = true
     } finally {
       measuring = false
+      scheduleLayoutCheck()
     }
   }
   const invalidate = (): void => {
     generation += 1
+    stableTicks = 0
+    if (layoutTimer !== null) { clearTimeout(layoutTimer); layoutTimer = null }
     setBounds({ x: 0, y: 0, width: 0, height: 0 })
     void place()
   }
-  // Electron's zoom-changed omits menu/programmatic zoom; sample while this view exists only.
-  const layoutTimer = setInterval(() => { void place() }, 150)
+  const wakePlace = (): void => {
+    stableTicks = 0
+    if (layoutTimer !== null) { clearTimeout(layoutTimer); layoutTimer = null }
+    void place()
+  }
   parent.on('resize', invalidate)
+  parent.on('maximize', invalidate)
+  parent.on('unmaximize', invalidate)
+  parent.on('enter-full-screen', invalidate)
+  parent.on('leave-full-screen', invalidate)
+  parent.on('focus', wakePlace)
   parent.webContents.on('zoom-changed', invalidate)
   parent.webContents.on('did-navigate', invalidate)
   parent.contentView.addChildView(view)
@@ -204,10 +234,15 @@ export function createPreviewContainer(options: { readonly window: () => Browser
     if (destroyed) return
     destroyed = true
     generation += 1
-    clearInterval(layoutTimer)
+    if (layoutTimer !== null) { clearTimeout(layoutTimer); layoutTimer = null }
     if (panelToken !== null) served.delete(panelToken)
     panelToken = null
     parent.off('resize', invalidate)
+    parent.off('maximize', invalidate)
+    parent.off('unmaximize', invalidate)
+    parent.off('enter-full-screen', invalidate)
+    parent.off('leave-full-screen', invalidate)
+    parent.off('focus', wakePlace)
     parent.off('closed', destroy)
     if (!parent.webContents.isDestroyed()) {
       parent.webContents.off('zoom-changed', invalidate)

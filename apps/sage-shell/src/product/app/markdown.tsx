@@ -278,11 +278,59 @@ function CodeBlockPre({ children }: { readonly children?: ReactNode }): ReactNod
 const REMARK_PLUGINS = [remarkGfm]
 const REHYPE_PLUGINS = [rehypeSageHighlight, rehypeCitations]
 
+type MarkdownComponents = Components & Record<'cite-strip', (props: { readonly 'data-cites'?: string | undefined }) => ReactNode>
+
+/** Split long markdown replies at top-level blank lines outside fenced code blocks so streaming
+ *  updates only re-parse the active trailing block (O(1) per chunk instead of O(N^2)).
+ *  Falls back to single-pass when external links or link-ref definitions exist so global [1]..[N]
+ *  citation numbering and cross-block reference links remain 100% identical. */
+function splitStableMarkdownBlocks(text: string): readonly string[] | null {
+  if (text.length <= 400 || text.includes('](http') || /^\[[^\]]+\]:/mu.test(text)) return null
+  const lines = text.split('\n')
+  const blocks: string[] = []
+  let buf: string[] = []
+  let fenceChar: '`' | '~' | null = null
+  let fenceLen = 0
+  for (const line of lines) {
+    const trimmed = line.trimStart()
+    if (fenceChar === null) {
+      const open = /^(`{3,}|~{3,})/u.exec(trimmed)
+      if (open !== null) { fenceChar = open[1]![0] as '`' | '~'; fenceLen = open[1]!.length }
+    } else if (trimmed.startsWith(fenceChar.repeat(fenceLen)) && trimmed.slice(fenceLen).trim() === '') {
+      fenceChar = null
+      fenceLen = 0
+    }
+    if (fenceChar === null && line.trim() === '' && buf.length > 0) {
+      // Do not split list continuations or indented code blocks.
+      const prev = buf[buf.length - 1] ?? ''
+      if (!/^\s*(?:[-*+]|\d+\.)\s/u.test(prev)) {
+        blocks.push(buf.join('\n'))
+        buf = []
+        continue
+      }
+    }
+    buf.push(line)
+  }
+  if (buf.length > 0) blocks.push(buf.join('\n'))
+  return blocks.length > 1 ? blocks : null
+}
+
+const MarkdownBlock = memo(function MarkdownBlock({ text, components }: {
+  readonly text: string
+  readonly components: MarkdownComponents
+}): ReactNode {
+  return <ReactMarkdown
+    remarkPlugins={REMARK_PLUGINS}
+    rehypePlugins={REHYPE_PLUGINS}
+    components={components}
+  >{text}</ReactMarkdown>
+})
+
 export const MarkdownText = memo(function MarkdownText({ text, onOpenExternal }: {
   readonly text: string
   readonly onOpenExternal?: (url: string) => void
 }): ReactNode {
-  const components = useMemo(() => ({
+  const components = useMemo<MarkdownComponents>(() => ({
     a: ({ children, href }: { readonly children?: ReactNode; readonly href?: string }) => (
       onOpenExternal === undefined || typeof href !== 'string' || href === ''
         ? <span className="md-link">{children}</span>
@@ -291,11 +339,11 @@ export const MarkdownText = memo(function MarkdownText({ text, onOpenExternal }:
     'cite-strip': (props: { readonly 'data-cites'?: string | undefined }) => <CiteStrip data-cites={props['data-cites']} onOpenExternal={onOpenExternal} />,
     table: ({ children }: { readonly children?: ReactNode }) => <div className="md-table-wrap"><table>{children}</table></div>,
     pre: ({ children }: { readonly children?: ReactNode }) => <CodeBlockPre>{children}</CodeBlockPre>,
-  }) as Components & Record<'cite-strip', (props: { readonly 'data-cites'?: string | undefined }) => ReactNode>, [onOpenExternal])
+  }) as MarkdownComponents, [onOpenExternal])
 
-  return <ReactMarkdown
-    remarkPlugins={REMARK_PLUGINS}
-    rehypePlugins={REHYPE_PLUGINS}
-    components={components}
-  >{text}</ReactMarkdown>
+  const blocks = useMemo(() => splitStableMarkdownBlocks(text), [text])
+  if (blocks !== null) {
+    return <>{blocks.map((block, index) => <MarkdownBlock key={index} text={block} components={components} />)}</>
+  }
+  return <MarkdownBlock text={text} components={components} />
 })
