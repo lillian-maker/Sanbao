@@ -1,0 +1,45 @@
+:root {
+  --color-primary: #111111;
+  --color-on-primary: #ffffff;
+  --color-primary-hover: #2b2b2b;
+  --color-brand: #d5273c;
+  --color-unread: #c8102e;
+  --color-on-brand: #ffffff;
+  --color-canvas: #fbfaf7;
+  --color-sidebar: #f3f0ea;
+  --color-surface: #ffffff;
+  --color-raised: #f4f0e8;
+  --color-overlay: #ece8e0;
+  --color-ink: #111111;
+  --color-muted: #4f4a43;
+  --color-faint: #6b665e;
+  --color-border: #dfd9ce;
+  --color-border-tertiary: #ebe6dd;
+  --color-success: #2e7d5b;
+  --color-warning: #9a5b13;
+  --color-danger: #b44949;
+  --color-dark-canvas: #0e0d0c;
+  --color-dark-sidebar: #161412;
+  --color-dark-surface: #1a1815;
+  --color-dark-raised: #221f1b;
+  --color-dark-overlay: #2b2722;
+  --color-dark-ink: #f3f0ea;
+  --color-dark-muted: #bdb6aa;
+  --color-dark-primary: #f3f0ea;
+  --color-dark-on-primary: #111111;
+  --color-dark-brand: #f25f71;
+  --color-dark-success: #5bb98c;
+  --color-dark-warning: #e0a458;
+  --color-dark-danger: #f28b8b;
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 12px;
+  --spacing-lg: 16px;
+  --spacing-xl: 24px;
+  --spacing-2xl: 32px;
+  --rounded-control: 6px;
+  --rounded-block: 10px;
+  --rounded-card: 14px;
+  --rounded-pill: 999px;
+}
+

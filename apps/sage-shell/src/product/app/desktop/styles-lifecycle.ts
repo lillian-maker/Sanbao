@@ -129,7 +129,7 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
    .welcome-content keep their own widths. */
 #sage-trial-banner { display: none; height: 0; padding: 0; border: 0; overflow: hidden; }
 body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
-.sage-desktop .home-page > .desktop-read { position: absolute; width: 1px; height: 1px; padding: 0; margin: -4px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; pointer-events: none; }
+.sage-desktop .home-page > .desktop-read[data-desktop-read="read"] { position: absolute; width: 1px; height: 1px; padding: 0; margin: -4px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; pointer-events: none; }
 .sage-desktop .home-page:has(.welcome-content.sg-home) { height: 100dvh; max-height: 100dvh; overflow: hidden auto; justify-content: safe center; gap: 16px; padding: 56px 0 24px; box-sizing: border-box; }
 .sage-desktop .home-page:has(.welcome-content.sg-home) .shell-topline { position: absolute; top: 0; left: 0; right: 0; z-index: 5; padding: 16px 16px 0; }
 .sage-desktop .welcome-content.sg-home .tree-stamp { width: 32px; }

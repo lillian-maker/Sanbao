@@ -6,6 +6,7 @@ import type { listDesktopFileCandidates } from '../composer/files.js'
 import { Button, IconButton } from '../ui/button.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { Icon } from '../ui/icons.js'
+import { isImeComposing } from '../ui/keyboard-guards.js'
 import { handleTablistKeyDown } from '../ui/tablist.js'
 import { workspaceGlyph, workspaceTone } from './workspace-appearance.js'
 import { WorkspaceFilesTab } from './workspace-files-tab.js'
@@ -75,18 +76,18 @@ export function WorkspaceDetailView({
 
   useEffect(() => {
     if (!menuOpen) return undefined
-    const onPointerDown = (event: MouseEvent): void => {
+    const onPointerDown = (event: PointerEvent): void => {
       if (menuRef.current !== null && !menuRef.current.contains(event.target as Node | null)) {
         setMenuOpen(false)
       }
     }
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') setMenuOpen(false)
+      if (!isImeComposing(event) && event.key === 'Escape') setMenuOpen(false)
     }
-    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('pointerdown', onPointerDown)
     document.addEventListener('keydown', onKeyDown)
     return () => {
-      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('pointerdown', onPointerDown)
       document.removeEventListener('keydown', onKeyDown)
     }
   }, [menuOpen])

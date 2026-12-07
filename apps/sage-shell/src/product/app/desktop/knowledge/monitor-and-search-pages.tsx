@@ -32,7 +32,7 @@ export function SearchOverlay({ onClose, ...search }: { readonly onClose: () => 
     <SearchPage {...search} onClose={onClose} />
   </Modal>
 }
-import { SEARCH_FILTERS, computeFederatedHits, FederatedSectionView, mergeFederatedBackendHits, type FederatedSearchInputs, type SearchFilter } from './search-federated.js'
+import { activateFederatedHit, SEARCH_FILTERS, SearchFederatedAllView, computeFederatedHits, FederatedSectionView, mergeFederatedBackendHits, type FederatedSearchInputs, type SearchFilter } from './search-federated.js'
 import { readCommandRecents, recordCommandPick } from '../composer/command-recents.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 /** BR-65: a picked skill bundle is a main-issued token plus display metadata —
@@ -585,6 +585,9 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter, federated, on
   const [activeIndex, setActiveIndex] = useState(0)
   const [filter, setFilter] = useState<SearchFilter>('all')
   const composing = useRef(false)
+  const searchSeqRef = useRef(0)
+  const lastQueriedRef = useRef('')
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const queryRef = useRef<HTMLTextAreaElement>(null)
   const resultsRef = useRef<HTMLDivElement>(null)
   const readOutcome = outcome?.kind === 'read' ? outcome : null
@@ -609,28 +612,50 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter, federated, on
     : id === 'inbox' ? countArr(fedHits.inbox)
     : matterCount !== null && sessionCount !== null ? matterCount + sessionCount : null
   const isBackendTab = filter === 'all' || filter === 'matter' || filter === 'session'
-  const optionCount = !isBackendTab || readOutcome === null
-    ? 0
+  const activeFederatedList = filter === 'knowledge' ? (Array.isArray(fedHits.knowledge) ? fedHits.knowledge : [])
+    : filter === 'expert' ? fedHits.experts
+    : filter === 'skill' ? fedHits.skills
+    : filter === 'artifact' ? (Array.isArray(fedHits.artifacts) ? fedHits.artifacts : [])
+    : filter === 'inbox' ? (Array.isArray(fedHits.inbox) ? fedHits.inbox : []) : []
+  const backendCount = readOutcome === null ? 0
     : (filter === 'session' ? 0 : readOutcome.matters.length)
       + (filter !== 'matter' && readOutcome.sessions.state === 'available' ? readOutcome.sessions.items.length : 0)
+  const optionCount = filter === 'page' ? (query.trim() === '' ? 0 : Math.min(pageHits.length, 8))
+    : isBackendTab ? backendCount : activeFederatedList.length
+  useEffect(() => { queryRef.current?.focus() }, [])
+  const runBackendSearch = (rawQuery: string, keepFocus: boolean) => {
+    const trimmed = rawQuery.trim()
+    if (trimmed === '') return
+    if (debounceRef.current !== null) { clearTimeout(debounceRef.current); debounceRef.current = null }
+    lastQueriedRef.current = trimmed
+    const seq = ++searchSeqRef.current
+    setNotice(''); setBusy(true)
+    void searchDesktop(rawQuery).then(result => {
+      if (seq !== searchSeqRef.current) return
+      setOutcome(result); setActiveIndex(0); setBusy(false)
+      if (keepFocus) queryRef.current?.focus()
+    })
+  }
   useEffect(() => {
-    queryRef.current?.focus()
-  }, [])
+    if (debounceRef.current !== null) { clearTimeout(debounceRef.current); debounceRef.current = null }
+    const trimmed = query.trim()
+    if (!isBackendTab || trimmed.length < 2 || trimmed === lastQueriedRef.current || composing.current) return undefined
+    debounceRef.current = setTimeout(() => { debounceRef.current = null; runBackendSearch(query, false) }, 320)
+    return () => { if (debounceRef.current !== null) { clearTimeout(debounceRef.current); debounceRef.current = null } }
+  }, [query, isBackendTab])
   const moveSelection = (key: string, fromIndex = activeIndex) => {
     if (optionCount === 0) return
-    const nextIndex = key === 'Home' ? 0
-      : key === 'End' ? optionCount - 1
-      : key === 'ArrowDown' ? (fromIndex + 1) % optionCount
-      : (fromIndex - 1 + optionCount) % optionCount
+    const nextIndex = key === 'Home' ? 0 : key === 'End' ? optionCount - 1
+      : key === 'ArrowDown' ? (fromIndex + 1) % optionCount : (fromIndex - 1 + optionCount) % optionCount
     setActiveIndex(nextIndex)
     resultsRef.current?.querySelector<HTMLElement>(`[data-option-index="${String(nextIndex)}"]`)?.focus()
   }
   const openPage = (candidate: CommandCandidate) => {
     if (candidate.page === undefined) return
-    recordCommandPick(candidate.id)
-    navigate(candidate.page)
-    restoreFocus?.()
+    recordCommandPick(candidate.id); navigate(candidate.page); restoreFocus?.()
   }
+  const activateFederated = (hit: { readonly id: string; readonly category: string; readonly matterRef?: string | null }) =>
+    activateFederatedHit(hit, { navigate, onOpenMatter, federated })
   const loadMoreSessions = () => {
     if (loadingMore || readOutcome === null || readOutcome.sessions.state !== 'available' || readOutcome.sessions.nextCursor === undefined) return
     const cursor = readOutcome.sessions.nextCursor
@@ -650,23 +675,18 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter, federated, on
   const submit = () => {
     if (busy) return
     if (query.trim() === '') { setOutcome(undefined); setNotice('请输入查询内容。'); return }
-    // In the page channel, Enter means "go", not "search": there is nothing to ask the main
-    // process, so waiting for a round trip would be a spinner with no work behind it.
     if (filter === 'page') {
-      const top = pageHits[0]
-      if (top === undefined) { setNotice('没有匹配的页面。'); return }
-      openPage(top.candidate)
+      const picked = pageHits[activeIndex] ?? pageHits[0]
+      if (picked === undefined) { setNotice('没有匹配的页面。'); return }
+      openPage(picked.candidate); return
+    }
+    if (!isBackendTab) {
+      const picked = activeFederatedList[activeIndex] ?? activeFederatedList[0]
+      if (picked !== undefined) activateFederated(picked)
       return
     }
     setOutcome(undefined)
-    setNotice('')
-    setBusy(true)
-    void searchDesktop(query).then(result => {
-      setOutcome(result)
-      setActiveIndex(0)
-      setBusy(false)
-      queryRef.current?.focus()
-    })
+    runBackendSearch(query, true)
   }
   return <section className="welcome-content search-page" aria-label="搜索" onKeyDown={event => {
     if (event.nativeEvent.isComposing || composing.current || event.keyCode === 229) return
@@ -707,11 +727,11 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter, federated, on
       <button className="text-button" aria-label="执行搜索" disabled={busy} onClick={submit}>执行搜索</button>
     </div>
     <div className="sg-toolbar">
-      <div className="page-tabs" role="tablist" aria-label="搜索分类">
+      <div className="page-tabs" role="tablist" aria-label="搜索分类" onKeyDown={handleTablistKeyDown}>
         {SEARCH_FILTERS.map(entry => {
           const count = filterCount(entry.id)
           return <button key={entry.id} type="button" role="tab" aria-label={entry.label}
-            aria-selected={filter === entry.id} className={filter === entry.id ? 'active' : ''}
+            aria-selected={filter === entry.id} tabIndex={filter === entry.id ? 0 : -1} className={filter === entry.id ? 'active' : ''}
             onClick={() => { setFilter(entry.id); setActiveIndex(0) }}>
             {entry.label}{count === null ? null : <span className="partition-row-note">{` ${String(count)}`}</span>}
           </button>
@@ -720,45 +740,7 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter, federated, on
     </div>
     <p className="page-note"><kbd>↑↓</kbd> 选择 · <kbd>Esc</kbd> 返回</p>
     {notice !== '' && <p className="search-note" role="status">{notice}</p>}
-    {/* Shown only in the page channel. Rendering it in `all` would put two lists with one
-        `activeIndex` on screen at once, so ArrowDown would move a highlight that belongs to the
-        other list — the arrow keys would appear broken in exactly the mode that shows most. */}
-    {filter === 'page' && query.trim() !== '' && <div className="search-pages" aria-label="页面命中">
-      {pageHits.length === 0
-        ? <p className="search-pages-empty" role="status">没有匹配的页面。可以试拼音首字母，例如 <code>zszx</code> 找「知识中心」。</p>
-        : <ul role="listbox" aria-label="页面命中列表">
-          {pageHits.slice(0, 8).map((hit, index) => <li key={hit.candidate.id}
-            id={`search-page-${String(index)}`} role="option" aria-selected={index === activeIndex}
-            tabIndex={index === activeIndex ? 0 : -1} className="search-page-hit"
-            onClick={() => openPage(hit.candidate)}>
-            {hit.candidate.label}
-            <span className="partition-row-note">{` ${hit.reason}`}</span>
-            {hit.candidate.hint === undefined ? null : <kbd className="search-page-kbd">{hit.candidate.hint}</kbd>}
-          </li>)}
-        </ul>}
-    </div>}
-    {filter === 'knowledge' && <FederatedSectionView label="资料" hits={fedHits.knowledge} onRetry={federated?.onRetrySource} onActivate={(hit) => { if (federated?.onOpenKnowledgeBase !== undefined) federated.onOpenKnowledgeBase(hit.id); else navigate('知识中心') }} />}
-    {filter === 'expert' && <FederatedSectionView label="专家" hits={fedHits.experts} onActivate={(hit) => { if (federated?.onOpenExpert !== undefined) federated.onOpenExpert(hit.id); else navigate('专家') }} />}
-    {filter === 'skill' && <FederatedSectionView label="技能" hits={fedHits.skills} onActivate={() => navigate('扩展')} />}
-    {filter === 'artifact' && <FederatedSectionView label="成果" hits={fedHits.artifacts} onRetry={federated?.onRetrySource} onActivate={(hit) => { if (federated?.onOpenArtifact !== undefined) federated.onOpenArtifact(hit.id); else navigate('成果') }} />}
-    {filter === 'inbox' && <FederatedSectionView label="收件" hits={fedHits.inbox} onRetry={federated?.onRetrySource} onActivate={(hit) => { if (hit.matterRef && onOpenMatter !== undefined) onOpenMatter(hit.matterRef); else if (!hit.id.startsWith('MSG-') && onOpenMatter !== undefined) onOpenMatter(hit.id); else navigate('收件') }} />}
-    {filter === 'all' && query.trim() !== '' && <div className="search-federated-all" aria-label="跨分类综合命中">
-      {pageHits.length > 0 ? <section className="search-section" aria-label="快捷页面">
-        <h2>页面直达</h2>
-        <ul className="search-hits">
-          {pageHits.slice(0, 4).map((hit) => <li key={hit.candidate.id} className="search-hit" onClick={() => openPage(hit.candidate)}>
-            <strong>{hit.candidate.label}</strong>
-            <small>{hit.reason}</small>
-          </li>)}
-        </ul>
-      </section> : null}
-      {Array.isArray(fedHits.experts) && fedHits.experts.length > 0 ? <FederatedSectionView label="专家" hits={fedHits.experts} onActivate={(hit) => { if (federated?.onOpenExpert !== undefined) federated.onOpenExpert(hit.id); else navigate('专家') }} /> : null}
-      {Array.isArray(fedHits.knowledge) && fedHits.knowledge.length > 0 ? <FederatedSectionView label="资料" hits={fedHits.knowledge} onRetry={federated?.onRetrySource} onActivate={(hit) => { if (federated?.onOpenKnowledgeBase !== undefined) federated.onOpenKnowledgeBase(hit.id); else navigate('知识中心') }} /> : null}
-      {Array.isArray(fedHits.artifacts) && fedHits.artifacts.length > 0 ? <FederatedSectionView label="成果" hits={fedHits.artifacts} onRetry={federated?.onRetrySource} onActivate={(hit) => { if (federated?.onOpenArtifact !== undefined) federated.onOpenArtifact(hit.id); else navigate('成果') }} /> : null}
-      {Array.isArray(fedHits.skills) && fedHits.skills.length > 0 ? <FederatedSectionView label="技能" hits={fedHits.skills} onActivate={() => navigate('扩展')} /> : null}
-      {Array.isArray(fedHits.inbox) && fedHits.inbox.length > 0 ? <FederatedSectionView label="收件" hits={fedHits.inbox} onRetry={federated?.onRetrySource} onActivate={(hit) => { if (hit.matterRef && onOpenMatter !== undefined) onOpenMatter(hit.matterRef); else if (!hit.id.startsWith('MSG-') && onOpenMatter !== undefined) onOpenMatter(hit.id); else navigate('收件') }} /> : null}
-    </div>}
-    {isBackendTab && outcome !== undefined && <div ref={resultsRef} onKeyDown={event => {
+    <div ref={resultsRef} onKeyDown={event => {
       if (event.nativeEvent.isComposing || composing.current || event.keyCode === 229) return
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Home' || event.key === 'End') {
         if (optionCount === 0) return
@@ -769,21 +751,42 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter, federated, on
         moveSelection(event.key, current)
       }
     }}>
+    {filter === 'page' && query.trim() !== '' && <div className="search-pages" aria-label="页面命中">
+      {pageHits.length === 0
+        ? <p className="search-pages-empty" role="status">没有匹配的页面。可以试拼音首字母，例如 <code>zszx</code> 找「知识中心」。</p>
+        : <ul role="listbox" aria-label="页面命中列表">
+          {pageHits.slice(0, 8).map((hit, index) => <li key={hit.candidate.id}
+            id={`search-page-${String(index)}`} role="option" data-option-index={String(index)} aria-selected={index === activeIndex}
+            tabIndex={index === activeIndex ? 0 : -1} className={index === activeIndex ? 'search-page-hit search-result-active' : 'search-page-hit'}
+            onFocus={() => setActiveIndex(index)} onClick={() => openPage(hit.candidate)}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPage(hit.candidate) } }}>
+            {hit.candidate.label}<span className="partition-row-note">{` ${hit.reason}`}</span>
+            {hit.candidate.hint === undefined ? null : <kbd className="search-page-kbd">{hit.candidate.hint}</kbd>}
+          </li>)}
+        </ul>}
+    </div>}
+    {filter === 'knowledge' && <FederatedSectionView label="资料" hits={fedHits.knowledge} activeIndex={activeIndex} onSelect={setActiveIndex} onRetry={federated?.onRetrySource} onActivate={activateFederated} />}
+    {filter === 'expert' && <FederatedSectionView label="专家" hits={fedHits.experts} activeIndex={activeIndex} onSelect={setActiveIndex} onActivate={activateFederated} />}
+    {filter === 'skill' && <FederatedSectionView label="技能" hits={fedHits.skills} activeIndex={activeIndex} onSelect={setActiveIndex} onActivate={activateFederated} />}
+    {filter === 'artifact' && <FederatedSectionView label="成果" hits={fedHits.artifacts} activeIndex={activeIndex} onSelect={setActiveIndex} onRetry={federated?.onRetrySource} onActivate={activateFederated} />}
+    {filter === 'inbox' && <FederatedSectionView label="收件" hits={fedHits.inbox} activeIndex={activeIndex} onSelect={setActiveIndex} onRetry={federated?.onRetrySource} onActivate={activateFederated} />}
+    {filter === 'all' && query.trim() !== '' && <SearchFederatedAllView pageHits={pageHits} fedHits={fedHits} onOpenPage={openPage} onActivate={activateFederated} onRetrySource={federated?.onRetrySource} />}
+    {isBackendTab && outcome !== undefined && <>
       <SearchResult outcome={outcome} activeIndex={activeIndex} onSelect={setActiveIndex}
         showMatters={filter !== 'session'} showSessions={filter !== 'matter'}
         onRetrySessions={submit}
         {...(onOpenMatter === undefined ? {} : { onOpenMatter })}
         onOpenSession={(sid) => {
           if (onOpenMatter !== undefined && outcome.kind === 'read' && outcome.matters.length === 1) {
-            onOpenMatter(outcome.matters[0]!.matterRef)
-            return
+            onOpenMatter(outcome.matters[0]!.matterRef); return
           }
           setNotice(`已选中会话命中记录（${shortSessionId(sid)}）。`)
         }} />
       {readOutcome?.sessions.state === 'available' && readOutcome.sessions.nextCursor !== undefined
         ? <button type="button" className="text-button" aria-label="加载更多会话结果" disabled={loadingMore} onClick={loadMoreSessions}>{loadingMore ? '加载中…' : '加载更多会话结果'}</button>
         : null}
-    </div>}
+    </>}
+    </div>
     <button className="text-button" onClick={() => { if (onReturnToTask !== undefined) onReturnToTask(); else { navigate('新任务'); restoreFocus?.() } }}>返回任务输入</button>
   </section>
 }

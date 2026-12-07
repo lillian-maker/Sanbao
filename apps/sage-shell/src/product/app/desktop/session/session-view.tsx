@@ -1,6 +1,6 @@
 import { ArtifactPreviewControls, ArtifactRail } from './session-artifact-rail.js'
 import { SAGE_PREVIEW_PANEL_WIDTH } from '../../../contracts.js'
-import { distanceFromTranscriptEnd, followDecision, followTargetScrollTop, isAnchoredToEnd, isExplicitSend } from './session-scroll.js'
+import { distanceFromTranscriptEnd, followDecision, followTargetScrollTop, isExplicitSend, nextAnchorState } from './session-scroll.js'
 import { SessionTitleEdit } from './session-title-edit.js'
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
 import { isMgtAdvisoryRef } from '../../../experts/mgt-advisory.js'
@@ -315,6 +315,9 @@ export function DesktopSessionView({
   const scroller = useRef<HTMLDivElement | null>(null)
   const transcriptEnd = useRef<HTMLDivElement | null>(null)
   const anchored = useRef(true)
+  const scrollMemoryRef = useRef<Map<string, { readonly scrollTop: number; readonly anchored: boolean }>>(new Map())
+  const activeScrollMatterRef = useRef<string | undefined>(matterRef)
+  activeScrollMatterRef.current = matterRef
   const [showScrollBottom, setShowScrollBottom] = useState(false)
   const previousRoles = useRef<string[]>(messages.map((message) => message.role))
 
@@ -329,19 +332,61 @@ export function DesktopSessionView({
     if (decision.follow) node.scrollTop = decision.targetScrollTop
   }
 
+  useLayoutEffect(() => {
+    const node = scroller.current
+    if (node === null || matterRef === undefined) return
+    const saved = scrollMemoryRef.current.get(matterRef)
+    if (saved !== undefined) {
+      anchored.current = saved.anchored
+      node.scrollTop = saved.scrollTop
+      setShowScrollBottom(!saved.anchored)
+    } else {
+      anchored.current = true
+      setShowScrollBottom(false)
+    }
+  }, [matterRef])
+
   useEffect(() => {
     const node = scroller.current
     if (node === null) return
-    const onScroll = (): void => {
+    let rafId: number | null = null
+    let pendingTrailing = false
+    const flushScroll = (): void => {
       const end = transcriptEnd.current
       if (end === null) return
       const dist = measure(node, end).distancePx
-      const isAnchored = isAnchoredToEnd(dist)
+      const isAnchored = nextAnchorState(anchored.current, dist)
       anchored.current = isAnchored
-      setShowScrollBottom(!isAnchored && dist > 80)
+      const nextShow = !isAnchored && dist > 80
+      setShowScrollBottom((prev) => (prev === nextShow ? prev : nextShow))
+      const key = activeScrollMatterRef.current
+      if (key !== undefined) {
+        scrollMemoryRef.current.set(key, { scrollTop: node.scrollTop, anchored: isAnchored })
+      }
+    }
+    const onScroll = (): void => {
+      if (typeof requestAnimationFrame !== 'function') {
+        flushScroll()
+        return
+      }
+      if (rafId !== null) {
+        pendingTrailing = true
+        return
+      }
+      flushScroll()
+      rafId = requestAnimationFrame(() => {
+        rafId = null
+        if (pendingTrailing) {
+          pendingTrailing = false
+          flushScroll()
+        }
+      })
     }
     node.addEventListener('scroll', onScroll, { passive: true })
-    return () => node.removeEventListener('scroll', onScroll)
+    return () => {
+      node.removeEventListener('scroll', onScroll)
+      if (rafId !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId)
+    }
   }, [])
   useEffect(() => {
     const node = scroller.current
@@ -381,13 +426,14 @@ export function DesktopSessionView({
 
   useEffect(() => {
     const onForkKey = (ev: globalThis.KeyboardEvent) => {
+      if (ev.repeat || ev.isComposing) return
       if (!((ev.metaKey || ev.ctrlKey) && ev.shiftKey && ev.key.toLowerCase() === 'f')) return
       if (sessionId === undefined || sessionId === null || sessionId === '' || lastAssistantIndex < 0) return
       ev.preventDefault()
       const msg = messages[lastAssistantIndex]
       if (msg === undefined) return
       void forkDesktopDraft(msg.text, { sessionId, turn: lastAssistantIndex }).then((out) => {
-        setReplyNote(out.ok ? `已新建任务草稿 ${out.draftId ?? ''}（来源：会话 ${sessionId} 第 ${String(lastAssistantIndex)} 轮）。` : explainRefusal('新建任务未完成', out.code ?? 'draft-unavailable'))
+        setReplyNote(out.ok ? '已根据本轮回复新建任务草稿。' : explainRefusal('新建任务未完成', out.code ?? 'draft-unavailable'))
       })
     }
     window.addEventListener('keydown', onForkKey)

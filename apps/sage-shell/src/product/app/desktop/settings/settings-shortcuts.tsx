@@ -219,11 +219,11 @@ export function ShortcutsPane({ settings }: { readonly settings?: SettingsContro
       : readKind === 'read'
         ? DESKTOP_COPY.settings.shortcutsSubtitle
         : `${DESKTOP_COPY.settings.shortcutsSubtitle}（设置没加载出来）`
-  const q = query.trim()
+  const q = query.trim().toLowerCase()
   const total = SHORTCUT_GROUPS.reduce((count, group) => count + group.rows.length, 0)
   const customCount = Object.keys(customShortcuts).filter((k) => customShortcuts[k]).length
   const groups = SHORTCUT_GROUPS
-    .map((group) => ({ group: group.group, icon: group.icon, rows: group.rows.filter((row) => row.label.includes(q) || row.note.includes(q) || (row.keys ?? []).join(' ').includes(q)) }))
+    .map((group) => ({ group: group.group, icon: group.icon, rows: group.rows.filter((row) => row.label.toLowerCase().includes(q) || row.note.toLowerCase().includes(q) || (row.keys ?? []).join(' ').toLowerCase().includes(q)) }))
     .filter((group) => group.rows.length > 0)
   const defaultCombo = (label: string): string =>
     SHORTCUT_GROUPS.flatMap((group) => group.rows).find((row) => row.label === label)?.keys?.join(' + ') ?? ''

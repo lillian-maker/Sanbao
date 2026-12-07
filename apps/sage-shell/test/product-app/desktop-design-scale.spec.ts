@@ -17,6 +17,7 @@ const SHEETS = [
   'styles-overhaul.ts',
   'styles-ui.ts',
   'ui/styles-static-surface.ts',
+  'ui/styles-craft.ts',
   'workspace/styles-workspace.ts',
   'extensions/styles-mcp.ts',
   'session/styles-session.ts',

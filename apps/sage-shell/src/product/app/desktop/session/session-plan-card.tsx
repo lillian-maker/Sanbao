@@ -141,7 +141,17 @@ export function SessionPlanCard({ plans, onPlansChanged }: {
     <div className="sage-chat-card-head">
       <h3><Icon name="check" size={14} /> 行动方案（{String(plans.plans.length)}）</h3>
       {plans.lastStepRun !== undefined && plans.lastStepRun !== null
-        ? <span className="sage-tone-badge" data-tone="brand">最近步骤：{plans.lastStepRun.state}</span>
+        ? <span className="sage-tone-badge" data-tone="brand" data-step-state={plans.lastStepRun.state}>最近步骤：{{
+          succeeded: '已完成',
+          completed: '已完成',
+          failed: '未完成',
+          running: '执行中',
+          skipped: '已跳过',
+          cancelled: '已取消',
+          blocked: '已拦截',
+          accepted: '已受理',
+          queued: '排队中',
+        }[plans.lastStepRun.state] ?? '已更新'}</span>
         : null}
     </div>
     {plans.plans.map((plan) => (

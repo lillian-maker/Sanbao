@@ -33,6 +33,8 @@ function CompactionNote({ compaction }: { readonly compaction: DesktopCompaction
     title={`${line}；释放量为估算值，不是账单`}>{line}</span>
 }
 
+import { isImeComposing } from '../ui/keyboard-guards.js'
+
 export function ComposerAdvancedPopover({ contextUsage, modelRoutesController, catalogDefault, onConfigureModels }: {
   readonly contextUsage: DesktopContextUsage | null
   readonly modelRoutesController: ModelRoutesController
@@ -47,6 +49,7 @@ export function ComposerAdvancedPopover({ contextUsage, modelRoutesController, c
       if (rootRef.current !== null && !rootRef.current.contains(event.target as Node)) setOpen(false)
     }
     const onKey = (event: KeyboardEvent): void => {
+      if (isImeComposing(event)) return
       if (event.key === 'Escape') { setOpen(false); event.stopPropagation() }
     }
     document.addEventListener('click', onDocClick)

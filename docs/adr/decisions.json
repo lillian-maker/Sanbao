@@ -25062,6 +25062,46 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0635",
+      "title": "ADR-0635 · Sage 桌面端 UI/UX 工艺升级 Wave 1：Stitch DESIGN.md 单点契约、感知色阶与核心交互 P0 闭环",
+      "status": "accepted（2026-12-07）",
+      "date": "2026-12-07",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "确立 Figma 页面拓扑（ADR-0631）与 Stitch DESIGN.md（@google/design.md@0.4.0）双轨协同，沉淀设计令牌与参考画屏到 assets/stitch-design-system/，并通过 desktop-design-md-sync.spec.ts 锁死 32 色板与 theme-tokens.ts 同步。",
+          "constraints": [
+            "严禁在仓库任何文件或 assets/stitch-design-system/ 中写入 API Key、Token 或个人隐私信息",
+            "继续完全隔离已退役的 vendor/sanbao-prototype/ 与 sanbao_ui"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "新增 ui/styles-craft.ts 并全量将 color-mix(in srgb) 迁移至 in oklab，修复 fashion-editorial 暗色 brand 对比度至 #f25f71（5.61:1），补齐 tabular-nums、光学排版、根视口防橡皮筋、高对比度/强制色/减少透明适配与图标尺寸线宽补偿。",
+          "constraints": [
+            "严禁在灰阶或中性色上使用 color-mix(in oklch, ...)",
+            "严守 sage-idle-render（60s 空闲帧 <= 2）与现有 theme-a2 / style-matrix / design-scale 门禁契约"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "闭环 SessionActionDock 复选框/风险文本/有效期/双击锁/聚焦与设置安全页授权撤销，落地滚动双阈值滞回（48px/120px）与 rAF 节流、SessionHistoryBanner 任务切换隔离、DesktopErrorBoundary、页面滚动记忆、全局提示、草稿按任务隔离与 /plan 失败回滚。",
+          "constraints": [
+            "瞬态 loading/blocked/unavailable 断连不得清空用户已输入的草稿",
+            "非 read 状态必须保持 .desktop-read 与 .shell-status 可见可操作"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "统一 ui/keyboard-guards.ts 的 isImeComposing 守卫，加固 ParameterField 触控死区/捕获释放/非 passive 滚轮/失焦提交，修复 ComposerExpertPicker 输入框 ArrowLeft、Modal 焦点陷阱、全 9 类搜索键盘漫游与去抖、7 处 tablist 漫游、侧栏悬浮卡 180ms 滞回及专家域重置与自动化模板预填。",
+          "constraints": [
+            "保持 desktop/ 下所有文件低于 800 行上限与零孤儿 CSS 类名",
+            "保持 ParameterField 鼠标 1px 步进语义与既有用例兼容"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -494,7 +494,7 @@ const DARK_STYLE_OVERRIDES: Readonly<Partial<Record<SageStyleName, SageStyleOver
     border: '#322e29',
     'border-tertiary': '#24201c',
     'brand-border': '#c8102e',
-    brand: '#e03e52',
+    brand: '#f25f71',
     focus: '#f3f0ea',
     danger: '#f28b8b',
     action: '#f3f0ea',

@@ -86,6 +86,9 @@ export interface DesktopSettingsViewProps {
   /** B03 (ADR-0526): the state-poll runtime-capabilities slot; the 安全 pane seeds its
    *  toggles from it instead of any renderer-local store. Absent keeps display defaults. */
   readonly runtimeCapabilities?: import('../client/client.js').DesktopRuntimeCapabilities
+  /** Wave 1 P0: active approval grants and real revoke handler surfaced in Settings -> 安全. */
+  readonly activeApprovalGrants?: readonly import('../session/session.js').DesktopApprovalGrant[]
+  readonly onRevokeApprovalGrant?: (grantId: string) => Promise<import('../session/session-controls.js').SessionControlResult>
 }
 
 const FIELD_LABELS: Readonly<Record<DevicePreferenceKey, string>> = {
@@ -419,13 +422,15 @@ export {
  *  label and description verbatim; a row with no wired control answers the honest featureUnavailable state.
  *  ADR-0474 removed the 常规 toggles, so no row in this pane exposes a switch anymore; the only
  *  surviving action is the 扩展管理 → 前往扩展页 cross-page jump. */
-function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage, runtimeCapabilities }: {
+function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage, runtimeCapabilities, activeApprovalGrants, onRevokeApprovalGrant }: {
   readonly heading: string
   readonly note: string
   readonly groups: readonly SettingsObservedGroup[]
   readonly settings?: SettingsController
   readonly onNavigatePage?: (page: '扩展' | '工作区') => void
   readonly runtimeCapabilities?: import('../client/client.js').DesktopRuntimeCapabilities
+  readonly activeApprovalGrants?: readonly import('../session/session.js').DesktopApprovalGrant[]
+  readonly onRevokeApprovalGrant?: (grantId: string) => Promise<import('../session/session-controls.js').SessionControlResult>
 }): ReactNode {
   const [readKind, setReadKind] = useState<'pending' | 'read' | 'unavailable'>(settings === undefined ? 'unavailable' : 'pending')
   useEffect(() => {
@@ -476,7 +481,11 @@ function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage, r
         })}
       </ul>
     </section>)}
-    {heading === '安全' ? <SettingsSandboxCompanionsSection {...(runtimeCapabilities?.state === 'read' ? { initialState: runtimeCapabilities } : {})} /> : null}
+    {heading === '安全' ? <SettingsSandboxCompanionsSection
+      {...(runtimeCapabilities?.state === 'read' ? { initialState: runtimeCapabilities } : {})}
+      {...(activeApprovalGrants === undefined ? {} : { activeApprovalGrants })}
+      {...(onRevokeApprovalGrant === undefined ? {} : { onRevokeApprovalGrant })}
+    /> : null}
   </section>
 }
 
@@ -548,7 +557,7 @@ export type { SettingsPane }
 /** R17-A (wave 1, QDR.P06) + SUI-09 (ADR-0589): the settings surface — 3+1 seller-semantic
  *  navigation schema covering all 15 SettingsPane keys, deep-link initialPane, and bilingual
  *  keyword filtering; default pane remains 外观与显示. */
-export function DesktopSettingsView({ controller, credential, modelRoutes, routeMetrics, routing, toolsCatalog, leaves, account, settings, onBack, onNavigatePage, initialPane, diagnostics, activeSession, runtimeCapabilities }: DesktopSettingsViewProps): ReactNode {
+export function DesktopSettingsView({ controller, credential, modelRoutes, routeMetrics, routing, toolsCatalog, leaves, account, settings, onBack, onNavigatePage, initialPane, diagnostics, activeSession, runtimeCapabilities, activeApprovalGrants, onRevokeApprovalGrant }: DesktopSettingsViewProps): ReactNode {
   const [pane, setPane] = useState<SettingsPane>('appearance')
   const [enterpriseOpen, setEnterpriseOpen] = useState(false)
   // Deep-link: a caller (ModelSelector → 前往模型设置) may name the opening pane; ordinary
@@ -629,6 +638,8 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
                               {...(settings === undefined ? {} : { settings })}
                               {...(onNavigatePage === undefined ? {} : { onNavigatePage })}
                               {...(runtimeCapabilities === undefined ? {} : { runtimeCapabilities })}
+                              {...(activeApprovalGrants === undefined ? {} : { activeApprovalGrants })}
+                              {...(onRevokeApprovalGrant === undefined ? {} : { onRevokeApprovalGrant })}
                               note={extraPage.note} />
                             : <section className="settings-pane" aria-label={DESKTOP_COPY.common.featureUnavailable}><p>{DESKTOP_COPY.common.featureUnavailable}</p></section>}
     </div>

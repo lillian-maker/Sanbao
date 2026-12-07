@@ -1,11 +1,13 @@
 ---
+version: alpha
 name: Sage Desktop
-description: Task-oriented editorial desktop studio unifying 5 triadic themes (palette × typography × 53 employee portraits), atmospheric floating chrome, hairline tonal elevation, and Chromium 136+ CSS primitives.
+description: Task-oriented editorial desktop studio unifying 5 triadic themes (palette × typography × 53 employee portraits), atmospheric floating chrome, hairline tonal elevation, WCAG AA/high-contrast accessibility, and Chromium 136+ CSS primitives.
 colors:
   primary: "#111111"
   on-primary: "#ffffff"
-  primary-hover: "#262626"
-  brand: "#c8102e"
+  primary-hover: "#2b2b2b"
+  brand: "#d5273c"
+  unread: "#c8102e"
   on-brand: "#ffffff"
   canvas: "#fbfaf7"
   sidebar: "#f3f0ea"
@@ -16,63 +18,74 @@ colors:
   muted: "#4f4a43"
   faint: "#6b665e"
   border: "#dfd9ce"
-  border-tertiary: "#eae5dc"
+  border-tertiary: "#ebe6dd"
   success: "#2e7d5b"
   warning: "#9a5b13"
   danger: "#b44949"
   dark-canvas: "#0e0d0c"
   dark-sidebar: "#161412"
   dark-surface: "#1a1815"
-  dark-raised: "#211e1b"
-  dark-overlay: "#292521"
+  dark-raised: "#221f1b"
+  dark-overlay: "#2b2722"
   dark-ink: "#f3f0ea"
   dark-muted: "#bdb6aa"
   dark-primary: "#f3f0ea"
   dark-on-primary: "#111111"
+  dark-brand: "#f25f71"
+  dark-success: "#5bb98c"
+  dark-warning: "#e0a458"
+  dark-danger: "#f28b8b"
 typography:
   display-lg:
     fontFamily: '"Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif'
     fontSize: 28px
-    fontWeight: "600"
+    fontWeight: 600
     lineHeight: 36px
-    letterSpacing: -0.02em
+    letterSpacing: -0.025em
+    fontFeature: '"kern" 1, "liga" 1'
   headline-page:
     fontFamily: '"Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif'
     fontSize: 20px
-    fontWeight: "600"
+    fontWeight: 600
     lineHeight: 28px
     letterSpacing: -0.02em
+    fontFeature: '"kern" 1, "liga" 1'
   headline-section:
     fontFamily: '"Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif'
     fontSize: 16px
-    fontWeight: "600"
+    fontWeight: 600
     lineHeight: 24px
-    letterSpacing: -0.015em
+    letterSpacing: -0.012em
   body-md:
     fontFamily: '"Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif'
     fontSize: 14px
-    fontWeight: "400"
+    fontWeight: 400
     lineHeight: 24px
   body-sm:
     fontFamily: '"Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif'
     fontSize: 13px
-    fontWeight: "500"
+    fontWeight: 500
     lineHeight: 20px
   caption-sm:
     fontFamily: '"Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif'
     fontSize: 12px
-    fontWeight: "400"
+    fontWeight: 400
     lineHeight: 18px
+    letterSpacing: 0.01em
+    fontFeature: '"tnum" 1'
   badge-xs:
     fontFamily: '"Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif'
     fontSize: 11px
-    fontWeight: "600"
+    fontWeight: 600
     lineHeight: 16px
+    letterSpacing: 0.02em
+    fontFeature: '"tnum" 1'
   mono-code:
     fontFamily: '"Cousine", ui-monospace, SFMono-Regular, Menlo, monospace'
     fontSize: 12px
-    fontWeight: "400"
+    fontWeight: 400
     lineHeight: 19px
+    fontFeature: '"tnum" 1'
 rounded:
   control: 6px
   block: 10px
@@ -107,6 +120,12 @@ components:
     rounded: "{rounded.control}"
     padding: "{spacing.sm} {spacing.lg}"
   badge-unread:
+    backgroundColor: "{colors.unread}"
+    textColor: "{colors.on-brand}"
+    typography: "{typography.badge-xs}"
+    rounded: "{rounded.pill}"
+    padding: "{spacing.xs} {spacing.sm}"
+  badge-brand:
     backgroundColor: "{colors.brand}"
     textColor: "{colors.on-brand}"
     typography: "{typography.badge-xs}"
@@ -176,6 +195,22 @@ components:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.danger}"
     typography: "{typography.badge-xs}"
+  status-dark-brand:
+    backgroundColor: "{colors.dark-surface}"
+    textColor: "{colors.dark-brand}"
+    typography: "{typography.badge-xs}"
+  status-dark-success:
+    backgroundColor: "{colors.dark-surface}"
+    textColor: "{colors.dark-success}"
+    typography: "{typography.badge-xs}"
+  status-dark-warning:
+    backgroundColor: "{colors.dark-surface}"
+    textColor: "{colors.dark-warning}"
+    typography: "{typography.badge-xs}"
+  status-dark-danger:
+    backgroundColor: "{colors.dark-surface}"
+    textColor: "{colors.dark-danger}"
+    typography: "{typography.badge-xs}"
   rule-emphasis:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
@@ -200,19 +235,27 @@ components:
     padding: "{spacing.xl} {spacing.2xl}"
 ---
 
-# Sage Desktop Design System (2.0)
+# Sage Desktop Design System (2.1)
 
 ## Overview
 
-Sage is a task-oriented executive workstation: a place to delegate demanding cross-border commerce, research, and operational work, inspect grounded evidence, and approve real outcomes with calm precision.
+Sage is a task-oriented executive desktop workstation for cross-border commerce, research, and multi-agent operations: a calm editorial studio where users delegate complex work, inspect grounded evidence, and approve consequential actions with zero ambiguity.
 
-Its physical material reference (default **`fashion-editorial` / 时尚 · 编辑**) is an architectural monograph printed on warm alabaster stock paired with anodized obsidian desktop hardware: generous margin rhythm, hairline internal rules instead of thick box cages, high-contrast ink, and a single crimson-vermilion editorial marker reserved strictly for unread states, active attention dots, and precision accents.
+Its physical material reference (default **`fashion-editorial` / 时尚 · 编辑**) is an architectural monograph printed on Warm Alabaster stock (`#fbfaf7`) paired with Anodized Obsidian dark surfaces (`#0e0d0c`): disciplined margin cadence, hairline internal dividers instead of nested cages, high-contrast Graphite ink (`#111111`), and a restrained Crimson-Vermilion editorial signal (`#c8102e` unread / `#d5273c` brand accent / `#f25f71` dark brand) reserved strictly for active attention markers, risk cues, and unread counts.
 
-Figma (`dnmr3E1NLP19pX3X3ZSRxo`, `Sage App 设计`) defines the functional floor and left navigation topology. Craft, proportion, modern Chromium CSS typography, and material depth carry Sage past static mockups into a responsive native desktop instrument.
+Figma (`dnmr3E1NLP19pX3X3ZSRxo`, `Sage App 设计`) defines the functional floor and locked left navigation topology. This `DESIGN.md` (aligned with Google Stitch v0.4.0 and verified against `resolveSageStyleTokens('fashion-editorial', 'light' | 'dark')` by `test/product-app/desktop-design-md-sync.spec.ts`) is the normative token and craft contract.
 
 ## Colors
 
-All color tokens live exclusively in [theme-tokens.ts](src/product/theme-tokens.ts) and [theme-paints.ts](src/product/theme-paints.ts); stylesheets NEVER declare raw hex, `rgb()`, `hsl()`, or linear-gradient literals.
+All color tokens live exclusively in [theme-tokens.ts](src/product/theme-tokens.ts) and [theme-paints.ts](src/product/theme-paints.ts); shipped stylesheets NEVER declare raw hex, `rgb()`, `hsl()`, or linear-gradient literals, and NEVER redeclare `--sage-*` variables outside the token owner.
+
+### Semantic Palette (Default `fashion-editorial`)
+
+- **Obsidian Graphite (`#111111`) / Pure Paper (`#ffffff`)**: Primary CTA fill (`primary`) and foreground (`on-primary`), stepping to Charcoal Hover (`#2b2b2b`) on pointer hover; in dark mode inverted cleanly to Warm Parchment (`#f3f0ea`) with Obsidian ink (`#111111`).
+- **Editorial Crimson (`#d5273c`) / Vermilion Unread (`#c8102e`) / Dark Rose Signal (`#f25f71`)**: Brand accent and unread indicator reserved for high-salience markers, active badges, and editorial rules.
+- **Warm Alabaster (`#fbfaf7`) / Linen Rail (`#f3f0ea`) / Pure Sheet (`#ffffff`) / Stone Raised (`#f4f0e8`) / Warm Sand (`#ece8e0`)**: Light tonal substrate ladder separating Level 0 canvas from Level 1 cards and nested controls.
+- **Anodized Espresso (`#0e0d0c`) / Dark Rail (`#161412`) / Obsidian Card (`#1a1815`) / Warm Charcoal Raised (`#221f1b`) / Smoked Overlay (`#2b2722`)**: Hue-matched dark tonal ladder eliminating cold-navy bleed.
+- **Botanical Pine (`#2e7d5b` / `#5bb98c`) · Amber Ochre (`#9a5b13` / `#e0a458`) · Terracotta Alert (`#b44949` / `#f28b8b`)**: Semantic status colors meeting WCAG AA across light and dark surfaces.
 
 ### Triadic 5-Theme System (Palette × Typography × 53 Employee Portraits)
 
@@ -220,100 +263,99 @@ Sage ships five complete triadic visual identities plus light/dark resolution (1
 
 | Style ID | 中文名 | Canvas / Ink Character | Signature Accent | Paired Font Family | Paired 53-Expert Portrait Pack | Corner Identity (`--sage-radius`) |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `fashion-editorial` (default) | 时尚 · 编辑 | Warm alabaster `#fbfaf7` / Editorial charcoal `#0e0d0c` | Crimson `#c8102e` + Graphite `#111111` | `Manrope` + `Noto Sans SC` | `collage` (`assets/experts/themed-avatars/collage/`) | `3px` (architectural sharp editorial) |
+| `fashion-editorial` (default) | 时尚 · 编辑 | Warm alabaster `#fbfaf7` / Editorial charcoal `#0e0d0c` | Brand `#d5273c` / Unread `#c8102e` + Graphite `#111111` | `Manrope` + `Noto Sans SC` | `collage` (`assets/experts/themed-avatars/collage/`) | `3px` (architectural sharp editorial) |
 | `sage` | 标准 · 稳重 | Crisp white `#ffffff` / Midnight navy `#0f151c` | Slate blue `#396397` / `#4a76ad` | `Manrope` + `Noto Sans SC` | `photo` (`assets/experts/themed-avatars/photo/`) | `14px` |
 | `sharp-electric` | 新锐 · 电光 | Crisp white `#ffffff` / Deep violet-black `#0b0a14` | Electric indigo `#5b3df5` + Acid lime `#c6f432` | `Space Grotesk` + `Noto Sans SC` | `iso` (`assets/experts/themed-avatars/iso/`) | `18px` |
 | `comfortable-legible` | 舒适 · 易读 | Paper white `#ffffff` / Pine-slate `#0c1416` | Deep teal `#0f5e6b` / `#2a7f8d` | `Atkinson Hyperlegible` + `Noto Sans SC` | `flat` (`assets/experts/themed-avatars/flat/`) | `12px` |
 | `minimal-focus` | 极简 · 专注 | Pure paper `#ffffff` / Matte carbon `#0a0a0a` | Pure black `#111111` + Vermilion signal `#ff5b1f` | `Geist` + `Cousine` + `Noto Sans SC` | `line` (`assets/experts/themed-avatars/line/`) | `7px` |
 
-### Tonal Hierarchy & Hairline Rules
+### Tonal Hierarchy, Mixing & Contrast Rules
 
-- **Canvas vs. Surface**: In `fashion-editorial` light (`#fbfaf7` canvas vs. `#ffffff` card surface) and in EVERY dark theme, elevated cards (`--sage-surface`) MUST step cleanly away from `--sage-canvas`, and nested wells (`--sage-raised`) step cleanly from `--sage-surface`.
-- **No Cold-Navy Bleed in Dark Mode**: Each of the five styles owns a hue-matched dark tonal ladder (`warm espresso` for `fashion-editorial`, `deep indigo` for `sharp-electric`, `pine-slate` for `comfortable-legible`, `carbon black` for `minimal-focus`, `midnight navy` for `sage`).
-- **Inverted-Border Ban**: `--sage-border-tertiary` and `--sage-divider-hairline` MUST ALWAYS be visually quieter than `--sage-border` and `--sage-divider`.
-- **Safe Color Mixing (`in oklab` / `in srgb`)**: Prefer `color-mix(in oklab, ...)` for dynamic tints and hairline dividers (existing legacy washes also permit `color-mix(in srgb, ...)`). Strictly ban `color-mix(in oklch, ...)` on neutrals or low-chroma greys (Chromium bug `565837690` shifts low-chroma `oklch` powerless hues toward magenta/pink).
-- **WCAG AA Guarantee**: Every foreground/background pair (`ink`/`muted` across all surfaces, `primary-text` on `primary`, `action-text` on `action`/`action-hover`/`action-pressed`, `unread-text` on `unread`) MUST meet `>= 4.5:1`.
+- **Primary Hover Discipline**: Solid primary CTAs (`.primary-button`, `.sg-button`, `.login-primary`, `.send-button`) MUST stay solid high-contrast on hover/press across all 5 themes via `color-mix(in oklab, var(--sage-primary) ...)` — NEVER revert to a pale `--sage-action-hover` wash.
+- **Neutral User Bubbles**: Chat user bubbles use `--sage-bubble` / `--sage-ink` across all themes so conversation turns never compete with primary CTA buttons.
+- **Perceptual Color Mixing (`in oklab`)**: All dynamic washes and translucent tints use `color-mix(in oklab, ...)` with an explicit solid fallback declared before `@supports` enhancement. Strictly ban `color-mix(in oklch, ...)` on neutrals or low-chroma greys (Chromium bug `565837690`).
+- **Inverted-Border Ban**: `--sage-border-tertiary` and `--sage-divider-hairline` MUST ALWAYS stay visually quieter than `--sage-border` and `--sage-divider`.
+- **WCAG AA + High-Contrast + Forced Colors**: Every active foreground/background pair MUST meet `>= 4.5:1`. `@media (prefers-contrast: more)` elevates hairlines, borders, and opaque floating surfaces; `@media (forced-colors: active)` switches focus indicators to `outline: 2px solid Highlight` and preserves switches and status dots via system color tokens.
 
 ## Typography
 
-Seven strict desktop font sizes: `11 / 12 / 13 / 14 / 16 / 20 / 28 px` (avatar initials inside circular/squircle frames scale proportionally with avatar size and sit outside text hierarchy). Per-theme Latin packs (`Manrope` for `fashion-editorial`/`sage`, `Space Grotesk` for `sharp-electric`, `Atkinson Hyperlegible` for `comfortable-legible`, and `Geist` + `Cousine` for `minimal-focus`) load via `SAGE_STYLE_FONT_CSS` ([fonts.ts](src/product/fonts.ts)) and yield whenever `data-font-style="serif"` is active.
+Seven strict desktop font sizes: `11 / 12 / 13 / 14 / 16 / 20 / 28 px` (avatar initials inside circular/squircle frames scale proportionally with avatar size and sit outside text hierarchy). Per-theme Latin packs (`Manrope`, `Space Grotesk`, `Atkinson Hyperlegible`, `Geist` + `Cousine`) load via `SAGE_STYLE_FONT_CSS` ([fonts.ts](src/product/fonts.ts)) and yield whenever `data-font-style="serif"` is active.
 
-- **Role Mapping**:
-  - `28px`: Home greeting (`home-hero-title`), first-run display H1, KPI hero numerals.
-  - `20px`: Every page H1 (`PageHeader`, settings pane H1).
-  - `16px`: Section `<h2>`, card group titles, dialog headers.
-  - `14px`: Body copy, chat markdown prose, primary buttons, sidebar top-level items.
-  - `13px`: Page subtitles, secondary buttons, controls, compact descriptions, table cells.
-  - `12px`: Technical metadata, helper lines, code blocks, segmented tabs, timestamps.
-  - `11px`: Badges, keyboard hints, compact counts (`tabular-nums`).
+- **Role & Optical Tracking Mapping**:
+  - `28px` (`-0.025em`): Home greeting (`home-hero-title`), first-run display H1, KPI hero numerals.
+  - `20px` (`-0.02em`): Every page H1 (`PageHeader`, settings pane H1).
+  - `16px` (`-0.012em`): Section `<h2>`, card group titles, dialog headers.
+  - `14px` (`0`): Body copy, chat markdown prose (NEVER apply negative letter-spacing to CJK body prose), primary buttons, sidebar top-level items.
+  - `13px` (`0`): Page subtitles, secondary buttons, controls, compact descriptions, table cells.
+  - `12px` (`+0.01em` for labels/meta): Technical metadata, helper lines, code blocks, segmented tabs, timestamps.
+  - `11px` (`+0.02em`): Badges, keyboard hints, compact counts (`tabular-nums`).
 - **CJK + Latin Optical Precision**:
-  - Apply `text-box: trim-both cap alphabetic` to badges, tabs, buttons, icon+label rows, and page titles so uppercase Latin letters and CJK glyphs align optically centered against 14–16px SVG icons without vertical ghost leading.
-  - Apply `text-wrap: balance` to headings (`h1`, `h2`, `h3`, `th`) and `text-wrap: pretty` to chat prose paragraphs, subtitles, and card descriptions.
-  - Apply `font-variant-numeric: tabular-nums` to all currency, token, quota, count, date/time, and table figures.
+  - Enable `font-kerning: normal` and `font-optical-sizing: auto` at `.sage-desktop`; apply `hanging-punctuation: first allow-end last` to prose and display titles.
+  - Apply `text-box: trim-both cap alphabetic` to single-line controls (badges, tabs, buttons, sidebar rows, chips, menu items, page titles, avatar initials) so uppercase Latin and CJK glyphs center optically beside SVG icons. Never apply `text-box` to multi-line body paragraphs.
+  - Apply `align-items: baseline` to mixed-size inline text rows (page title + count, KPI value + unit, task metadata, inbox heads) and `inline-flex; align-items: center; gap: 6px` to icon+label card headings.
+  - Apply `font-variant-numeric: tabular-nums` to ALL counters, live timers (`.sage-tech-inline`), progress ratios (`.sage-tone-badge`), version ratios, tokens, quotas, prices, dates/times, citations, and tables.
   - Keep standard chat reading width capped at `72ch` (`780px` column; `96ch` / `1080px` in `wide` mode).
 
 ## Layout & Spacing
 
-- **Plain Source-Ordered Cascade**: [styles.ts](src/product/app/desktop/styles.ts) composes sheets in plain deterministic source order (`base -> overhaul -> lifecycle -> sidebar -> ui -> shell [including styles-mcp & styles-static-surface] -> workspace -> session -> session-editorial`) without `@layer` blocks (`@layer` breaks jsdom `getComputedStyle` contract checks while plain source order guarantees static-surface and session overrides win cleanly).
+- **Plain Source-Ordered Cascade**: [styles.ts](src/product/app/desktop/styles.ts) composes sheets in deterministic source order (`base -> overhaul -> lifecycle -> sidebar -> ui -> shell [styles-mcp, styles-static-surface, styles-craft] -> workspace -> session -> session-editorial`) without `@layer` blocks.
 - **Spacing Scale**: Strict 4px baseline grid: `4 / 8 / 12 / 16 / 24 / 32 px`. Inline controls gap `4–8px`; card padding `12–16px` (`var(--sage-density-card-padding)`); section gaps `24–32px`.
-- **Shell & Responsive Breakpoints**:
-  - Standard left navigation rail: `256px` (locked category topology — never reorder or rename sidebar groups).
-  - Narrow drawer threshold: `1100px` (right rail collapses to a floating glass drawer).
-  - Compact rail threshold: `860px` (sidebar collapses to `52px` icon rail; `⌘\` expands to `256px`).
-  - Scroll stability: `scrollbar-gutter: stable` on primary scrolling regions (`.conversation`, `.welcome-content`) prevents horizontal layout shift.
-  - Intrinsic alignment: Use CSS Grid `subgrid` on aligned notification/inbox/table rows instead of flex hacks with arbitrary wrapping.
-  - Anti-overflow: Set `min-width: 0; overflow-wrap: anywhere` on primary text columns, `flex-shrink: 0` on trailing status/action groups, and 2-line clamp on summary previews. Never set fixed `height` on text-bearing inputs/textareas; use `min-block-size`.
+- **Shell, Viewport & Scroll Discipline**:
+  - Lock document root (`html, body`) to `height: 100%; overflow: hidden; overscroll-behavior: none` so macOS rubber-banding never detaches the fixed title bar or bottom composer.
+  - Apply `overscroll-behavior: contain` to all inner scroll containers (`.product-surface`, `.sidebar-primary`, `.conversation`, `.artifact-rail-scroll-body`, drawers, popovers, dialogs, reasoning bodies).
+  - Standard left navigation rail: `256px` (locked category topology — never reorder or rename sidebar groups); narrow drawer threshold `1100px`; compact rail threshold `860px` (`52px` icon rail; `⌘\` expands).
+  - Scroll stability: `scrollbar-gutter: stable` on primary scrolling regions; `.conversation` uses `scroll-behavior: auto` so programmatic stream-follow and history-prepend compensation stay `instant` without stutter, reserving `behavior: 'smooth'` strictly for explicit user click on the scroll-to-bottom pill.
 
 ## Elevation & Depth
 
 Use three distinct luminance/material layers without card-in-card borders or redundant shadows:
 
-1. **Level 0 · Substrate Canvas (`--sage-canvas`, transparent chat turns)**: Reading flow, home empty canvas, open assistant replies, section wrappers separated solely by generous spacing and hairline rules (`color-mix(in oklab, var(--sage-border) 60%, transparent)`).
-2. **Level 1 · Tonal Resting Cards (`--sage-surface` & `--sage-raised`, `box-shadow: none`)**: Static list rows, workspace cards, expert cards, settings groups, chat trace disclosures. Separated by tonal contrast + crisp 1px outer border. One elevation cue per block (never border + heavy drop shadow together on Level 1).
-3. **Level 2 · Floating Atmospheric Glass (`backdrop-filter: blur(14px) saturate(1.12)`, `--sage-shadow`)**: Applied **strictly** to surfaces that physically float over scrolling content — the sticky `.session-header`, floating `.sage-action-dock`, command palette / global search dialog, popovers (`.small-menu`, slash menu), side-chat drawer, and modal confirmation dialogs.
+1. **Level 0 · Substrate Canvas (`--sage-canvas`, transparent chat turns)**: Reading flow, home empty canvas, open assistant replies, section wrappers separated solely by generous spacing and hairline rules.
+2. **Level 1 · Tonal Resting Cards (`--sage-surface` & `--sage-raised`, `box-shadow: none`)**: Static list rows, workspace cards, expert cards, settings groups, chat trace disclosures. Separated by tonal contrast + crisp 1px outer border.
+3. **Level 2 · Floating Atmospheric Glass (`backdrop-filter: blur(14px) saturate(1.12)`, `--sage-shadow`)**: Applied strictly to floating overlays (`.session-header`, `.sage-action-dock`, `.sage-side-chat-drawer`, `.composer-advanced-popover`, `.ws-card-menu`, command palette, popovers, dialogs). Always declare opaque `background: var(--sage-surface)` before `@supports` translucent `color-mix(in oklab, ...)` and revert to opaque under `prefers-reduced-transparency: reduce` and `prefers-contrast: more`.
 
 ## Shapes
 
 Four discrete radius tokens: `6px` (inputs, buttons, small badges, menu items) / `10px` (nested code blocks, tool result boxes, composer chips) / `14px` (default panels, dialogs, user message bubbles) / `999px` (pills, status dots, switches).
 
-Theme-identity card corners consume `var(--sage-radius)` (`14 / 18 / 3 / 12 / 7 px`) so switching from `sharp-electric` (`18px`) to `fashion-editorial` (`3px`) visibly shifts architectural geometry across cards, composer, and buttons without breaking inner hierarchy.
-
-## Motion & Micro-interactions
-
-- **Purposeful Deceleration**: Unified `var(--sage-motion)` (`160ms cubic-bezier(0.22, 1, 0.36, 1)`) for drawer slides, switch thumbs, hover highlights, button press (`scale(0.96)`), and focus rings. Never use `100ms linear`, bounce easing, or `transition: all`.
-- **Smooth Disclosures (`interpolate-size: allow-keywords`)**: Enabled on `.sage-desktop` so native `<details>` elements (reasoning chains, diagnostics, billing breakdowns, turn process logs) animate smoothly between closed and intrinsic `auto` height.
-- **Zero-Idle-Frame Invariant (`sage-idle-render`)**: ZERO infinite CSS animations or autonomous `requestAnimationFrame` loops may run while idle (`productFrames <= 2` over 60s). Streaming cursor blink and status pulse MUST remain gated exclusively on `[data-executing="true"]`.
-- **Reduced Motion**: `@media (prefers-reduced-motion: reduce)` collapses transitions and animations immediately.
-
-## Voice & Content Strategy
-
-- **User-First Framing**: Answer what happened, what it means for the user, and what single action follows. Keep UI copy direct, restrained, and concrete — zero exclamation bloat or marketing filler.
-- **Zero Internal Jargon**: NEVER expose `Host`, `Matter`, `Session`, `Playbook`, `Trigger`, `Issue`, `Token`, `Qoder`, `回读`, or `投影` in visible user-facing text. Machine reason codes stay inside `data-reason` or collapsed technical details; write refusals route through `explainRefusal`.
-- **Honest State Containers**: Every async, empty, or error surface renders via `StatePanel` with explicit retry controls on failures — never render raw `<p>` errors or impersonate failures as empty lists.
-- **SVG Iconography Only**: Every UI glyph uses `<Icon>` SVG assets — never bare Unicode punctuation (`×`, `•`, `▾`) in buttons or chat chrome.
+Theme-identity card corners consume `var(--sage-radius)` (`14 / 18 / 3 / 12 / 7 px`) so switching styles visibly shifts architectural geometry across cards, composer, and buttons without breaking inner hierarchy.
 
 ## Components
 
 - **Action Hierarchy**: Maximum **one** solid primary button (`--sage-primary` / `--sage-primary-text`) per header/card section; secondary actions use outlined `--sage-surface` or quiet `.text-button` with unambiguous spacing (`gap: 8px`).
-- **Action Dock & Structured Cards**: Urgent approvals, clarifications, estimate reviews, delivery acceptance, and quota pauses live inside the floating Action Dock (`.sage-action-dock`) or editorial L2 cards (`.sage-chat-card-l2`) with 3px semantic left rule and soft head wash.
-- **Controls & Pickers**: Multi-option filters use underline tabs (`.page-tabs`) or connected segments (`.sg-segmented`), never detached button walls. Model routing and memory model selectors use populated dropdown pickers rather than brittle comma-separated string inputs.
-- **Sealed Multi-Theme Assets**: Built-in 53-expert avatars (`5 × 53 = 265` WebPs) and 5-theme OFL WOFF2 font binaries are build-sealed and served strictly by exact allowlist lookup under `dsh-app://app/assets/...` — zero dynamic filesystem path mapping, zero base64 bloat inside `desktop-bundle.js`.
+- **Action Dock & Trust Calibration**: Urgent approvals, clarifications, estimate reviews, delivery acceptance, and quota pauses live inside `.sage-action-dock` with tone-matched `3px` left rule (`danger` / `warning` / `brand`), explicit textual risk badge (`risk.badgeLabel`) alongside queue counter (`第 1 / N 项`), visible `<Checkbox>` grant scopes, automatic focus entry on activation, and synchronous `inFlightRef` double-click protection.
+- **Controls, Icons & Pickers**: Multi-option filters use underline tabs (`.page-tabs`) with full roving `handleTablistKeyDown` keyboard support or connected segments (`.sg-segmented`). Every UI glyph uses `<Icon>` SVG assets with size-compensated stroke weight (`12px: 2.0` / `14px: 1.75` / `16px: 1.6` / `>=18px: 1.5`) so small icons never look hair-thin next to text.
+- **Sealed Multi-Theme Assets**: Built-in 53-expert avatars (`5 × 53 = 265` WebPs) and 5-theme OFL WOFF2 font binaries are build-sealed and served strictly by exact allowlist lookup under `dsh-app://app/assets/...`.
 
 ## Do's and Don'ts
 
-- **Do** validate every static view, dialog, and live Chat turn across both light and dark modes of `fashion-editorial` plus all five theme styles at `1440px`, `1024px`, and `800px`.
-- **Do** surface backend metrics, tool tables, plans, anchors, preflight checks, and webhook URLs cleanly where users make decisions.
-- **Do** keep `styles-static-surface.ts` (`< 260`), `styles-session.ts` (`< 240`), `styles-workspace.ts` (`< 240`), and every file in `desktop/` (`< 800`) under line budgets by splitting cohesive components into registered subdirectories.
+- **Do** validate every static view, dialog, and live Chat turn across light and dark modes of `fashion-editorial` plus all five theme styles at `1440px`, `1024px`, and `800px`.
+- **Do** keep `styles-static-surface.ts` (`< 260`), `styles-session.ts` (`< 240`), `styles-workspace.ts` (`< 240`), `ui/styles-craft.ts` (`< 220`), and every file in `desktop/` (`< 800`) under line budgets.
+- **Do** preserve `outline: 2px solid transparent; box-shadow: 0 0 0 2px var(--sage-focus)` on `:focus-visible` (plus explicit `outline: 2px solid Highlight` under `forced-colors: active`) so keyboard focus renders a single crisp ring and survives high-contrast forced colors.
+- **Do** guard every pointer scrub/drag with a dead-zone (`4px` mouse / `8px` touch), `hasPointerCapture` check, `onLostPointerCapture`, and `window.blur` cleanup.
 - **Don't** mutate, reorder, or rename left sidebar navigation categories or lock-protected frozen admission manifests (`2026-11-26-billing-accounts-asset-admission.json`, `2026-11-26-billing-accounts-desktop-surface-map.json`).
-- **Don't** nest bordered cards inside bordered cards or place `<button>` action bars inside `.page-tabs`.
-- **Don't** open dropdowns upward off the top of `PageHeader` or clip multiline inputs with fixed `height`.
-- **Don't** ship orphan CSS class names in JSX without matching rules, or write `color-mix(in oklch, ...)` on greyscale tones.
+- **Don't** hide non-`read` connection/error banners (`.desktop-read[data-desktop-read="blocked"|"unavailable"|"loading"]`) or silence failed mode switches.
+- **Don't** apply `scroll-behavior: smooth` globally to `.conversation`, nest bordered cards inside bordered cards, ship orphan CSS classes, or write `color-mix(in oklch, ...)` on greyscale tones.
+- **Don't** write API keys, tokens, or secrets into `DESIGN.md`, `assets/stitch-design-system/`, or any repository file.
+
+## Motion, Interaction Feel & Resilience
+
+- **Purposeful Deceleration**: Unified `var(--sage-motion)` (`160ms cubic-bezier(0.22, 1, 0.36, 1)`) for drawer slides, switches, hover highlights, tactile press (`scale(0.96)`), and focus transitions. Never use `transition: all`.
+- **Zero-Idle-Frame Invariant (`sage-idle-render`)**: ZERO infinite CSS animations or autonomous `requestAnimationFrame` loops may run while idle (`productFrames <= 2` over 60s). Streaming pulse/blink stays gated strictly on `[data-executing="true"]`.
+- **Hysteresis & Continuity**: Scroll anchoring uses dual thresholds (`48px` engage / `120px` release) with rAF-throttled scroll checks; sidebar hovercards use enter (`350ms`) + exit (`180ms`) hysteresis and `role="tooltip"`; page navigation preserves per-page scroll position; active streaming turns share DOM identity with settled durable turns; React `DesktopErrorBoundary` protects the renderer root.
+- **Reduced Motion**: `@media (prefers-reduced-motion: reduce)` collapses transitions, animations, and smooth scrolling immediately.
+
+## Voice & Content Strategy
+
+- **User-First Framing**: Answer what happened, what it means for the user, and what single action follows. Keep copy direct, restrained, and concrete.
+- **Zero Internal Jargon**: NEVER expose `Host`, `Matter`, `Session`, `Playbook`, `Trigger`, `Issue`, `Token`, `Qoder`, `matterRef`, `draftId`, `sessionId`, `requestId`, `playbookRef`, `回读`, or `投影` in visible user-facing text. Machine reason codes stay inside `data-reason` or collapsed `[data-tech-detail="true"]` blocks; write refusals route through `explainRefusal`.
+- **Honest State Containers**: Every async, empty, or error surface renders via `StatePanel` or visible `.desktop-read` / `.shell-status` with explicit retry controls — never impersonate failures as empty lists or hide blocked banners.
 
 ## Architecture & Decision Registry
 
-Authoritative specs, historical ADRs, and runtime gates remain linked from their single owners:
+Authoritative specs, historical ADRs, Stitch design-system exports, and runtime gates remain linked from their single owners:
 
 - Baseline architecture & gate table: [docs/architecture.md](../../docs/architecture.md), [ADR-0491](../../docs/adr/ADR-0491.md), [ADR-0542](../../docs/adr/ADR-0542.md), [ADR-0587](../../docs/adr/ADR-0587.md), [ADR-0589](../../docs/adr/ADR-0589.md).
-- Static & session UI/UX specifications: [static surface spec](../../docs/specs/2026-12-01-static-shell-uiux-mece-upgrade-spec.md), [desktop reuse spec](../../docs/specs/2026-11-26-billing-accounts-desktop-reuse-spec.md), [Figma alignment ADR-0631](../../docs/adr/ADR-0631.md), [compact directory ADR-0610](../../docs/adr/ADR-0610.md).
+- Static, session & Wave 1 craft specifications: [static surface spec](../../docs/specs/2026-12-01-static-shell-uiux-mece-upgrade-spec.md), [desktop reuse spec](../../docs/specs/2026-11-26-billing-accounts-desktop-reuse-spec.md), [Figma alignment ADR-0631](../../docs/adr/ADR-0631.md), [Stitch design assets](../../assets/stitch-design-system/README.md).
 - Asset & bundle budget lineage: [ADR-0544](../../docs/adr/ADR-0544.md), [ADR-0545](../../docs/adr/ADR-0545.md), [ADR-0592](../../docs/adr/ADR-0592.md), [ADR-0599](../../docs/adr/ADR-0599.md), [ADR-0608](../../docs/adr/ADR-0608.md).
-- Guardrail suites: `test/theme-tokens.spec.ts`, `test/style-matrix.spec.ts`, `test/theme-a2.spec.ts`, `test/product-app/desktop-design-scale.spec.ts`, `test/product-app/desktop-static-surface-scale.spec.ts`, `test/product-app/desktop-copy-voice.spec.ts`, `test/product-app/desktop-orphan-classes.spec.ts`.
+- Guardrail suites: `test/theme-tokens.spec.ts`, `test/style-matrix.spec.ts`, `test/theme-a2.spec.ts`, `test/product-app/desktop-design-scale.spec.ts`, `test/product-app/desktop-design-md-sync.spec.ts`, `test/product-app/desktop-static-surface-scale.spec.ts`, `test/product-app/desktop-copy-voice.spec.ts`, `test/product-app/desktop-orphan-classes.spec.ts`.

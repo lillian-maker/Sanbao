@@ -1,0 +1,35 @@
+{
+  "schemaVersion": "1.0",
+  "generatedAt": "2026-12-07",
+  "sourceAuthority": {
+    "figmaTopology": "dnmr3E1NLP19pX3X3ZSRxo (ADR-0631)",
+    "designMd": "apps/sage-shell/DESIGN.md",
+    "designMdCli": "@google/design.md@0.4.0"
+  },
+  "stitch": {
+    "projectId": "9802098687329149060",
+    "projectTitle": "Sage2.0",
+    "designMdNodeId": "node_6465864095221638907",
+    "designMdSourceAsset": "assets/canvas_node_node_6465864095221638907",
+    "designSystemAsset": null
+  },
+  "exports": {
+    "dtcg": "assets/stitch-design-system/tokens.dtcg.json",
+    "cssVars": "assets/stitch-design-system/tokens.css"
+  },
+  "screens": [
+    {
+      "slug": "sage-task-home",
+      "screenName": "projects/9802098687329149060/screens/8b4e5408e460451ebfef4edf53a2314b",
+      "title": "Sage AgenticOS 任务主页",
+      "deviceType": "DESKTOP",
+      "screenshotPath": "assets/stitch-design-system/screens/sage-task-home.png"
+    },
+    {
+      "slug": "sage-session-action-dock",
+      "screenName": "projects/9802098687329149060/screens/876522dce12d4fedbc84698cae8621aa",
+      "title": "Sage AgenticOS 任务会话与审批坞",
+      "deviceType": "DESKTOP"
+    }
+  ]
+}

@@ -268,10 +268,10 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
       : sort === '最新'
         ? SKILLS_LATEST
         : SKILLS_DEFAULT
-  const q = query.trim()
+  const q = query.trim().toLowerCase()
   const filteredCatalog = q === ''
     ? baseCatalog
-    : baseCatalog.filter((entry) => entry.name.includes(q) || entry.summary.includes(q))
+    : baseCatalog.filter((entry) => entry.name.toLowerCase().includes(q) || entry.summary.toLowerCase().includes(q))
 
   return <>
     <div className="page-tools market-topbar" aria-label="市场工具"

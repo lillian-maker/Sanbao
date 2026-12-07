@@ -14,6 +14,9 @@
 
 /** How close to the transcript's end still counts as "the reader is following the output". */
 export const FOLLOW_THRESHOLD_PX = 80
+/** Dual-threshold hysteresis bounds: tighter re-engage, looser release to prevent boundary jitter. */
+export const ANCHOR_ENGAGE_PX = 48
+export const ANCHOR_RELEASE_PX = 120
 
 /** Distance from the scroll viewport's bottom edge to the transcript's end.
  *  Positive = the end is below the fold (content continues past the view); negative = the
@@ -28,6 +31,12 @@ export function distanceFromTranscriptEnd(input: {
 /** Whether this distance means the reader is anchored to the transcript's end. */
 export function isAnchoredToEnd(distancePx: number, thresholdPx: number = FOLLOW_THRESHOLD_PX): boolean {
   return distancePx <= thresholdPx
+}
+
+/** Hysteretic anchor state update: requires scrolling past ANCHOR_RELEASE_PX to break follow,
+ *  and returning within ANCHOR_ENGAGE_PX to re-engage follow. */
+export function nextAnchorState(wasAnchored: boolean, distancePx: number): boolean {
+  return wasAnchored ? distancePx <= ANCHOR_RELEASE_PX : distancePx <= ANCHOR_ENGAGE_PX
 }
 
 /** The scrollTop that puts the transcript's end at the viewport's bottom edge.

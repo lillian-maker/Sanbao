@@ -6,8 +6,8 @@ import { SAGE_MARK_PATHS, SAGE_MARK_TRANSFORM } from '../../../brand-mark.js'
 const paths = {
   compose: <path d="M13 4H4v16h16v-9M11 13l1-4L20 1l3 3-8 8-4 1z" />,
   puzzle: <path d="M8 3H3v6h2a2 2 0 1 1 0 4H3v8h6v-2a2 2 0 1 1 4 0v2h8v-8h-2a2 2 0 1 1 0-4h2V3h-8V2a2.5 2.5 0 1 0-5 0v1z" />,
-  right: <path d="m9 5 7 7-7 7" />,
-  chevron: <path d="m9 5 7 7-7 7" />,
+  right: <path d="m9 6 6 6-6 6" />,
+  chevron: <path d="m9 6 6 6-6 6" />,
   theme: <path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 3v18M4 8h8M3 12h9M4 16h8" />,
   help: <path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 4v.1" />,
   logout: <path d="M10 3H4v18h6m6-14 5 5-5 5M9 12h12" />,
@@ -17,7 +17,7 @@ const paths = {
   search: <path d="M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0" />,
   code: <path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18" />,
   folder: <path d="M3 6h7l2 2h9v12H3ZM3 6V4h7l2 2" />,
-  down: <path d="m8 10 4 4 4-4" />,
+  down: <path d="m6 9 6 6 6-6" />,
   expert: <path d="M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21v-2a7 7 0 0 1 10-6.3M18 13l1.3 3.7L23 18l-3.7 1.3L18 23l-1.3-3.7L13 18l3.7-1.3z" />,
   book: <path d="M12 5C8 2 4 3 2 4v16c4-2 7-1 10 1 3-2 6-3 10-1V4c-3-1-6-2-10 1v16" />,
   clock: <path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0m-9-6v7l4 2" />,
@@ -57,8 +57,9 @@ const paths = {
 export type DesktopIconName = keyof typeof paths
 
 export function Icon({ name, size = 16 }: { readonly name: DesktopIconName; readonly size?: number }): ReactNode {
+  const strokeWidth = size <= 12 ? '2' : size <= 14 ? '1.75' : size <= 16 ? '1.6' : '1.5'
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
-    strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
     {paths[name]}
   </svg>
 }

@@ -27,6 +27,7 @@ import { AllTasksEntry } from '../session/all-tasks-entry.js'
 import { openDesktopArtifact } from '../session/artifacts.js'
 import { createDesktopPlan } from '../session/plans.js'
 import type { DesktopSession } from '../session/session.js'
+import type { SessionControlResult } from '../session/session-controls.js'
 import type { DevicePreferencesController } from '../settings/device-preferences.js'
 import type { InstanceCredentialController } from '../settings/instance-credential.js'
 import type { ModelRoutesController } from '../settings/model-routes.js'
@@ -74,6 +75,7 @@ export interface SecondaryDesktopPageContext {
   readonly accountBusy: boolean
   readonly actOnAccount: (action: 'login' | 'logout') => Promise<void>
   readonly refreshAccount: () => Promise<void>
+  readonly onRevokeApprovalGrant?: (grantId: string) => Promise<SessionControlResult>
 }
 
 function buildUsageContextSnapshot(state: DesktopReadState, session: DesktopSession | undefined) {
@@ -132,6 +134,7 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
     accountBusy,
     actOnAccount,
     refreshAccount,
+    onRevokeApprovalGrant,
   } = ctx
 
   const agentPresetMetrics = state.kind === 'read' ? state.modelConfig?.agentPresetMetrics ?? null : null
@@ -377,6 +380,8 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         {...(state.kind === 'read' && state.toolsCatalog !== undefined ? { toolsCatalog: state.toolsCatalog } : {})}
         {...(state.kind === 'read' && state.settingsLeaves !== undefined ? { leaves: state.settingsLeaves } : {})}
         {...(state.kind === 'read' && state.runtimeCapabilities !== undefined ? { runtimeCapabilities: state.runtimeCapabilities } : {})}
+        {...(session?.approvals?.state === 'read' ? { activeApprovalGrants: session.approvals.activeGrants ?? [] } : {})}
+        {...(onRevokeApprovalGrant === undefined ? {} : { onRevokeApprovalGrant })}
         {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})}
         activeSession={activeSession}
         onBack={() => navigate('新任务')}

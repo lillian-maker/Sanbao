@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { Icon } from '../ui/icons.js'
+import { isImeComposing } from '../ui/keyboard-guards.js'
 
 /**
  * X-C14 (ADR-0546 B3): the session header's editable title — click to edit, Enter saves,
@@ -95,7 +96,7 @@ export function SessionTitleEdit({ title, matterRef, onCommit, onNote }: Session
       onClick={begin}
       disabled={saving}>
       <strong>{title}</strong>
-      <Icon name="settings" size={16} />
+      <Icon name="compose" size={16} />
     </button>
   }
 
@@ -104,6 +105,7 @@ export function SessionTitleEdit({ title, matterRef, onCommit, onNote }: Session
       aria-label="会话标题"
       onChange={(event) => { setDraft(event.currentTarget.value) }}
       onKeyDown={(event) => {
+        if (isImeComposing(event)) return
         if (event.key === 'Enter') { event.preventDefault(); void commit() }
         if (event.key === 'Escape') { event.preventDefault(); cancel() }
       }} />

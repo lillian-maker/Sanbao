@@ -1,4 +1,5 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { isImeComposing } from './keyboard-guards.js'
 
 /** Shared keyboard shell for the two sidebar command menus (ADR-0623 D3). It owns focus entry,
  *  roving arrows, Home/End and the Escape/Tab close path; each caller owns its outside-click
@@ -17,6 +18,7 @@ export function MenuSurface({ label, className, style, onClose, children }: {
     const items = (): HTMLElement[] => Array.from(root.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') ?? [])
     items()[0]?.focus()
     const onKey = (event: KeyboardEvent): void => {
+      if (isImeComposing(event)) return
       if (event.key === 'Escape' || event.key === 'Tab') {
         event.preventDefault()
         closeRef.current()

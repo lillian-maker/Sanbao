@@ -55,11 +55,11 @@ export const SAGE_DESKTOP_SIDEBAR_CSS: string = `
 .sage-desktop .sidebar-attention-header { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 4px; border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--sage-ink); }
 .sage-desktop .sidebar-attention-title { display: inline-flex; align-items: center; gap: 8px; }
 .sage-desktop .sidebar-attention-list { display: flex; flex-direction: column; gap: 4px; }
-.sage-desktop .sidebar-attention-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 6px 8px; border-radius: 6px; text-align: left; }
+.sage-desktop .sidebar-attention-item { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; padding: 4px 8px; border-radius: 6px; text-align: left; }
 .sage-desktop .sidebar-attention-item:hover { background: var(--sage-surface); }
 .sage-desktop .sidebar-attention-matter { font-size: 12px; font-weight: 500; color: var(--sage-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .sage-desktop .sidebar-attention-note { font-size: 11px; color: var(--sage-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-.sage-desktop .sidebar-attention-badge { flex-shrink: 0; font-size: 11px; line-height: 16px; padding: 0 6px; border-radius: 6px; font-weight: 500; background: var(--sage-surface); color: var(--sage-muted); border: 1px solid var(--sage-divider); }
+.sage-desktop .sidebar-attention-badge { flex-shrink: 0; font-size: 11px; line-height: 16px; padding: 0 8px; border-radius: 6px; font-weight: 500; background: var(--sage-surface); color: var(--sage-muted); border: 1px solid var(--sage-divider); }
 .sage-desktop .sidebar-attention-badge[data-attention-kind="approval"] { color: var(--sage-warning); }
 .sage-desktop .sidebar-attention-badge[data-attention-kind="clarification"] { color: var(--sage-brand); }
 .sage-desktop .sidebar-attention-badge[data-attention-kind="failed"] { color: var(--sage-danger); }

@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { readDesktopState, type DesktopMatterList, type DesktopNotifications } from '../client/client.js'
 import type { Page } from '../desktop-home-content.js'
 import { Icon, type DesktopIconName } from '../ui/icons.js'
+import { handleTablistKeyDown } from '../ui/tablist.js'
 import { PageHeader } from '../ui/page-header.js'
 import { StatePanel } from '../ui/state-panel.js'
 import { writeDesktopDomainTicket, writeDesktopNotification, type DesktopNotification } from '../lifecycle-actions.js'
@@ -187,11 +188,11 @@ export function NotificationCenterPage({ list, notifications, navigate, onOpenMa
         <button type="button" className="text-button" aria-label="通知设置" onClick={() => navigate('账号与设置', 'notifications')}>通知设置</button>
       </div>}
     />
-    <div className="page-tabs" role="tablist" aria-label="通知分类">
+    <div className="page-tabs" role="tablist" aria-label="通知分类" onKeyDown={handleTablistKeyDown}>
       {FILTERS.map(entry => {
         const count = countOf(entry.id)
         return <button key={entry.id} type="button" role="tab" aria-label={entry.label}
-          aria-selected={filter === entry.id} className={filter === entry.id ? 'active' : ''}
+          aria-selected={filter === entry.id} tabIndex={filter === entry.id ? 0 : -1} className={filter === entry.id ? 'active' : ''}
           onClick={() => setFilter(entry.id)}>
           {entry.label}{count === null ? null : <span className="partition-row-note">{` ${String(count)}`}</span>}
         </button>

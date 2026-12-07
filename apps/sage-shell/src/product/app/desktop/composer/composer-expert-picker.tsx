@@ -131,13 +131,15 @@ function usePickerDismiss(open: boolean, close: () => void, rootRef: React.RefOb
   }, [open])
 }
 
+import { isImeComposing } from '../ui/keyboard-guards.js'
+
 function menuKeys(event: KeyboardEvent, menuRef: React.RefObject<HTMLDivElement | null>, close: () => void) {
-  if (event.nativeEvent.isComposing) return
+  if (isImeComposing(event)) return
   if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); return }
-  if (event.key === 'ArrowLeft') { event.preventDefault(); event.stopPropagation(); close(); return }
-  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
   const target = event.target as HTMLElement
   if (target.tagName === 'INPUT') return
+  if (event.key === 'ArrowLeft') { event.preventDefault(); event.stopPropagation(); close(); return }
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
   const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? [])
   if (!items.length) return
   event.preventDefault()

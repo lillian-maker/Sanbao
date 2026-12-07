@@ -563,21 +563,21 @@ export function CollaborationPage({ readoutCollaboration, onChanged, onCarryToSe
       </div>
       {/* QDR.O12: execution records have no filter dimension — the row would be four buttons
           that change nothing. It is omitted rather than rendered inert. */}
-      {section === 'runs' ? null : <div className="page-tabs" role="tablist" aria-label="协作筛选">
+      {section === 'runs' ? null : <div className="page-tabs" role="tablist" aria-label="协作筛选" onKeyDown={handleTablistKeyDown}>
         {section === 'projects'
           ? STATUS_ORDER.map((value) => <button key={value} type="button" role="tab"
-            aria-label={FILTER_LABEL[value]} aria-selected={filter === value}
+            aria-label={FILTER_LABEL[value]} aria-selected={filter === value} tabIndex={filter === value ? 0 : -1}
             className={filter === value ? 'active' : ''}
             onClick={() => { setFilter(value); setView('list'); setSelected(null) }}>{FILTER_LABEL[value]}</button>)
           : section === 'discussions'
           ? DISCUSSION_FILTERS.map((value) => <button key={value} type="button" role="tab"
-            aria-label={`讨论 ${DISCUSSION_FILTER_LABEL[value]}`} aria-selected={discussionFilter === value}
+            aria-label={`讨论 ${DISCUSSION_FILTER_LABEL[value]}`} aria-selected={discussionFilter === value} tabIndex={discussionFilter === value ? 0 : -1}
             className={discussionFilter === value ? 'active' : ''}
             onClick={() => { setDiscussionFilter(value); setView('list'); setSelected(null) }}>
             {DISCUSSION_FILTER_LABEL[value]}
           </button>)
           : WORK_ITEM_FILTERS.map((value) => <button key={value} type="button" role="tab"
-            aria-label={`我的工作 ${WORK_ITEM_FILTER_LABEL[value]}`} aria-selected={workItemFilter === value}
+            aria-label={`我的工作 ${WORK_ITEM_FILTER_LABEL[value]}`} aria-selected={workItemFilter === value} tabIndex={workItemFilter === value ? 0 : -1}
             className={workItemFilter === value ? 'active' : ''}
             onClick={() => { setWorkItemFilter(value); setView('list'); setSelected(null) }}>
             {WORK_ITEM_FILTER_LABEL[value]}

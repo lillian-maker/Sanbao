@@ -129,7 +129,7 @@ export const SAGE_DESKTOP_STATIC_SURFACE_CSS: string = [
   `.sage-desktop .routing-row select, .sage-desktop .routing-row input { height: 36px; min-height: 36px; padding: 4px 8px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 12px; min-width: 0; width: 100%; }`,
   `.sage-desktop .shortcuts-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }`,
   `.sage-desktop .partition-page .sg-page-header, .sage-desktop .partition-page .sg-toolbar { margin-bottom: 0; }`,
-  `.sage-desktop .sg-badge-brand { border-color: var(--sage-brand-border); color: var(--sage-brand); background: color-mix(in srgb, var(--sage-brand) 10%, var(--sage-surface)); }`,
+  `.sage-desktop .sg-badge-brand { border-color: var(--sage-brand-border); color: var(--sage-brand); background: var(--sage-surface); background: color-mix(in oklab, var(--sage-brand) 10%, var(--sage-surface)); }`,
   `.sage-desktop .sg-task-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); min-width: 0; transition: border-color var(--sage-motion), background-color var(--sage-motion); }`,
   `.sage-desktop .sg-task-row[data-selected="true"] { border-color: var(--sage-brand-border); background: var(--sage-raised); }`,
   `.sage-desktop .sg-task-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 0; }`,

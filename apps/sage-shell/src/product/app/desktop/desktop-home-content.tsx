@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { HomeAttentionCard, type HomeAttentionCardProps } from './matter/home-attention-card.js'
 import { useDesktopCopy } from './ui/i18n.js'
 import { Icon } from './ui/icons.js'
+import { isImeComposing } from './ui/keyboard-guards.js'
 import type { InstanceCredentialSaveOutcome } from './settings/instance-credential.js'
 import { describeCredentialSaveFailure, describeKickoffPlanUnavailable } from './ui/reason-copy.js'
 import type { KickoffPlan } from '../../../appservice/contracts.js'
@@ -211,7 +212,7 @@ function CredentialGuideCard({ guide, onSaved }: {
     <div className="sg-credential-form">
       <input type="password" aria-label="DeepSeek API Key" placeholder="粘贴 API Key" autoComplete="off" spellCheck={false}
         value={value} disabled={busy} onChange={(event) => setValue(event.currentTarget.value)}
-        onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void save() } }} />
+        onKeyDown={(event) => { if (!isImeComposing(event) && event.key === 'Enter') { event.preventDefault(); void save() } }} />
       <button type="button" className="primary-button" aria-label="保存 API Key" disabled={busy || value.trim() === ''}
         onClick={() => { void save() }}>{busy ? copy.common.saving : copy.home.credentialGuideSubmit}</button>
     </div>

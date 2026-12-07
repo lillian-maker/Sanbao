@@ -1,7 +1,8 @@
-import { useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 import { summarizeApprovalRisk } from '../../../experts/expert-tool-policy.js'
 import { classifyMcpToolClass } from '../../../../base/mcp-tool-classifier.js'
+import { Checkbox } from '../ui/choice-controls.js'
 import { Icon } from '../ui/icons.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { approvalWarningCopy, formatApprovalSummary, grantScopeLabel } from './session-copy.js'
@@ -76,8 +77,21 @@ function scopeKeyOf(item: DesktopApprovalGrantScope): string {
   return `${item.scope}:${item.ref}:${item.toolClass ?? 'all'}`
 }
 
-function formatScopeChoiceLabel(item: DesktopApprovalGrantScope): string {
-  const expiryText = item.expiresAt === null ? '长期有效，可在设置页撤销' : `有效期至 ${item.expiresAt}`
+const GRANT_EXPIRY_OPTIONS: readonly { readonly value: 'default' | '24' | '168' | '720'; readonly label: string }[] = [
+  { value: 'default', label: '长期有效（可在设置页撤销）' },
+  { value: '24', label: '24 小时' },
+  { value: '168', label: '7 天' },
+  { value: '720', label: '30 天' },
+]
+
+function formatScopeChoiceLabel(item: DesktopApprovalGrantScope, expiryChoice: 'default' | '24' | '168' | '720' = 'default'): string {
+  const expiryText = expiryChoice === '24'
+    ? '24 小时内有效'
+    : expiryChoice === '168'
+      ? '7 天内有效'
+      : expiryChoice === '720'
+        ? '30 天内有效'
+        : (item.expiresAt === null ? '长期有效，可在设置页撤销' : `有效期至 ${item.expiresAt}`)
   if (item.scope === 'connector') {
     if (item.toolClass === 'readonly') return `记住本连接器全部只读检索工具 · ${item.ref}（${expiryText}）`
     if (item.toolClass === 'feedback') return `记住本连接器反馈回执工具 · ${item.ref}（${expiryText}）`
@@ -115,15 +129,50 @@ export function SessionActionDock({
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [selectedScopeKeys, setSelectedScopeKeys] = useState<ReadonlySet<string>>(() => new Set())
+  const [grantExpiryChoice, setGrantExpiryChoice] = useState<'default' | '24' | '168' | '720'>('default')
   const [clarificationPicked, setClarificationPicked] = useState<Readonly<Record<string, readonly string[]>>>({})
   const [clarificationCustom, setClarificationCustom] = useState<Readonly<Record<string, string>>>({})
   const [dismissedLapsedIds, setDismissedLapsedIds] = useState<ReadonlySet<string>>(() => new Set())
+  const inFlightRef = useRef(false)
+  const dockRef = useRef<HTMLElement | null>(null)
+  const prevDockKeyRef = useRef<string | null>(null)
 
   const pendingApprovals = approvals?.state === 'read' ? approvals.pending : []
   const pendingClarifications = clarifications?.state === 'read' ? clarifications.pending : []
   const rawLapsed = approvals?.state === 'read' ? (approvals.lapsed ?? []) : []
   const activeLapsed = rawLapsed.filter((item) => !dismissedLapsedIds.has(item.requestId))
   const totalPending = pendingApprovals.length + pendingClarifications.length
+  const activeDockKey = quota?.exhausted === true
+    ? 'quota'
+    : pendingApprovals.length > 0
+      ? `approval:${pendingApprovals[0]!.requestId}`
+      : pendingClarifications.length > 0
+        ? `clarification:${pendingClarifications[0]!.requestId}`
+        : activeLapsed.length > 0
+          ? `lapsed:${activeLapsed[0]!.requestId}`
+          : estimate !== null && estimate !== undefined
+            ? 'estimate'
+            : null
+
+  useEffect(() => {
+    const prevKey = prevDockKeyRef.current
+    prevDockKeyRef.current = activeDockKey
+    if (activeDockKey === null || prevKey === activeDockKey) return
+    if (prevKey !== null) {
+      setSelectedScopeKeys(new Set())
+      setGrantExpiryChoice('default')
+      setNotice(null)
+    }
+    if (typeof document === 'undefined') return
+    const active = document.activeElement
+    const insideConversation = active === null
+      || active === document.body
+      || active === document.documentElement
+      || (active instanceof HTMLElement && active.closest('.session-page, .home-composer, .sage-action-dock') !== null)
+    if (insideConversation) {
+      dockRef.current?.focus({ preventScroll: true })
+    }
+  }, [activeDockKey])
 
   const estimateProps = {
     busy,
@@ -137,11 +186,12 @@ export function SessionActionDock({
 
   // Priority 1: quota exhausted guard (Frame 761:2)
   if (quota?.exhausted === true) {
-    return <section className="sage-action-dock"
+    return <section ref={dockRef} className="sage-action-dock"
       data-dock-kind="quota"
       data-tone="danger"
       role="region"
       aria-label="等待确认处理"
+      tabIndex={-1}
       onKeyDown={blockEscape}>
       <SessionEstimatePanel quota={quota} {...estimateProps} />
     </section>
@@ -176,27 +226,34 @@ export function SessionActionDock({
     }
 
     const submitApproval = async (outcome: 'allowed-once' | 'rejected') => {
-      if (onAnswerApproval === undefined || busy) return
+      if (onAnswerApproval === undefined || busy || inFlightRef.current) return
+      inFlightRef.current = true
       setBusy(true)
       setNotice(null)
       try {
-        const result = await onAnswerApproval(
-          card,
-          outcome,
-          outcome === 'allowed-once' && activeScopes.length > 0 ? activeScopes : undefined,
-        )
+        const resolvedScopes = outcome === 'allowed-once' && activeScopes.length > 0
+          ? (grantExpiryChoice === 'default'
+              ? activeScopes
+              : activeScopes.map((item) => ({
+                  ...item,
+                  expiresAt: new Date(Date.now() + Number(grantExpiryChoice) * 3_600_000).toISOString(),
+                })))
+          : undefined
+        const result = await onAnswerApproval(card, outcome, resolvedScopes)
         if (!result.ok) {
           setNotice(describeControlRefusal(result.code) ?? explainRefusal('本次授权确认未生效', result.code))
         } else if (result.receiptState === 'unknown') {
           setNotice('结果未知（已记录，待核对，不自动重试）。')
         }
       } finally {
+        inFlightRef.current = false
         setBusy(false)
       }
     }
 
     const withdrawApproval = async () => {
-      if (onWithdrawApproval === undefined || busy) return
+      if (onWithdrawApproval === undefined || busy || inFlightRef.current) return
+      inFlightRef.current = true
       setBusy(true)
       setNotice(null)
       try {
@@ -207,6 +264,7 @@ export function SessionActionDock({
           setNotice(result.receiptState === 'unknown' ? '结果未知（已记录，待核对，不自动重试）。' : '已撤回等待')
         }
       } finally {
+        inFlightRef.current = false
         setBusy(false)
       }
     }
@@ -223,10 +281,11 @@ export function SessionActionDock({
       ? (card.summary.target !== '' ? `${card.summary.action}（${card.summary.target}）` : card.summary.action)
       : summary.action
     const dockScope = card.summary !== undefined ? card.summary.scope : summary.scope
-    return <section className="sage-action-dock sage-chat-card-l2 sage-approval-card"
+    return <section ref={dockRef} className="sage-action-dock sage-chat-card-l2 sage-approval-card"
       data-dock-kind="approval"
       data-request-id={card.requestId}
       data-approval-tool={card.toolName}
+      data-risk-level={risk.riskLevel}
       data-tone={risk.riskLevel === 'high' ? 'danger' : 'warning'}
       role="region"
       aria-label="需要你确认"
@@ -234,8 +293,13 @@ export function SessionActionDock({
       onKeyDown={blockEscape}>
       <div className="sage-chat-card-head">
         <strong><Icon name="clock" size={14} /> 需要你确认</strong>
-        <span className="sage-tone-badge" data-tone={risk.riskLevel === 'high' ? 'danger' : 'warning'}>
-          {`第 1 / ${String(totalPending)} 项`}
+        <span className="sg-approval-risk-group">
+          <span className="sage-tone-badge" data-tone={risk.riskLevel === 'high' ? 'danger' : 'warning'} data-risk-level={risk.riskLevel}>
+            {risk.badgeLabel}
+          </span>
+          <span className="sage-tone-badge" data-tone={risk.riskLevel === 'high' ? 'danger' : 'warning'}>
+            {`第 1 / ${String(totalPending)} 项`}
+          </span>
         </span>
       </div>
       <div className="approval-summary-lines">
@@ -255,18 +319,36 @@ export function SessionActionDock({
         ? <details className="approval-scope-panel" data-scope-disclosure="true">
           <summary><Icon name="down" size={12} /> 更多授权范围与用量估算</summary>
           {effectiveGrantScopes.length > 0
-            ? <ul className="workspace-list" aria-label="授权范围选项">
-              {effectiveGrantScopes.map((scopeItem) => {
-                const key = scopeKeyOf(scopeItem)
-                const checked = selectedScopeKeys.has(key)
-                return <li key={key} className="matter-row">
-                  <label className="sg-checkbox">
-                    <input type="checkbox" checked={checked} onChange={() => toggleScope(scopeItem)} />
-                    <span className="sg-checkbox-label">{formatScopeChoiceLabel(scopeItem)}</span>
-                  </label>
-                </li>
-              })}
-            </ul>
+            ? <>
+              <ul className="workspace-list" aria-label="授权范围选项">
+                {effectiveGrantScopes.map((scopeItem) => {
+                  const key = scopeKeyOf(scopeItem)
+                  const checked = selectedScopeKeys.has(key)
+                  return <li key={key} className="matter-row">
+                    <Checkbox
+                      checked={checked}
+                      onChange={() => toggleScope(scopeItem)}
+                      label={formatScopeChoiceLabel(scopeItem, grantExpiryChoice)}
+                    />
+                  </li>
+                })}
+              </ul>
+              <div className="sg-grant-expiry-row">
+                <span>自动放行有效期</span>
+                <select
+                  className="approval-grant-hours"
+                  aria-label="授权有效期"
+                  value={grantExpiryChoice}
+                  onChange={(event) => {
+                    const v = event.currentTarget.value
+                    if (v === 'default' || v === '24' || v === '168' || v === '720') setGrantExpiryChoice(v)
+                  }}>
+                  {GRANT_EXPIRY_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              </div>
+            </>
             : null}
           {estimate !== null && estimate !== undefined
             ? <SessionEstimatePanel estimate={estimate} {...estimateProps} />
@@ -320,7 +402,8 @@ export function SessionActionDock({
     }
 
     const submitClarification = async () => {
-      if (onAnswerClarification === undefined || !allAnswered || busy) return
+      if (onAnswerClarification === undefined || !allAnswered || busy || inFlightRef.current) return
+      inFlightRef.current = true
       setBusy(true)
       setNotice(null)
       try {
@@ -343,12 +426,14 @@ export function SessionActionDock({
           setNotice('结果未知（已记录，待核对，不自动重试）。')
         }
       } finally {
+        inFlightRef.current = false
         setBusy(false)
       }
     }
 
     const skipClarification = async () => {
-      if (!canSkipClarification || onSkipClarification === undefined || busy) return
+      if (!canSkipClarification || onSkipClarification === undefined || busy || inFlightRef.current) return
+      inFlightRef.current = true
       setBusy(true)
       setNotice(null)
       try {
@@ -357,11 +442,12 @@ export function SessionActionDock({
           setNotice(describeControlRefusal(outcome.code) ?? explainRefusal('跳过问题未生效', outcome.code))
         }
       } finally {
+        inFlightRef.current = false
         setBusy(false)
       }
     }
 
-    return <section className="sage-action-dock sage-chat-card-l2 sage-clarification-card"
+    return <section ref={dockRef} className="sage-action-dock sage-chat-card-l2 sage-clarification-card"
       data-dock-kind="clarification"
       data-request-id={card.requestId}
       data-tone="brand"
@@ -409,7 +495,10 @@ export function SessionActionDock({
               aria-label={`补充说明 ${question.question}`}
               placeholder="补充你的具体要求…"
               value={customText}
-              onChange={(event) => setClarificationCustom((prev) => ({ ...prev, [question.questionId]: event.currentTarget.value }))} />
+              onChange={(event) => {
+                const nextValue = event.currentTarget.value
+                setClarificationCustom((prev) => ({ ...prev, [question.questionId]: nextValue }))
+              }} />
             : null}
         </div>
       })}
@@ -440,11 +529,12 @@ export function SessionActionDock({
       setDismissedLapsedIds((prev) => new Set([...prev, item.requestId]))
       onAcknowledgeLapsed?.(item)
     }
-    return <section className="sage-action-dock sage-chat-card-l2"
+    return <section ref={dockRef} className="sage-action-dock sage-chat-card-l2"
       data-dock-kind="lapsed"
       data-tone="warning"
       role="region"
       aria-label="请求已失效"
+      tabIndex={-1}
       onKeyDown={blockEscape}>
       <div className="sage-chat-card-head">
         <strong><Icon name="clock" size={14} /> 这项请求已失效</strong>
@@ -465,11 +555,12 @@ export function SessionActionDock({
 
   // Standalone estimate panel when no higher-priority dock item is active
   if (estimate !== null && estimate !== undefined) {
-    return <section className="sage-action-dock sage-chat-card-l2"
+    return <section ref={dockRef} className="sage-action-dock sage-chat-card-l2"
       data-dock-kind="estimate"
       data-tone="brand"
       role="region"
       aria-label="范围与消耗估算"
+      tabIndex={-1}
       onKeyDown={blockEscape}>
       <SessionEstimatePanel estimate={estimate} {...estimateProps} />
     </section>

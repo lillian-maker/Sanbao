@@ -59,14 +59,17 @@ export interface AutomationPlaybookOption {
  *   working cleanly without requiring an active matter.
  * - Unsaved-changes exit confirmation modal (`role="alertdialog"`) when closing a dirty form.
  */
-export function AutomationForm({ onClose, playbooks, initialName, editingDefinition, onSaved }: {
+export function AutomationForm({ onClose, playbooks, initialName, initialInstruction, editingDefinition, onSaved }: {
   readonly onClose: () => void
   readonly playbooks?: readonly AutomationPlaybookOption[] | undefined
   readonly initialName?: string | undefined
+  readonly initialInstruction?: string | undefined
   readonly editingDefinition?: DesktopAutomationDefinition | undefined
   readonly onSaved?: (() => void | Promise<void>) | undefined
 }): ReactNode {
   const seedName = editingDefinition?.name ?? initialName ?? ''
+  const seedInstruction = editingDefinition === undefined ? (initialInstruction ?? '') : ''
+  const seedContentMode: 'playbook' | 'instruction' = seedInstruction.trim() !== '' ? 'instruction' : 'playbook'
   const seedPlaybookRef = editingDefinition?.playbookRef ?? ''
   const seedSchedule = editingDefinition?.schedule
   const seedScheduleKind: AutomationSchedule['kind'] = seedSchedule?.kind ?? 'manual'
@@ -79,9 +82,9 @@ export function AutomationForm({ onClose, playbooks, initialName, editingDefinit
   const seedEnabled = editingDefinition?.enabled ?? true
 
   const [name, setName] = useState(seedName)
-  const [contentMode, setContentMode] = useState<'playbook' | 'instruction'>('playbook')
+  const [contentMode, setContentMode] = useState<'playbook' | 'instruction'>(seedContentMode)
   const [playbookRef, setPlaybookRef] = useState(seedPlaybookRef)
-  const [instructionText, setInstructionText] = useState('')
+  const [instructionText, setInstructionText] = useState(seedInstruction)
   const [scheduleKind, setScheduleKind] = useState<AutomationSchedule['kind']>(seedScheduleKind)
   const [everyMinutes, setEveryMinutes] = useState(seedMinutes)
   const [timeOfDay, setTimeOfDay] = useState(seedTime)
@@ -96,7 +99,7 @@ export function AutomationForm({ onClose, playbooks, initialName, editingDefinit
 
   const isDirty = name !== seedName
     || playbookRef !== seedPlaybookRef
-    || instructionText.trim() !== ''
+    || instructionText !== seedInstruction
     || scheduleKind !== seedScheduleKind
     || everyMinutes !== seedMinutes
     || timeOfDay !== seedTime

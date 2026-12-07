@@ -181,9 +181,9 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
         return [...map.entries()]
       })()
     : null
-  const viewTabs = <div className="page-tabs partition-views" role="tablist" aria-label="视图">
+  const viewTabs = <div className="page-tabs partition-views" role="tablist" aria-label="视图" onKeyDown={handleTablistKeyDown}>
     {VIEWS.map(option => <button key={option} type="button" role="tab" aria-selected={view === option}
-      className={view === option ? 'active' : ''} onClick={() => setView(option)}>{option}</button>)}
+      tabIndex={view === option ? 0 : -1} className={view === option ? 'active' : ''} onClick={() => setView(option)}>{option}</button>)}
   </div>
   const openInboxMessagesTab = (): void => {
     setInboxMode('messages')
@@ -192,10 +192,10 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
   }
   const headerSecondary = page === 'action'
     ? <div className="sg-header-actions">
-      <div className="page-tabs" role="tablist" aria-label="收件视图">
-        <button type="button" role="tab" aria-selected={inboxMode === 'matters'} className={inboxMode === 'matters' ? 'active' : ''}
+      <div className="page-tabs" role="tablist" aria-label="收件视图" onKeyDown={handleTablistKeyDown}>
+        <button type="button" role="tab" aria-selected={inboxMode === 'matters'} tabIndex={inboxMode === 'matters' ? 0 : -1} className={inboxMode === 'matters' ? 'active' : ''}
           onClick={() => setInboxMode('matters')}>待办事项</button>
-        <button type="button" role="tab" aria-selected={inboxMode === 'messages'} className={inboxMode === 'messages' ? 'active' : ''}
+        <button type="button" role="tab" aria-selected={inboxMode === 'messages'} tabIndex={inboxMode === 'messages' ? 0 : -1} className={inboxMode === 'messages' ? 'active' : ''}
           onClick={openInboxMessagesTab}>消息与唤醒</button>
       </div>
       <button type="button" className="text-button" aria-label="渠道接入" onClick={() => setChannelsOpen(true)}>渠道接入</button>
@@ -218,9 +218,9 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
     <PageHeader title={title} count={count} subtitle={note} secondaryActions={headerSecondary} />
     {page === 'action'
       ? <div className="sg-toolbar">
-        <div className="page-tabs partition-filters" role="tablist" aria-label="收件筛选">
+        <div className="page-tabs partition-filters" role="tablist" aria-label="收件筛选" onKeyDown={handleTablistKeyDown}>
           {INBOX_FILTERS.map(option => <button key={option} type="button" role="tab" aria-selected={filter === option}
-            className={filter === option ? 'active' : ''} onClick={() => setFilter(option)}>
+            tabIndex={filter === option ? 0 : -1} className={filter === option ? 'active' : ''} onClick={() => setFilter(option)}>
             {option}{filterCounts === null ? null : <span className="partition-filter-count">{String(filterCounts.get(option) ?? 0)}</span>}
           </button>)}
         </div>

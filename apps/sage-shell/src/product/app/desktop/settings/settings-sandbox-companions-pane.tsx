@@ -10,6 +10,8 @@
 import { useState, type ReactNode } from 'react'
 import { encodeQrMatrix, encodeQrPathData } from '../../../qr-encoder.js'
 import { createDesktopKnowledgeBase } from '../client/client.js'
+import type { SessionControlResult } from '../session/session-controls.js'
+import type { DesktopApprovalGrant } from '../session/session.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
@@ -62,17 +64,45 @@ function PairingCodeVisual({ code, url }: { readonly code: string; readonly url:
   )
 }
 
+const GRANT_SCOPE_TEXT: Readonly<Record<DesktopApprovalGrant['scope'], string>> = {
+  matter: '当前任务内',
+  workspace: '当前工作区内',
+  connector: '连接器',
+}
+
 export function SettingsSandboxCompanionsSection({
   initialState,
+  activeApprovalGrants,
+  onRevokeApprovalGrant,
 }: {
   readonly initialState?: Partial<SandboxCapabilitiesViewState> | undefined
+  readonly activeApprovalGrants?: readonly DesktopApprovalGrant[] | undefined
+  readonly onRevokeApprovalGrant?: ((grantId: string) => Promise<SessionControlResult>) | undefined
 }): ReactNode {
   const [state, setState] = useState<SandboxCapabilitiesViewState>(() => ({
     ...DEFAULT_VIEW,
     ...initialState,
   }))
   const [busy, setBusy] = useState(false)
+  const [revokingGrantId, setRevokingGrantId] = useState<string | null>(null)
+  const [grantNote, setGrantNote] = useState('')
   const [note, setNote] = useState('')
+
+  const handleRevokeGrant = async (grantId: string) => {
+    if (onRevokeApprovalGrant === undefined || revokingGrantId !== null) return
+    setRevokingGrantId(grantId)
+    setGrantNote('')
+    try {
+      const result = await onRevokeApprovalGrant(grantId)
+      if (!result.ok) {
+        setGrantNote(explainRefusal('撤销自动放行授权未生效', result.code ?? 'unknown'))
+      } else {
+        setGrantNote(result.receiptState === 'unknown' ? '撤销结果未知（已记录，待核对）。' : '已撤销该自动放行授权。')
+      }
+    } finally {
+      setRevokingGrantId(null)
+    }
+  }
 
   const applyPatch = (
     patch: {
@@ -242,6 +272,34 @@ export function SettingsSandboxCompanionsSection({
         </li>
       </ul>
       {note !== '' ? <p className="page-note" role="status">{note}</p> : null}
+      {activeApprovalGrants !== undefined
+        ? <section className="settings-observed-group" aria-label="已保存的自动放行授权">
+          <h3>已保存的自动放行授权</h3>
+          {activeApprovalGrants.length === 0
+            ? <p className="page-note">当前任务暂无已保存的长期自动放行授权。</p>
+            : <ul>
+              {activeApprovalGrants.map((grant) => (
+                <li key={grant.grantId} className="settings-observed-row">
+                  <span className="settings-row-text">
+                    <strong>{`${GRANT_SCOPE_TEXT[grant.scope]} · ${grant.ref}`}</strong>
+                    <small>{grant.expiresAt === null ? '长期有效' : `有效期至 ${grant.expiresAt}`}</small>
+                  </span>
+                  {onRevokeApprovalGrant !== undefined
+                    ? <button
+                        type="button"
+                        className="text-button danger-button"
+                        disabled={revokingGrantId !== null}
+                        aria-label={`撤销授权 ${grant.ref}`}
+                        onClick={() => { void handleRevokeGrant(grant.grantId) }}>
+                        {revokingGrantId === grant.grantId ? '撤销中…' : '撤销'}
+                      </button>
+                    : <span className="settings-observed-state">仅查看</span>}
+                </li>
+              ))}
+            </ul>}
+          {grantNote !== '' ? <p className="page-note" role="status">{grantNote}</p> : null}
+        </section>
+        : null}
     </section>
   )
 }

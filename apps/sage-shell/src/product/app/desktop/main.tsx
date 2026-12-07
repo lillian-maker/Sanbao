@@ -3,13 +3,14 @@ import { createRoot } from 'react-dom/client'
 
 import { DesktopPage } from './page.js'
 import { SAGE_DESKTOP_CSS } from './styles.js'
+import { DesktopErrorBoundary } from './ui/error-boundary.js'
 
 function DesktopMount({ container }: { readonly container: HTMLElement }): ReactNode {
   useEffect(() => {
     container.dataset.sageDesktopMounted = 'true'
     return () => { delete container.dataset.sageDesktopMounted }
   }, [container])
-  return <DesktopPage />
+  return <DesktopErrorBoundary><DesktopPage /></DesktopErrorBoundary>
 }
 
 const container = document.getElementById('sage-desktop-root')

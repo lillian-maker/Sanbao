@@ -13,6 +13,7 @@ import { EXPERT_RUNTIME_LABEL, expertRuntimeState, resolveExpertPresetMetric, ty
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { resolveExpertAvatarUrl, useActiveSageStyle } from '../ui/expert-avatar.js'
 import { Icon } from '../ui/icons.js'
+import { isImeComposing } from '../ui/keyboard-guards.js'
 import { PageHeader } from '../ui/page-header.js'
 
 export interface ExpertsPageProps {
@@ -95,6 +96,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
       }
     }
     const handleKey = (event: globalThis.KeyboardEvent) => {
+      if (isImeComposing(event)) return
       if (event.key === 'Escape') {
         event.preventDefault()
         setCreateNoticeOpen(false)
@@ -263,7 +265,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
         <h3>没有匹配的专家</h3>
         <p>试试其他名称、岗位或使命。</p>
         <button type="button" className="text-button sg-button-secondary"
-          aria-label="清空搜索" onClick={() => { setQuery(''); setKind('all') }}>清空搜索</button>
+          aria-label="清空搜索" onClick={() => { setQuery(''); setKind('all'); setDomain('all') }}>清空搜索</button>
       </div>
       : <div className="experts-sections" aria-label="专家目录">
         {expertSections.map((section) => <section key={section.label} className="experts-group" aria-label={section.label}>

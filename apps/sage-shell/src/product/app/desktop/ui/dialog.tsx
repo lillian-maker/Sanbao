@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 
 import { Button } from './button.js'
+import { isImeComposing } from './keyboard-guards.js'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -47,7 +48,7 @@ export function Modal({ onClose, closeOnBackdrop = true, closeOnEsc = true, role
 
     const onKey = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
-        if (event.isComposing) return
+        if (isImeComposing(event)) return
         if (escRef.current && stack[stack.length - 1] === token) {
           event.preventDefault()
           closeRef.current?.()
@@ -60,6 +61,7 @@ export function Modal({ onClose, closeOnBackdrop = true, closeOnEsc = true, role
       const first = items[0]!
       const last = items[items.length - 1]!
       const active = document.activeElement
+      if (!box.contains(active)) { event.preventDefault(); first.focus(); return }
       if (event.shiftKey && (active === first || active === box)) { event.preventDefault(); last.focus() }
       else if (!event.shiftKey && active === last) { event.preventDefault(); first.focus() }
     }

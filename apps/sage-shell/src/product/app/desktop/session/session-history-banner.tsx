@@ -18,10 +18,12 @@ interface PrependedHistoricalRun {
 }
 
 export function SessionHistoryBanner({
+  matterRef,
   turnsCount,
   scrollerRef,
   forceShow = false,
 }: {
+  readonly matterRef?: string | undefined
   readonly turnsCount: number
   readonly scrollerRef?: RefObject<HTMLDivElement | null> | undefined
   readonly forceShow?: boolean | undefined
@@ -33,12 +35,27 @@ export function SessionHistoryBanner({
   const [note, setNote] = useState('')
   const prevHeightRef = useRef<number | null>(null)
   const loadingRef = useRef(false)
+  const epochRef = useRef(0)
   const cursorRef = useRef<number | undefined>(cursor)
   cursorRef.current = cursor
   const exhaustedRef = useRef(exhausted)
   exhaustedRef.current = exhausted
   const prependedRef = useRef(prepended)
   prependedRef.current = prepended
+
+  useEffect(() => {
+    epochRef.current += 1
+    loadingRef.current = false
+    prevHeightRef.current = null
+    cursorRef.current = undefined
+    exhaustedRef.current = false
+    prependedRef.current = []
+    setPrepended([])
+    setCursor(undefined)
+    setExhausted(false)
+    setLoading(false)
+    setNote('')
+  }, [matterRef])
 
   useLayoutEffect(() => {
     const prevHeight = prevHeightRef.current
@@ -52,16 +69,19 @@ export function SessionHistoryBanner({
 
   const loadEarlier = useCallback(async () => {
     if (loadingRef.current || exhaustedRef.current) return
+    const capturedEpoch = epochRef.current
     loadingRef.current = true
     setLoading(true)
     setNote('')
     try {
       const activeCursor = cursorRef.current
       let runsOut = await readDesktopRuns(activeCursor)
+      if (capturedEpoch !== epochRef.current) return
       if (activeCursor !== undefined && runsOut.kind === 'refused' && /cursor|stale|invalid/iu.test(runsOut.code)) {
         setCursor(undefined)
         cursorRef.current = undefined
         runsOut = await readDesktopRuns(undefined)
+        if (capturedEpoch !== epochRef.current) return
       }
       if (runsOut.kind !== 'read') {
         setNote(runsOut.kind === 'refused'
@@ -80,6 +100,7 @@ export function SessionHistoryBanner({
       const details: PrependedHistoricalRun[] = []
       for (const r of candidateRuns) {
         const detail = await readDesktopRunDetail(r.runSeq)
+        if (capturedEpoch !== epochRef.current) return
         if (detail.kind === 'read') {
           details.push({
             runSeq: detail.runSeq,
@@ -88,6 +109,7 @@ export function SessionHistoryBanner({
           })
         }
       }
+      if (capturedEpoch !== epochRef.current) return
       prevHeightRef.current = scrollerRef?.current?.scrollHeight ?? null
       const combined = [...details, ...prependedRef.current].sort((a, b) => a.runSeq - b.runSeq)
       setPrepended(combined)
@@ -99,8 +121,10 @@ export function SessionHistoryBanner({
         exhaustedRef.current = true
       }
     } finally {
-      loadingRef.current = false
-      setLoading(false)
+      if (capturedEpoch === epochRef.current) {
+        loadingRef.current = false
+        setLoading(false)
+      }
     }
   }, [scrollerRef])
 

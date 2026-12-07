@@ -531,7 +531,7 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
           onClick={() => {
             void submitDesktopFeedback({ text: '知识中心页面问题反馈' }).then((outcome) => {
               if (outcome.kind === 'accepted') {
-                setTopNote(`反馈已保存（记录号 ${outcome.requestId}）。`)
+                setTopNote('反馈已保存，感谢反馈。')
               } else if (outcome.kind === 'unavailable') {
                 setTopNote(explainRefusal('反馈没发出去', outcome.code, '内容未保存。'))
               } else if (outcome.kind === 'unknown') {
@@ -566,7 +566,7 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
         {knowledgeView === '知识库' && openedBaseId === null
           // The menu is `position: absolute; bottom: 100%`, so it keeps a positioned `.relative` ancestor.
           ? <div className="relative">
-            <button type="button" className="text-button knowledge-filter-trigger" aria-label="全部工作区" aria-expanded={filterOpen}
+            <button type="button" className="text-button knowledge-filter-trigger" aria-label="全部工作区" title={`当前工作区筛选：${filter}`} aria-expanded={filterOpen}
               aria-haspopup="menu" onClick={() => setFilterOpen(value => !value)}>{filter}</button>
             {filterOpen
               ? <div className="small-menu" role="menu" aria-label="工作区筛选">
@@ -654,6 +654,7 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
   const [creating, setCreating] = useState(false)
   const [editingDef, setEditingDef] = useState<DesktopAutomationDefinition | null>(null)
   const [prefillName, setPrefillName] = useState<string | null>(null)
+  const [prefillTask, setPrefillTask] = useState<string | null>(null)
   const [playbookRef, setPlaybookRef] = useState('')
   const [runNote, setRunNote] = useState('')
   const panelView = tab === '模板' ? null : tab === '运行记录' ? 'runs' as const : 'all' as const
@@ -663,7 +664,7 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
     <PageHeader
       title="自动化"
       subtitle="按计划自动执行任务，并集中查看每次运行结果。"
-      primaryAction={{ label: '新建自动化', icon: 'plus', ariaLabel: '新建自动化', onClick: () => { setPrefillName(null); setEditingDef(null); setCreating(true) } }}
+      primaryAction={{ label: '新建自动化', icon: 'plus', ariaLabel: '新建自动化', onClick: () => { setPrefillName(null); setPrefillTask(null); setEditingDef(null); setCreating(true) } }}
       secondaryActions={<div className="page-tools">
         {onOpenOrchestration === undefined ? null : <button type="button" className="text-button" aria-label="管理协作流程" onClick={onOpenOrchestration}>管理协作流程</button>}
         <button type="button" className="text-button" onClick={onBack}>{DESKTOP_COPY.common.backHome}</button>
@@ -687,7 +688,7 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
       : null}
     {panelView !== null && automation !== undefined
       ? <AutomationRunsPanel automation={automation} view={panelView} onRefresh={onAutomationChanged}
-          onEdit={(def) => { setPrefillName(null); setEditingDef(def); setCreating(true) }}
+          onEdit={(def) => { setPrefillName(null); setPrefillTask(null); setEditingDef(def); setCreating(true) }}
           {...(playbooks === undefined ? {} : { playbooks })}
           {...(onRunPlaybook === undefined ? {} : { onRunPlaybook })} />
       : null}
@@ -697,7 +698,7 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
           <strong>{tpl.name}</strong>
           <small>{tpl.task}</small>
           <button type="button" className="text-button" aria-label={`选用自动化模板 ${tpl.name}`}
-            onClick={() => { setPrefillName(tpl.name); setEditingDef(null); setCreating(true) }}>选用此模板</button>
+            onClick={() => { setPrefillName(tpl.name); setPrefillTask(tpl.task); setEditingDef(null); setCreating(true) }}>选用此模板</button>
         </li>)}
       </ul>
       : null}
@@ -754,9 +755,10 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
       ? <p className="page-note automation-workspace-status">{`已读取可用工作区：${String(workspaces.length)} 个`}</p>
       : null}
     {creating ? <AutomationForm
-      onClose={() => { setEditingDef(null); setCreating(false) }}
+      onClose={() => { setEditingDef(null); setPrefillTask(null); setCreating(false) }}
       {...(playbooks === undefined ? {} : { playbooks })}
       {...(prefillName === null ? {} : { initialName: prefillName })}
+      {...(prefillTask === null ? {} : { initialInstruction: prefillTask })}
       {...(editingDef === null ? {} : { editingDefinition: editingDef })}
       {...(onAutomationChanged === undefined ? {} : { onSaved: onAutomationChanged })} /> : null}
   </section>

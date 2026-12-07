@@ -289,7 +289,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .sg-menu-item:hover:not(:disabled) { background: var(--sage-bubble); }
 .sage-desktop .sg-menu-item[data-danger="true"] { color: var(--sage-danger); }
 .sage-desktop .sg-menu-item > svg:last-child:not(:first-child) { margin-left: auto; color: var(--sage-faint); }
-.sage-desktop .sg-dialog-backdrop { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: color-mix(in srgb, var(--sage-canvas) 65%, transparent); backdrop-filter: blur(8px); }
+.sage-desktop .sg-dialog-backdrop { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: color-mix(in oklab, var(--sage-canvas) 65%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .sage-desktop .sg-dialog { position: relative; width: 560px; max-width: calc(100vw - 32px); max-height: calc(100dvh - 48px); overflow: auto; padding: 20px; display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 14px; background: var(--sage-surface); color: var(--sage-ink); box-shadow: var(--sage-shadow); }
 .sage-desktop .sg-dialog.knowledge-dialog, .sage-desktop .sg-dialog.automation-dialog { width: auto; }
 .sage-desktop .sg-about { min-height: 480px; padding: 44px 40px 28px; display: flex; flex-direction: column; justify-content: center; }
@@ -306,7 +306,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 /* Sage 2.0 UI Kit Experts Page & Employee Profile (4-column grid, 88px avatar, role-first hierarchy) */
 .sage-desktop .experts-page { min-width: 0; display: flex; flex-direction: column; gap: 16px; padding: 28px 32px; overflow-y: auto; }
 .sage-desktop .experts-header, .sage-desktop .sg-heading-row { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 20px; }
-.sage-desktop .experts-header h1 { margin: 0; font-size: 28px; line-height: 36px; font-weight: 600; letter-spacing: -.5px; color: var(--sage-ink); }
+.sage-desktop .experts-header h1 { margin: 0; font-size: 28px; line-height: 36px; font-weight: 600; letter-spacing: -0.02em; color: var(--sage-ink); }
 .sage-desktop .experts-header p { margin: 8px 0 8px; font-size: 14px; color: var(--sage-muted); overflow-wrap: anywhere; }
 .sage-desktop .experts-header-actions { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .sage-desktop .experts-count, .sage-desktop .experts-result-count { font-size: 12px; color: var(--sage-faint); }
@@ -355,7 +355,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .expert-avatar.sg-avatar--128 { width: 128px; height: 128px; border-radius: 14px; flex-shrink: 0; }
 .sage-desktop .expert-avatar-initial { display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-size: 34px; font-weight: 600; color: var(--sage-muted); background: var(--sage-raised); border-radius: 14px; user-select: none; }
 .sage-desktop .expert-avatar-initial--128 { width: 128px; height: 128px; border-radius: 14px; flex-shrink: 0; font-size: 48px; }
-.sage-desktop .expert-role-heading { margin: 0 0 8px; font-size: 20px; line-height: 27px; font-weight: 600; letter-spacing: -.3px; color: var(--sage-ink); overflow-wrap: anywhere; }
+.sage-desktop .expert-role-heading { margin: 0 0 8px; font-size: 20px; line-height: 27px; font-weight: 600; letter-spacing: -0.015em; color: var(--sage-ink); overflow-wrap: anywhere; }
 .sage-desktop .expert-alias, .sage-desktop .sg-employee-name { margin: 0; font-size: 14px; line-height: 23px; font-weight: 400; color: var(--sage-muted); overflow-wrap: anywhere; }
 .sage-desktop .expert-mission, .sage-desktop .sg-mission { margin: 16px 0 12px; font-size: 14px; line-height: 24px; font-weight: 400; color: var(--sage-muted); flex: 1; min-height: 72px; overflow-wrap: anywhere; }
 .sage-desktop .sg-traits { display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; margin: 0 0 16px; min-height: 26px; }
@@ -560,7 +560,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .mcp-row input { flex: 1; min-width: 0; }
 .sage-desktop .mcp-notice { margin: 0; font-size: 13px; color: var(--sage-warning); }
 .sage-desktop .mcp-form-footer { display: flex; justify-content: flex-end; gap: 12px; }
-.sage-desktop .mcp-discard { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 8px; padding: 20px; background: color-mix(in srgb, var(--sage-surface) 72%, transparent); backdrop-filter: blur(18px); border: 0; border-radius: var(--sage-radius); }
+.sage-desktop .mcp-discard { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 8px; padding: 20px; background: var(--sage-surface); background: color-mix(in oklab, var(--sage-surface) 72%, transparent); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 0; border-radius: var(--sage-radius); }
 .sage-desktop .mcp-discard p { margin: 0; font-size: 14px; color: var(--sage-ink); }
 .sage-desktop .mcp-discard-actions { display: flex; gap: 12px; }
 .sage-desktop .mcp-discard-confirm { color: var(--sage-danger); }
@@ -662,7 +662,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .collaboration-unavailable .page-note { color: inherit; }
 .sage-desktop .collaboration-detail { display: flex; flex-direction: column; gap: 8px; padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); }
 .sage-desktop .collaboration-detail strong { font-size: 16px; font-weight: 600; color: var(--sage-ink); overflow-wrap: anywhere; }
-.sage-desktop .collaboration-detail ul { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--sage-muted); }
+.sage-desktop .collaboration-detail ul { margin: 0; padding-inline-start: 16px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--sage-muted); }
 .sage-desktop .collaboration-draft { display: flex; flex-direction: column; gap: 12px; padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); }
 .sage-desktop .collaboration-draft input, .sage-desktop .collaboration-draft textarea { box-sizing: border-box; width: 100%; min-height: 38px; padding: 8px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-raised); color: var(--sage-ink); font: inherit; }
 .sage-desktop .collaboration-draft label { display: flex; flex-direction: column; gap: 4px; }
@@ -683,8 +683,8 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .appearance-note { margin: 0; font-size: 12px; color: var(--sage-muted); }
 .sage-desktop .diff-hunk { margin-top: 8px; border: 1px solid var(--sage-border); border-radius: 10px; overflow: hidden; }
 .sage-desktop .diff-hunk pre { margin: 0; padding: 8px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.55; overflow-x: auto; }
-.sage-desktop .diff-old { background: color-mix(in srgb, var(--sage-danger) 12%, transparent); color: var(--sage-danger); }
-.sage-desktop .diff-new { background: color-mix(in srgb, var(--sage-success) 12%, transparent); color: var(--sage-success); }
+.sage-desktop .diff-old { background: color-mix(in oklab, var(--sage-danger) 12%, transparent); color: var(--sage-danger); }
+.sage-desktop .diff-new { background: color-mix(in oklab, var(--sage-success) 12%, transparent); color: var(--sage-success); }
 .sage-desktop .artifact-rail { width: 300px; flex: 0 0 300px; display: flex; flex-direction: column; gap: 12px; padding: 20px 16px; border-left: 1px solid var(--sage-border); overflow-y: auto; }
 /* ADR-0458: the session-owned panels moved into rail tabs keep their inner layout but drop
    the conversation-column card chrome — the rail-section already provides the card. */

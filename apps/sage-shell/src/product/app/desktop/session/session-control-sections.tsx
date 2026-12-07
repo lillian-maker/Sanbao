@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../ui/icons.js'
 import { approvalWarningCopy, formatModelQueueRetry, toolVerb } from './session-copy.js'
 import { describeControlRefusal, type SessionControlResult } from './session-controls.js'
@@ -56,6 +56,8 @@ export function ApprovalPendingCard({ card, onAnswer, onWithdraw, matterRef, wor
   readonly workspaceRoot?: string
 }): ReactNode {
   const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const inFlightRef = useRef(false)
   const [draft, setDraft] = useState<ApprovalGrantDraft>(APPROVAL_GRANT_DRAFT_DEFAULT)
   const connectorId = approvalConnectorHint(card.toolName)
   const mcpToolClass = connectorId !== null ? classifyMcpToolClass(card.toolName) : null
@@ -72,12 +74,18 @@ export function ApprovalPendingCard({ card, onAnswer, onWithdraw, matterRef, wor
     return scopes.length === 0 ? undefined : scopes
   }
   const run = (action: () => Promise<SessionControlResult>, recorded: string) => {
+    if (inFlightRef.current || busy) return
+    inFlightRef.current = true
+    setBusy(true)
     void action().then((result) => {
       setNote(!result.ok
         ? describeControlRefusal(result.code) ?? explainRefusal('未受理', result.code ?? 'unknown')
         : result.receiptState === 'unknown'
           ? '结果未知（已记录，待核对，不自动重试）。'
           : recorded)
+    }).finally(() => {
+      inFlightRef.current = false
+      setBusy(false)
     })
   }
   const risk = summarizeApprovalRisk(card.toolName, card.reason)
@@ -134,14 +142,14 @@ export function ApprovalPendingCard({ card, onAnswer, onWithdraw, matterRef, wor
     <div className="approval-actions">
       {onAnswer !== undefined
         ? <>
-          <button type="button" className="primary-button" aria-label={`${draft.tier === 'once' ? '允许一次' : '允许并总是允许'} ${card.toolName}`}
+          <button type="button" className="primary-button" aria-label={`${draft.tier === 'once' ? '允许一次' : '允许并总是允许'} ${card.toolName}`} disabled={busy}
             onClick={() => run(() => onAnswer(card.requestId, 'allowed-once', scopesFor()), '已提交并等待服务记录。')}>{draft.tier === 'once' ? '允许一次' : '允许并总是允许'}</button>
-          <button type="button" className="text-button danger-button" aria-label={`拒绝 ${card.toolName}`}
+          <button type="button" className="text-button danger-button" aria-label={`拒绝 ${card.toolName}`} disabled={busy}
             onClick={() => run(() => onAnswer(card.requestId, 'rejected'), '已提交并等待服务记录。')}>拒绝</button>
         </>
         : null}
       {card.withdrawable && onWithdraw !== undefined
-        ? <button type="button" className="text-button" aria-label={`撤回等待 ${card.toolName}`}
+        ? <button type="button" className="text-button" disabled={busy} aria-label={`撤回等待 ${card.toolName}`}
           onClick={() => run(() => onWithdraw(card.requestId), '已撤回等待。')}>撤回等待</button>
         : null}
     </div>
@@ -172,6 +180,8 @@ export function ApprovalsSection({ approvals, onAnswer, onWithdraw, onRevokeGran
   readonly workspaceRoot?: string
 }): ReactNode {
   const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const inFlightRef = useRef(false)
   if (approvals.state === 'unavailable') {
     return <section className="approvals-section" aria-label="外部授权等待" data-approvals-state="unavailable">
       <strong>外部授权等待</strong>
@@ -186,12 +196,18 @@ export function ApprovalsSection({ approvals, onAnswer, onWithdraw, onRevokeGran
   const warning = approvals.partialWarning ?? null
   if (!approvalsSectionHasContent(approvals)) return null
   const run = (action: () => Promise<SessionControlResult>, recorded: string) => {
+    if (inFlightRef.current || busy) return
+    inFlightRef.current = true
+    setBusy(true)
     void action().then((result) => {
       setNote(!result.ok
         ? describeControlRefusal(result.code) ?? explainRefusal('未受理', result.code ?? 'unknown')
         : result.receiptState === 'unknown'
           ? '结果未知（已记录，待核对，不自动重试）。'
           : recorded)
+    }).finally(() => {
+      inFlightRef.current = false
+      setBusy(false)
     })
   }
   return <section className="approvals-section" aria-label="外部授权等待">
@@ -206,7 +222,7 @@ export function ApprovalsSection({ approvals, onAnswer, onWithdraw, onRevokeGran
       {grants.map((grant) => <p className="control-note" key={grant.grantId} data-approval-grant={grant.scope}>
         {APPROVAL_GRANT_SCOPE_LABEL[grant.scope]}{grant.scope === 'connector' ? ` ${grant.ref}${grant.toolClass !== undefined ? `（${CONNECTOR_TOOL_CLASS_LABEL[grant.toolClass]}）` : ''}` : grant.scope === 'workspace' ? ` ${grant.ref.split('/').filter((part) => part !== '').pop() ?? grant.ref}` : ''} · {grant.allowedOnce ? '仅一次' : grant.expiresAt !== null ? `至 ${grant.expiresAt.slice(0, 10)}` : '撤销前有效'}
         {onRevokeGrant !== undefined
-          ? <> <button type="button" className="text-button" aria-label={`撤销授权 ${APPROVAL_GRANT_SCOPE_LABEL[grant.scope]}`}
+          ? <> <button type="button" className="text-button" disabled={busy} aria-label={`撤销授权 ${APPROVAL_GRANT_SCOPE_LABEL[grant.scope]}`}
             onClick={() => run(() => onRevokeGrant(grant.grantId), '已撤销该授权。')}>撤销</button></>
           : null}
       </p>)}

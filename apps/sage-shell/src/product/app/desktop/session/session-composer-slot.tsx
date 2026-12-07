@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
+import { classifyMcpToolClass } from '../../../../base/mcp-tool-classifier.js'
 import type { DesktopUsage } from '../client/client.js'
 import { Composer } from '../composer/desktop-composer.js'
 import { SessionActionDock } from './session-action-dock.js'
@@ -88,11 +89,25 @@ export function SessionComposerSlot({
     const dockApprovals: DesktopApprovals | null = approvals?.state === 'read'
       ? { ...approvals, lapsed: activeNewlyLapsed }
       : approvals
+    const firstApproval = pendingApprovals[0]
+    const firstApprovalIsMcpWrite = firstApproval !== undefined
+      && firstApproval.toolName.startsWith('mcp__')
+      && classifyMcpToolClass(firstApproval.toolName) === 'write'
+    const derivedGrantScopes: DesktopApprovalGrantScope[] = []
+    if (firstApproval !== undefined && !firstApprovalIsMcpWrite) {
+      if (matterRef !== undefined && matterRef !== '') {
+        derivedGrantScopes.push({ scope: 'matter', ref: matterRef, allowedOnce: false, expiresAt: null })
+      }
+      if (workspaceRoot !== undefined && workspaceRoot !== '') {
+        derivedGrantScopes.push({ scope: 'workspace', ref: workspaceRoot, allowedOnce: false, expiresAt: null })
+      }
+    }
     return <div className={composerProps.sessionColumn ? 'home-composer home-composer--session' : 'home-composer'} data-composer-dock="active">
       <SessionActionDock
         {...(quota === null ? {} : { quota })}
         approvals={dockApprovals}
         clarifications={clarifications}
+        {...(derivedGrantScopes.length > 0 ? { grantScopes: derivedGrantScopes } : {})}
         {...(workspaceRoot === undefined ? {} : { workspaceRoot })}
         {...(onAnswerApproval === undefined ? {} : {
           onAnswerApproval: (card, outcome, scopes) => onAnswerApproval(card.requestId, outcome, scopes),

@@ -1,0 +1,543 @@
+{
+  "$schema": "https://www.designtokens.org/schemas/2025.10/format.json",
+  "$description": "Task-oriented editorial desktop studio unifying 5 triadic themes (palette × typography × 53 employee portraits), atmospheric floating chrome, hairline tonal elevation, WCAG AA/high-contrast accessibility, and Chromium 136+ CSS primitives.",
+  "color": {
+    "$type": "color",
+    "primary": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.067,
+          0.067,
+          0.067
+        ],
+        "hex": "#111111"
+      }
+    },
+    "on-primary": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          1,
+          1,
+          1
+        ],
+        "hex": "#ffffff"
+      }
+    },
+    "primary-hover": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.169,
+          0.169,
+          0.169
+        ],
+        "hex": "#2b2b2b"
+      }
+    },
+    "brand": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.835,
+          0.153,
+          0.235
+        ],
+        "hex": "#d5273c"
+      }
+    },
+    "unread": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.784,
+          0.063,
+          0.18
+        ],
+        "hex": "#c8102e"
+      }
+    },
+    "on-brand": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          1,
+          1,
+          1
+        ],
+        "hex": "#ffffff"
+      }
+    },
+    "canvas": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.984,
+          0.98,
+          0.969
+        ],
+        "hex": "#fbfaf7"
+      }
+    },
+    "sidebar": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.953,
+          0.941,
+          0.918
+        ],
+        "hex": "#f3f0ea"
+      }
+    },
+    "surface": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          1,
+          1,
+          1
+        ],
+        "hex": "#ffffff"
+      }
+    },
+    "raised": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.957,
+          0.941,
+          0.91
+        ],
+        "hex": "#f4f0e8"
+      }
+    },
+    "overlay": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.925,
+          0.91,
+          0.878
+        ],
+        "hex": "#ece8e0"
+      }
+    },
+    "ink": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.067,
+          0.067,
+          0.067
+        ],
+        "hex": "#111111"
+      }
+    },
+    "muted": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.31,
+          0.29,
+          0.263
+        ],
+        "hex": "#4f4a43"
+      }
+    },
+    "faint": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.42,
+          0.4,
+          0.369
+        ],
+        "hex": "#6b665e"
+      }
+    },
+    "border": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.875,
+          0.851,
+          0.808
+        ],
+        "hex": "#dfd9ce"
+      }
+    },
+    "border-tertiary": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.922,
+          0.902,
+          0.867
+        ],
+        "hex": "#ebe6dd"
+      }
+    },
+    "success": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.18,
+          0.49,
+          0.357
+        ],
+        "hex": "#2e7d5b"
+      }
+    },
+    "warning": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.604,
+          0.357,
+          0.075
+        ],
+        "hex": "#9a5b13"
+      }
+    },
+    "danger": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.706,
+          0.286,
+          0.286
+        ],
+        "hex": "#b44949"
+      }
+    },
+    "dark-canvas": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.055,
+          0.051,
+          0.047
+        ],
+        "hex": "#0e0d0c"
+      }
+    },
+    "dark-sidebar": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.086,
+          0.078,
+          0.071
+        ],
+        "hex": "#161412"
+      }
+    },
+    "dark-surface": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.102,
+          0.094,
+          0.082
+        ],
+        "hex": "#1a1815"
+      }
+    },
+    "dark-raised": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.133,
+          0.122,
+          0.106
+        ],
+        "hex": "#221f1b"
+      }
+    },
+    "dark-overlay": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.169,
+          0.153,
+          0.133
+        ],
+        "hex": "#2b2722"
+      }
+    },
+    "dark-ink": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.953,
+          0.941,
+          0.918
+        ],
+        "hex": "#f3f0ea"
+      }
+    },
+    "dark-muted": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.741,
+          0.714,
+          0.667
+        ],
+        "hex": "#bdb6aa"
+      }
+    },
+    "dark-primary": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.953,
+          0.941,
+          0.918
+        ],
+        "hex": "#f3f0ea"
+      }
+    },
+    "dark-on-primary": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.067,
+          0.067,
+          0.067
+        ],
+        "hex": "#111111"
+      }
+    },
+    "dark-brand": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.949,
+          0.373,
+          0.443
+        ],
+        "hex": "#f25f71"
+      }
+    },
+    "dark-success": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.357,
+          0.725,
+          0.549
+        ],
+        "hex": "#5bb98c"
+      }
+    },
+    "dark-warning": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.878,
+          0.643,
+          0.345
+        ],
+        "hex": "#e0a458"
+      }
+    },
+    "dark-danger": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.949,
+          0.545,
+          0.545
+        ],
+        "hex": "#f28b8b"
+      }
+    }
+  },
+  "spacing": {
+    "$type": "dimension",
+    "xs": {
+      "$value": {
+        "value": 4,
+        "unit": "px"
+      }
+    },
+    "sm": {
+      "$value": {
+        "value": 8,
+        "unit": "px"
+      }
+    },
+    "md": {
+      "$value": {
+        "value": 12,
+        "unit": "px"
+      }
+    },
+    "lg": {
+      "$value": {
+        "value": 16,
+        "unit": "px"
+      }
+    },
+    "xl": {
+      "$value": {
+        "value": 24,
+        "unit": "px"
+      }
+    },
+    "2xl": {
+      "$value": {
+        "value": 32,
+        "unit": "px"
+      }
+    }
+  },
+  "rounded": {
+    "$type": "dimension",
+    "control": {
+      "$value": {
+        "value": 6,
+        "unit": "px"
+      }
+    },
+    "block": {
+      "$value": {
+        "value": 10,
+        "unit": "px"
+      }
+    },
+    "card": {
+      "$value": {
+        "value": 14,
+        "unit": "px"
+      }
+    },
+    "pill": {
+      "$value": {
+        "value": 999,
+        "unit": "px"
+      }
+    }
+  },
+  "typography": {
+    "display-lg": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "\"Manrope\", \"Noto Sans SC\", -apple-system, BlinkMacSystemFont, sans-serif",
+        "fontSize": {
+          "value": 28,
+          "unit": "px"
+        },
+        "fontWeight": 600,
+        "letterSpacing": {
+          "value": -0.025,
+          "unit": "em"
+        },
+        "lineHeight": 36
+      }
+    },
+    "headline-page": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "\"Manrope\", \"Noto Sans SC\", -apple-system, BlinkMacSystemFont, sans-serif",
+        "fontSize": {
+          "value": 20,
+          "unit": "px"
+        },
+        "fontWeight": 600,
+        "letterSpacing": {
+          "value": -0.02,
+          "unit": "em"
+        },
+        "lineHeight": 28
+      }
+    },
+    "headline-section": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "\"Manrope\", \"Noto Sans SC\", -apple-system, BlinkMacSystemFont, sans-serif",
+        "fontSize": {
+          "value": 16,
+          "unit": "px"
+        },
+        "fontWeight": 600,
+        "letterSpacing": {
+          "value": -0.012,
+          "unit": "em"
+        },
+        "lineHeight": 24
+      }
+    },
+    "body-md": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "\"Manrope\", \"Noto Sans SC\", -apple-system, BlinkMacSystemFont, sans-serif",
+        "fontSize": {
+          "value": 14,
+          "unit": "px"
+        },
+        "fontWeight": 400,
+        "lineHeight": 24
+      }
+    },
+    "body-sm": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "\"Manrope\", \"Noto Sans SC\", -apple-system, BlinkMacSystemFont, sans-serif",
+        "fontSize": {
+          "value": 13,
+          "unit": "px"
+        },
+        "fontWeight": 500,
+        "lineHeight": 20
+      }
+    },
+    "caption-sm": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "\"Manrope\", \"Noto Sans SC\", -apple-system, BlinkMacSystemFont, sans-serif",
+        "fontSize": {
+          "value": 12,
+          "unit": "px"
+        },
+        "fontWeight": 400,
+        "letterSpacing": {
+          "value": 0.01,
+          "unit": "em"
+        },
+        "lineHeight": 18
+      }
+    },
+    "badge-xs": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "\"Manrope\", \"Noto Sans SC\", -apple-system, BlinkMacSystemFont, sans-serif",
+        "fontSize": {
+          "value": 11,
+          "unit": "px"
+        },
+        "fontWeight": 600,
+        "letterSpacing": {
+          "value": 0.02,
+          "unit": "em"
+        },
+        "lineHeight": 16
+      }
+    },
+    "mono-code": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "\"Cousine\", ui-monospace, SFMono-Regular, Menlo, monospace",
+        "fontSize": {
+          "value": 12,
+          "unit": "px"
+        },
+        "fontWeight": 400,
+        "lineHeight": 19
+      }
+    }
+  }
+}

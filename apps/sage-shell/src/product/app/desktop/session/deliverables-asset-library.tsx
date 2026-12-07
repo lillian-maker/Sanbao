@@ -3,6 +3,7 @@
  * with preflight verification badge, source traceability, preview dispatch, and inline version rollback.
  */
 import { useState, type ReactNode } from 'react'
+import { handleTablistKeyDown } from '../ui/tablist.js'
 import { ArtifactVersionBrowser } from './artifact-version-browser.js'
 import { exportDesktopArtifact, fetchAllDesktopArtifacts } from './artifact-versions.js'
 import type { DesktopArtifactCard, DesktopArtifacts } from '../client/client.js'
@@ -144,13 +145,13 @@ export function DeliverablesAssetLibrarySection({
 
   return <section className="usage-card deliverables-library" aria-label="成果资产库">
     <div className="settings-observed-row">
-      <div className="page-tabs" role="tablist" aria-label="成果资产分类">
+      <div className="page-tabs" role="tablist" aria-label="成果资产分类" onKeyDown={handleTablistKeyDown}>
         {DELIVERABLE_CATEGORIES.map((tab) => {
           const count = tab === '全部'
             ? cards.length
             : cards.filter((c) => classifyDeliverableCategory(c.kind, c.name) === tab).length
           return <button key={tab} type="button" role="tab" aria-label={`成果分类 ${tab}`}
-            aria-selected={category === tab} className={category === tab ? 'active' : ''}
+            aria-selected={category === tab} tabIndex={category === tab ? 0 : -1} className={category === tab ? 'active' : ''}
             onClick={() => setCategory(tab)}>
             {`${tab} ${String(count)}`}
           </button>

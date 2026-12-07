@@ -4,6 +4,7 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0635 | Sage 桌面端 UI/UX 工艺升级 Wave 1：Stitch `DESIGN.md` 单点契约与资产沉淀、全量 `oklab`/a11y/排版工艺层、审批坞/滚动/错误边界韧性与指针/搜索/焦点/静态页 P0 闭环。 | accepted（2026-12-07） | [Note](../notes/implemented/surface/2026-12-07-sage-uiux-wave1-stitch-craft-and-p0-closure.md) |
 | ADR-0634 | Gate 0 运行时伪闭环收口、三大业务 MCP 模板完备化、`TokenVault` 钥匙串密封持久化与 53 席专家预设按需懒挂载（Host 常驻立减 79.1 MB）。 | accepted（2026-12-07） | [Note](../notes/implemented/architecture/2026-12-07-gate0-runtime-closures-vault-and-preset-folding.md) |
 | ADR-0633 | 全页面后端闭环、知识中心 Hybrid RAG v4 与底座兼容四波次演进路线（Wave A P0 止血 + Wave B 多格式/Hybrid RAG/统一搜索 + Wave C-D 路线）。 | accepted（2026-12-07） | [Note](../notes/implemented/architecture/2026-12-07-backend-closure-knowledge-rag-and-runtime.md) |
 | ADR-0632 | Sage 桌面端旗舰级 UI/UX 重塑：五主题资产（5 OFL 字体 + 265 WebP 头像）、静态/动态全栈闭环、实机 DeepSeek 流式验收与独立子代理 QA 收口。 | accepted（2026-12-07） | [Note](../notes/implemented/surface/2026-12-07-flagship-ui-overhaul-5theme-assets-chat-closure.md) |

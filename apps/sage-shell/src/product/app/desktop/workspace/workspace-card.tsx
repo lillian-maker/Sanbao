@@ -4,6 +4,7 @@ import type { DesktopWorkspaceEntry } from '../client/client.js'
 import { Button, IconButton } from '../ui/button.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { Icon } from '../ui/icons.js'
+import { isImeComposing } from '../ui/keyboard-guards.js'
 import { workspaceGlyph, workspaceTone } from './workspace-appearance.js'
 
 export interface WorkspaceCardProps {
@@ -41,18 +42,18 @@ export function WorkspaceCard({
 
   useEffect(() => {
     if (!menuOpen) return undefined
-    const onPointerDown = (event: MouseEvent): void => {
+    const onPointerDown = (event: PointerEvent): void => {
       if (cardRef.current !== null && !cardRef.current.contains(event.target as Node | null)) {
         setMenuOpen(false)
       }
     }
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') setMenuOpen(false)
+      if (!isImeComposing(event) && event.key === 'Escape') setMenuOpen(false)
     }
-    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('pointerdown', onPointerDown)
     document.addEventListener('keydown', onKeyDown)
     return () => {
-      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('pointerdown', onPointerDown)
       document.removeEventListener('keydown', onKeyDown)
     }
   }, [menuOpen])
@@ -145,6 +146,7 @@ export function WorkspaceCard({
               下移
             </button>
           ) : null}
+          <div className="sg-menu-divider" role="separator" />
           <button
             type="button"
             role="menuitem"

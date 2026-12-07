@@ -16,7 +16,7 @@ import { isFeatureWired } from '../../feature-gate.js'
 import { useQuickStart } from './composer/use-quick-start.js'
 import { useComposerWorkspacePick } from './composer/composer-workspace-pick.js'
 import { createSidebarMatterAction, createSidebarMatterBatch } from './matter/sidebar-matter-actions.js'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { SAGE_LOGIN_PATH, SAGE_LOGOUT_PATH, SAGE_REQUEST_TIMEOUT_MS, type SageRuntimeStatus } from '../../contracts.js'
 import { readDesktopBootstrapState, readDesktopState, type DesktopBootstrapRead, type DesktopRead } from './client/client.js'
 import { selectDesktopMatter } from './matter/matter-selection.js'
@@ -178,11 +178,15 @@ export function DesktopPage({
   }
   // W2b: one home-row opener for 需要你处理 / 进行中 / 继续已有事项 — same select-then-refresh
   // contract they already shared by copy-paste; a non-read state simply has no generation.
+  const matterOpenSeqRef = useRef(0)
+  const pageScrollMemoryRef = useRef<Map<Page, number>>(new Map())
   const openMatterFromHome = (matterRef: string): void => {
     if (state.kind !== 'read') return
     const gen = state.activeContext?.contextGeneration ?? null
     if (gen === null) return
+    const seq = ++matterOpenSeqRef.current
     void selectDesktopMatter(matterRef, gen).then((outcome) => {
+      if (seq !== matterOpenSeqRef.current) return
       if (outcome.state === 'selected') { setComposeNew(false); setNotice('已打开任务对话。'); refreshNow() }
       else if (outcome.state === 'refused') setNotice(explainRefusal('打不开这个任务', outcome.code))
     })
@@ -281,7 +285,7 @@ export function DesktopPage({
       && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)
     let gPressedAt = 0
     const onGlobalKey = (ev: globalThis.KeyboardEvent) => {
-      if (ev.isComposing) return
+      if (ev.isComposing || ev.repeat) return
       const snap = settingsController.snapshot()
       const customBindings = snap.read.kind === 'read' ? snap.read.value.shortcuts.bindings : []
       if (customBindings.length > 0 && handleShortcutKey(ev, customBindings, {
@@ -433,18 +437,28 @@ export function DesktopPage({
       void refreshAccount()
     }
   }
+  useLayoutEffect(() => {
+    if (typeof document === 'undefined') return
+    const surface = document.querySelector<HTMLElement>('.product-surface')
+    const saved = pageScrollMemoryRef.current.get(page)
+    if (saved !== undefined && surface !== null) surface.scrollTop = saved
+    else if (surface !== null) surface.scrollTop = 0
+  }, [page])
   const navigate = (next: Page, settingsPane: SettingsPane = 'appearance') => {
     if (next === '新任务' && draft.length > 0) setNotice('草稿已保留；返回输入不会创建任务，也不会清空已有内容。')
     else if (next === '新任务') setNotice('')
-    if (next === '新任务') setComposeNew(true)
+    if (next === '新任务') {
+      setComposeNew(true)
+      pageScrollMemoryRef.current.set('新任务', 0)
+    }
     setSettingsInitialPane(settingsPane)
     setSelectedWorkspaceId(null)
     if (next === '搜索') { setSearchOpen(true); return }
-    setSearchOpen(false); setPage(next)
     if (typeof document !== 'undefined') {
       const surface = document.querySelector<HTMLElement>('.product-surface')
-      if (surface !== null) surface.scrollTop = 0
+      if (surface !== null) pageScrollMemoryRef.current.set(page, surface.scrollTop)
     }
+    setSearchOpen(false); setPage(next)
     // A page that renders device-local data must not paint the PREVIOUS read forever: background
     // polling deliberately keeps the last projection so the session view is not unmounted every
     // couple of seconds (session-controller comment), which also means a switch into such a page
@@ -466,7 +480,9 @@ export function DesktopPage({
   const openMatterFromRoster = (matterRef: string): void => {
     const cas = state.kind === 'read' ? state.activeContext?.contextGeneration ?? null : null
     if (cas === null) { setNotice('事项上下文尚未就绪，暂不能打开该事项。'); return }
+    const seq = ++matterOpenSeqRef.current
     void selectDesktopMatter(matterRef, cas).then((res) => {
+      if (seq !== matterOpenSeqRef.current) return
       refreshNow()
       if (res.state === 'selected') { setComposeNew(false); setPage('新任务') }
       else setNotice(describeControlRefusal(res.code) ?? '事项选择未完成，可重试。')
@@ -558,7 +574,18 @@ export function DesktopPage({
                 <span className="shell-status-dot" aria-hidden="true" />
                 {SHELL_RUNTIME_LABEL[state.runtime.status]}
               </button>
-            : null}
+            : <button type="button" className="shell-status"
+                data-runtime={state.kind === 'loading' ? 'recovering' : 'unavailable'}
+                aria-label={state.kind === 'loading' ? '运行状态：连接中' : state.kind === 'blocked' ? '运行状态：连接受限' : '运行状态：未连接'}
+                title={state.kind === 'blocked' ? '本机连接异常，点击打开帮助与诊断' : '点击重新连接本机服务'}
+                disabled={state.kind === 'loading' && busy}
+                onClick={() => {
+                  if (state.kind === 'blocked') { setSettingsInitialPane('diagnostics'); setPage('账号与设置') }
+                  else retry()
+                }}>
+                <span className="shell-status-dot" aria-hidden="true" />
+                {state.kind === 'loading' ? '连接中…' : state.kind === 'blocked' ? '连接受限' : '未连接'}
+              </button>}
           <button type="button" className="icon-button" aria-label="通知中心"
             aria-current={page === '通知中心' ? 'page' : undefined}
             onClick={() => navigate('通知中心')}><Icon name="bell" size={16} />
@@ -570,6 +597,12 @@ export function DesktopPage({
           </button>
         </div>
         {composerSurface ? <ReadStatus state={state} retry={retry} busy={busy} /> : null}
+        {!composerSurface && notice !== ''
+          ? <div className="sg-global-notice" role="status" aria-live="polite">
+              <span>{notice}</span>
+              <button type="button" className="text-button" aria-label="关闭提示" onClick={() => setNotice('')}>关闭</button>
+            </div>
+          : null}
         {taskSurface
           ? (session === undefined || composing ? <HomeContent suggest={suggest}
               {...(credentialGuide === undefined ? {} : { credentialGuide })}
@@ -674,6 +707,9 @@ export function DesktopPage({
             accountBusy,
             actOnAccount,
             refreshAccount,
+            ...(session === undefined ? {} : {
+              onRevokeApprovalGrant: (grantId: string) => runSessionControl(() => revokeDesktopApprovalGrant(session.context.matterRef, grantId)),
+            }),
           })}
         {composerSurface ? <SessionComposerSlot draft={draft} changeDraft={changeDraft} notice={notice} setNotice={setNotice} navigate={navigate}
           busy={busy} uncertain={uncertain} hasSession={session !== undefined && !composing}

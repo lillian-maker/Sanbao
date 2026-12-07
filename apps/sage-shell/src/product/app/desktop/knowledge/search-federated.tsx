@@ -1,10 +1,11 @@
 /**
  * F05 (Figma 帧 26 · 2468:43 / 2426:767): 9-Category Unified Federated Search helpers & views.
  */
-import type { ReactNode } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
 import type { DesktopArtifacts, DesktopMatterList, DesktopReadoutKnowledge } from '../client/client.js'
 import { presetSkillCatalog } from '../extensions/preset-skills.js'
+import { isImeComposing } from '../ui/keyboard-guards.js'
 import type { DesktopSearchOutcome } from './search.js'
 
 export type SearchFilter =
@@ -182,12 +183,25 @@ export function FederatedSectionView({
   hits,
   onRetry,
   onActivate,
+  activeIndex,
+  baseIndex = 0,
+  onSelect,
 }: {
   readonly label: string
   readonly hits: readonly FederatedHit[] | 'unavailable'
   readonly onRetry?: (() => void) | undefined
   readonly onActivate: (hit: FederatedHit) => void
+  readonly activeIndex?: number | undefined
+  readonly baseIndex?: number | undefined
+  readonly onSelect?: ((index: number) => void) | undefined
 }): ReactNode {
+  const onOptionKeyDown = (event: KeyboardEvent<HTMLLIElement>, hit: FederatedHit) => {
+    if (isImeComposing(event)) return
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      onActivate(hit)
+    }
+  }
   return <section className="search-section" aria-label={`${label}命中`}>
     <h2>{label}</h2>
     {hits === 'unavailable'
@@ -198,10 +212,81 @@ export function FederatedSectionView({
       : hits.length === 0
         ? <p className="search-note" role="status">{`没有${label}命中。`}</p>
         : <ul className="search-hits" role="listbox" aria-label={`${label}命中列表`}>
-            {hits.map((hit) => <li key={`${hit.category}:${hit.id}`} className="search-hit" onClick={() => onActivate(hit)}>
-              <strong>{hit.title}</strong>
-              <small>{hit.subtitle}</small>
-            </li>)}
+            {hits.map((hit, idx) => {
+              const optionIndex = baseIndex + idx
+              const interactive = activeIndex !== undefined
+              const selected = interactive && activeIndex === optionIndex
+              return <li key={`${hit.category}:${hit.id}`}
+                role={interactive ? 'option' : undefined}
+                aria-selected={interactive ? selected : undefined}
+                data-option-index={interactive ? String(optionIndex) : undefined}
+                tabIndex={interactive ? (selected ? 0 : -1) : 0}
+                className={selected ? 'search-hit search-result-active' : 'search-hit'}
+                onFocus={() => { if (interactive) onSelect?.(optionIndex) }}
+                onClick={() => { if (interactive) onSelect?.(optionIndex); onActivate(hit) }}
+                onKeyDown={(event) => onOptionKeyDown(event, hit)}>
+                <strong>{hit.title}</strong>
+                <small>{hit.subtitle}</small>
+              </li>
+            })}
           </ul>}
   </section>
+}
+
+export function activateFederatedHit(
+  hit: { readonly id: string; readonly category: string; readonly matterRef?: string | null },
+  deps: {
+    readonly navigate: (page: any) => void
+    readonly onOpenMatter?: ((matterRef: string) => void) | undefined
+    readonly federated?: FederatedSearchInputs | undefined
+  },
+): void {
+  if (hit.category === 'knowledge') {
+    if (deps.federated?.onOpenKnowledgeBase !== undefined) deps.federated.onOpenKnowledgeBase(hit.id)
+    else deps.navigate('知识中心')
+  } else if (hit.category === 'expert') {
+    if (deps.federated?.onOpenExpert !== undefined) deps.federated.onOpenExpert(hit.id)
+    else deps.navigate('专家')
+  } else if (hit.category === 'skill') {
+    deps.navigate('扩展')
+  } else if (hit.category === 'artifact') {
+    if (deps.federated?.onOpenArtifact !== undefined) deps.federated.onOpenArtifact(hit.id)
+    else deps.navigate('成果')
+  } else if (hit.matterRef && deps.onOpenMatter !== undefined) {
+    deps.onOpenMatter(hit.matterRef)
+  } else if (!hit.id.startsWith('MSG-') && deps.onOpenMatter !== undefined) {
+    deps.onOpenMatter(hit.id)
+  } else {
+    deps.navigate('收件')
+  }
+}
+
+export function SearchFederatedAllView({
+  pageHits,
+  fedHits,
+  onOpenPage,
+  onActivate,
+  onRetrySource,
+}: {
+  readonly pageHits: readonly { readonly candidate: { readonly id: string; readonly label: string }; readonly reason: string }[]
+  readonly fedHits: ReturnType<typeof computeFederatedHits>
+  readonly onOpenPage: (candidate: any) => void
+  readonly onActivate: (hit: FederatedHit) => void
+  readonly onRetrySource?: (() => void) | undefined
+}): ReactNode {
+  return <div className="search-federated-all" aria-label="跨分类综合命中">
+    {pageHits.length > 0 ? <section className="search-section" aria-label="快捷页面">
+      <h2>页面直达</h2>
+      <ul className="search-hits">
+        {pageHits.slice(0, 4).map((hit) => <li key={hit.candidate.id} className="search-hit" onClick={() => onOpenPage(hit.candidate)}>
+          <strong>{hit.candidate.label}</strong><small>{hit.reason}</small>
+        </li>)}
+      </ul>
+    </section> : null}
+    {Array.isArray(fedHits.experts) && fedHits.experts.length > 0 ? <FederatedSectionView label="专家" hits={fedHits.experts} onActivate={onActivate} /> : null}
+    {Array.isArray(fedHits.knowledge) && fedHits.knowledge.length > 0 ? <FederatedSectionView label="资料" hits={fedHits.knowledge} onRetry={onRetrySource} onActivate={onActivate} /> : null}
+    {Array.isArray(fedHits.artifacts) && fedHits.artifacts.length > 0 ? <FederatedSectionView label="成果" hits={fedHits.artifacts} onRetry={onRetrySource} onActivate={onActivate} /> : null}
+    {Array.isArray(fedHits.skills) && fedHits.skills.length > 0 ? <FederatedSectionView label="技能" hits={fedHits.skills} onActivate={onActivate} /> : null}
+    {Array.isArray(fedHits.inbox) && fedHits.inbox.length > 0 ? <FederatedSectionView label="收件" hits={fedHits.inbox} onRetry={onRetrySource} onActivate={onActivate} /> : null}
+  </div>
 }

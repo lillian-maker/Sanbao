@@ -1,5 +1,6 @@
 import { SAGE_BRAND_FONT_FAMILY } from '../../fonts.js'
 import { SAGE_DESKTOP_MCP_CSS } from './extensions/styles-mcp.js'
+import { SAGE_DESKTOP_CRAFT_CSS } from './ui/styles-craft.js'
 import { SAGE_DESKTOP_STATIC_SURFACE_CSS } from './ui/styles-static-surface.js'
 
 /** Shell, first-run and state-panel styles (2026-11-15 overhaul, batch B1).
@@ -69,7 +70,7 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 .sage-desktop .session-scroll-bottom-row { display: flex; justify-content: center; flex-shrink: 0; padding: 4px 12px; }
 .sage-desktop .scroll-bottom-pill { position: static; padding: 8px 16px; border: 1px solid var(--sage-border); border-radius: 999px; background: var(--sage-surface); color: var(--sage-ink); font-size: 12px; box-shadow: var(--sage-shadow); }`,
   // Browser-default surfaces.
-  `.sage-desktop ::selection { background: color-mix(in srgb, var(--sage-brand) 24%, transparent); color: var(--sage-ink); }
+  `.sage-desktop ::selection { background: color-mix(in oklab, var(--sage-brand) 24%, transparent); color: var(--sage-ink); }
 .sage-desktop * { scrollbar-width: thin; scrollbar-color: var(--sage-quaternary) transparent; }
 .sage-desktop time, .sage-desktop table, .sage-desktop .sidebar-badge, .sage-desktop .partition-count, .sage-desktop kbd { font-variant-numeric: tabular-nums; }
 .sage-desktop .primary-button, .sage-desktop .sg-button, .sage-desktop .send-button, .sage-desktop .text-button, .sage-desktop .icon-button, .sage-desktop .login-primary, .sage-desktop .login-trial, .sage-desktop .suggestion-card { transition: transform var(--sage-motion), background-color var(--sage-motion), border-color var(--sage-motion), color var(--sage-motion), box-shadow var(--sage-motion); }
@@ -285,4 +286,5 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
   SAGE_DESKTOP_MCP_CSS,
   SAGE_DESKTOP_STATIC_SURFACE_CSS,
   `.sage-desktop .settings-appearance .style-card-mini.style-card-preview { height: auto; min-height: 68px; overflow: visible; }`,
+  SAGE_DESKTOP_CRAFT_CSS,
 ].join('\n')

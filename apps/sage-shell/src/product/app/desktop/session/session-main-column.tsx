@@ -233,9 +233,19 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
   } = props
 
   const [expandedOlderKeys, setExpandedOlderKeys] = useState<ReadonlySet<string>>(() => new Set())
+  const [expandedReasoningIndices, setExpandedReasoningIndices] = useState<ReadonlySet<number>>(() => new Set())
   useEffect(() => {
     setExpandedOlderKeys(new Set())
+    setExpandedReasoningIndices(new Set())
   }, [matterRef])
+  const toggleReasoningBlock = (blockIndex: number) => {
+    setExpandedReasoningIndices((prev) => {
+      const next = new Set(prev)
+      if (next.has(blockIndex)) next.delete(blockIndex)
+      else next.add(blockIndex)
+      return next
+    })
+  }
 
   const olderTurns = !streamBroken && turns.length > MAX_VISIBLE_TURNS
     ? turns.slice(0, turns.length - MAX_VISIBLE_TURNS)
@@ -377,7 +387,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
 
   return <><div className="conversation" role="region" aria-label="会话消息" tabIndex={0} ref={scrollerRef}>
     <div className="message-scroll">
-      <SessionHistoryBanner turnsCount={turns.length} scrollerRef={scrollerRef} />
+      <SessionHistoryBanner key={matterRef ?? 'none'} matterRef={matterRef} turnsCount={turns.length} scrollerRef={scrollerRef} />
       {olderTurns.length > 0
         ? <div className="sage-collapsed-turns" aria-label="已折叠早期轮次">
           {olderTurns.map((olderTurn, idx) => {
@@ -415,9 +425,11 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
       {hasLiveStream
         ? <div className="assistant-message streaming-message sage-chat-answer"
           aria-label="正在生成"
+          data-stream-matter={matterRef ?? ''}
           data-stream-phase={streamPhase}
           data-executing={execution === 'executing' && streamPhase !== 'settling' ? 'true' : 'false'}>
           <div className="assistant-heading">
+            {activeExpertRecord === undefined ? null : <ExpertPortrait expertId={activeExpertRecord.id} alias={activeExpertRecord.alias} fallbackUrl={activeExpertRecord.avatar} size={20} />}
             <strong>Sage</strong>
             {execution === 'executing' && streamPhase !== 'settling'
               ? <span className="sage-status-dot" aria-hidden="true" />
@@ -425,6 +437,8 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
           </div>
           {streamingReasoning.map((block, position) => <ReasoningDisclosure
             key={block.index} block={block}
+            expanded={expandedReasoningIndices.has(block.index)}
+            onToggle={() => toggleReasoningBlock(block.index)}
             running={execution === 'executing' && streamPhase !== 'settling' && position === streamingReasoning.length - 1} />)}
           {streaming !== null && streaming !== ''
             ? <div className={streamPhase === 'streaming' ? 'reply-body sage-streaming-cursor' : 'reply-body'}>
@@ -516,10 +530,18 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
             const end = transcriptEndRef.current
             if (node === null || end === null) return
             onAnchoredScrollBottom()
-            node.scrollTop = followTargetScrollTop({
+            const target = followTargetScrollTop({
               scrollTop: node.scrollTop,
               distancePx: measureDistance(node, end),
             })
+            const reduced = typeof window !== 'undefined'
+              && typeof window.matchMedia === 'function'
+              && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+            if (!reduced && typeof node.scrollTo === 'function') {
+              node.scrollTo({ top: target, behavior: 'smooth' })
+            } else {
+              node.scrollTop = target
+            }
           }}>
           <Icon name="down" size={14} /> 回到底部
         </button>

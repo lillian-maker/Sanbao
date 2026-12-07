@@ -80,6 +80,8 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
   const stateRef = useRef<DesktopReadState>(state)
   const [draft, setDraft] = useState('')
   const draftRef = useRef({ text: '', revision: 0 })
+  const draftsByMatterRef = useRef<Map<string, string>>(new Map())
+  const activeDraftMatterRef = useRef<string | null>(null)
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const inFlight = useRef<symbol | null>(null)
@@ -94,6 +96,9 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
 
   const changeDraft = (text: string) => {
     draftRef.current = { text, revision: draftRef.current.revision + 1 }
+    if (activeDraftMatterRef.current !== null) {
+      draftsByMatterRef.current.set(activeDraftMatterRef.current, text)
+    }
     setDraft(text)
   }
   // ADR-0297: one read-only reconciliation query per background read while the matter is
@@ -233,6 +238,18 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
   const liveSession = state.kind === 'read' ? state.session : undefined
   const liveSessionRef = useRef<DesktopSession | undefined>(liveSession)
   liveSessionRef.current = liveSession
+  const liveMatterRef = liveSession?.context.matterRef ?? null
+  useEffect(() => {
+    if (liveMatterRef === null) return
+    const prevMatter = activeDraftMatterRef.current
+    if (prevMatter !== null && prevMatter !== liveMatterRef) {
+      draftsByMatterRef.current.set(prevMatter, draftRef.current.text)
+      const restored = draftsByMatterRef.current.get(liveMatterRef) ?? ''
+      draftRef.current = { text: restored, revision: draftRef.current.revision + 1 }
+      setDraft(restored)
+    }
+    activeDraftMatterRef.current = liveMatterRef
+  }, [liveMatterRef])
   const bufferRef = useRef<SessionStreamBuffer | null>(null)
   const hintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const lastHintRefreshAtRef = useRef(0)
@@ -447,6 +464,7 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
       // runtime-inventory scan settles (`runtime-inventory-pending`). Wait briefly and retry
       // while the context has not moved, so the user's first message is not dropped into a refusal.
       for (let retryAttempt = 0; outcome.kind === 'refused' && outcome.code === 'runtime-inventory-pending' && retryAttempt < 6; retryAttempt += 1) {
+        setNotice(`正在准备本机运行环境（第 ${String(retryAttempt + 1)}/6 次检查）…`)
         await new Promise((resolve) => setTimeout(resolve, 1500))
         if (!mounted.current || startedEpoch !== epoch.current) return
         const latest = stateRef.current.kind === 'read' ? stateRef.current.session : undefined

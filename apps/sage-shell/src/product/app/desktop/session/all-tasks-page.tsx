@@ -241,7 +241,7 @@ export function AllTasksPage({ list, admin, initialTab, collaborationSlot, navig
     <PageHeader
       title="全部任务"
       count={counts === null ? null : countOf(counts, 'all')}
-      subtitle="查看全部任务、项目与工单，按工作区、状态和更新时间筛选。"
+      subtitle="查看全部任务、项目与工单，按状态筛选或批量归档与恢复。"
       secondaryActions={<div className="page-tabs all-tasks-mode-tabs" role="tablist" aria-label="任务工作台视图" onKeyDown={handleTablistKeyDown}>
         <button type="button" role="tab" aria-selected={tab === 'tasks'}
           id="all-tasks-tab-tasks" aria-controls="all-tasks-panel"
@@ -262,8 +262,9 @@ export function AllTasksPage({ list, admin, initialTab, collaborationSlot, navig
         {counts === null
           ? null
           : <div className="sg-toolbar">
-            <div className="page-tabs all-tasks-filters" role="tablist" aria-label="任务筛选">
+            <div className="page-tabs all-tasks-filters" role="tablist" aria-label="任务筛选" onKeyDown={handleTablistKeyDown}>
               {FILTERS.map(option => <button key={option.key} type="button" role="tab" aria-selected={filter === option.key}
+                tabIndex={filter === option.key ? 0 : -1}
                 className={filter === option.key ? 'active' : ''}
                 onClick={() => { setFilter(option.key); setSelected(new Set()); setPendingBatch(null) }}>
                 {option.label}<span className="all-tasks-filter-count">{String(countOf(counts, option.key))}</span>

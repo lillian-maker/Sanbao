@@ -465,8 +465,8 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .md-code-block .hljs-string, .sage-desktop .md-code-block .hljs-regexp, .sage-desktop .md-code-block .hljs-addition { color: var(--sage-success); }
 .sage-desktop .md-code-block .hljs-number, .sage-desktop .md-code-block .hljs-literal,
 .sage-desktop .md-code-block .hljs-built_in, .sage-desktop .md-code-block .hljs-attr,
-.sage-desktop .md-code-block .hljs-variable, .sage-desktop .md-code-block .hljs-template-variable { color: color-mix(in srgb, var(--sage-warning) 75%, var(--sage-ink)); }
-.sage-desktop .md-code-block .hljs-title, .sage-desktop .md-code-block .hljs-section, .sage-desktop .md-code-block .hljs-name { color: color-mix(in srgb, var(--sage-ink) 50%, var(--sage-link)); font-weight: 500; }
+.sage-desktop .md-code-block .hljs-variable, .sage-desktop .md-code-block .hljs-template-variable { color: color-mix(in oklab, var(--sage-warning) 75%, var(--sage-ink)); }
+.sage-desktop .md-code-block .hljs-title, .sage-desktop .md-code-block .hljs-section, .sage-desktop .md-code-block .hljs-name { color: color-mix(in oklab, var(--sage-ink) 50%, var(--sage-link)); font-weight: 500; }
 .sage-desktop .md-code-block .hljs-deletion, .sage-desktop .md-code-block .hljs-meta { color: var(--sage-danger); }
 /* T7: collapsible 思考过程 blocks — a muted disclosure over the streaming assistant row. */
 .sage-desktop .reasoning-block { margin: 4px 0 8px; border: 1px solid var(--sage-divider-hairline); border-radius: 10px; background: var(--sage-raised); }
@@ -525,7 +525,7 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .settings-shortcuts-send-menu { position: absolute; right: 0; top: calc(100% + 4px); min-width: 180px; z-index: 26; display: flex; flex-direction: column; gap: 4px; padding: 8px; background: var(--sage-surface); border: 1px solid var(--sage-border-tertiary); border-radius: 10px; box-shadow: var(--sage-shadow); }
 .sage-desktop .settings-shortcuts-send-menu button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 8px 12px; border-radius: 6px; text-align: left; font-size: 13px; color: var(--sage-ink); }
 .sage-desktop .settings-shortcuts-send-menu button[aria-selected="true"] { background: var(--sage-overlay); font-weight: 600; }
-.sage-desktop .settings-modal-backdrop { position: fixed; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--sage-surface) 72%, transparent); backdrop-filter: blur(18px); }
+.sage-desktop .settings-modal-backdrop { position: fixed; inset: 0; display: grid; place-items: center; background: color-mix(in oklab, var(--sage-surface) 72%, transparent); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
 .sage-desktop .settings-modal { min-width: 280px; max-width: 440px; display: grid; gap: 12px; padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); box-shadow: var(--sage-shadow); }
 .sage-desktop .sg-dialog.settings-modal { width: auto; animation: none; }
 .sage-desktop .settings-modal-content { display: contents; }

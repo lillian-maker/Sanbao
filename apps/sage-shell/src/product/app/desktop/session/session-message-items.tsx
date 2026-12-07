@@ -23,16 +23,20 @@ const SUBMISSION_LABEL: Readonly<Record<DesktopSessionEditSubmission, string>> =
 /** T7: one collapsible 思考过程 block (chat-demo's ReasoningRow interaction, simplified):
  *  collapsed shows the label plus the first content line as the preview; expanding reveals the
  *  full streamed reasoning. Live-only — it never becomes part of the durable transcript. */
-export const ReasoningDisclosure = memo(function ReasoningDisclosure({ block, running }: {
+export const ReasoningDisclosure = memo(function ReasoningDisclosure({ block, running, expanded: controlledExpanded, onToggle }: {
   readonly block: SessionStreamReasoningBlock
   readonly running: boolean
+  readonly expanded?: boolean | undefined
+  readonly onToggle?: (() => void) | undefined
 }): ReactNode {
-  const [expanded, setExpanded] = useState(false)
+  const [localExpanded, setLocalExpanded] = useState(false)
+  const expanded = controlledExpanded ?? localExpanded
+  const toggle = onToggle ?? (() => setLocalExpanded((value) => !value))
   const firstLine = block.text.split('\n').map((line) => line.trim()).find((line) => line !== '') ?? ''
   return <div className="reasoning-block" data-running={running || undefined} data-expanded={expanded || undefined}>
     <button type="button" className="reasoning-toggle" aria-expanded={expanded}
       aria-label={expanded ? '收起思考过程' : '展开思考过程'}
-      onClick={() => setExpanded((value) => !value)}>
+      onClick={toggle}>
       <span className="reasoning-label">思考过程</span>
       {firstLine !== '' ? <span className="reasoning-summary"> · {firstLine}</span> : null}
       <span className="reasoning-chevron" aria-hidden="true"><Icon name={expanded ? 'down' : 'right'} size={14} /></span>

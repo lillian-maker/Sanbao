@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { isImeComposing } from '../ui/keyboard-guards.js'
 import { evaluateParameterExpression, type ExpressionResult } from './parameter-expression.js'
 
 /**
@@ -69,6 +70,14 @@ function formatValue(value: number, precision: number | undefined): string {
   return String(Number(value.toFixed(decimals)))
 }
 
+const TOUCH_DRAG_DEADZONE_PX = 8
+
+function safeReleaseCapture(element: HTMLElement | null, pointerId: number): void {
+  if (element === null || typeof element.releasePointerCapture !== 'function') return
+  if (typeof element.hasPointerCapture === 'function' && !element.hasPointerCapture(pointerId)) return
+  try { element.releasePointerCapture(pointerId) } catch { /* capture already lost */ }
+}
+
 export function ParameterField({
   label, value, min, max, step, unit, snap = 'none', precision, defaultValue, disabled = false, note, onChange,
 }: ParameterFieldProps): ReactNode {
@@ -77,14 +86,20 @@ export function ParameterField({
   const [error, setError] = useState<ExpressionResult | null>(null)
   const rootRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
-  // A scrub records where it started so Esc can go back to exactly that, not to a re-derived guess.
-  const dragRef = useRef<{ readonly startX: number, readonly startValue: number, moved: boolean } | null>(null)
+  // A scrub records where it started so Esc/cancel can restore the exact pre-drag value.
+  const dragRef = useRef<{
+    readonly pointerId: number
+    readonly pointerType: string
+    readonly startX: number
+    readonly startValue: number
+    moved: boolean
+  } | null>(null)
 
   const range = max - min
 
-  const commit = useCallback((next: number | null) => {
+  const commit = useCallback((next: number | null, overrideSnap?: ParameterFieldProps['snap']) => {
     if (next === null) { onChange(null); return }
-    const snapped = snapValue(next, snap, range)
+    const snapped = snapValue(next, overrideSnap ?? snap, range)
     onChange(clamp(snapped, min, max))
   }, [max, min, onChange, range, snap])
 
@@ -96,24 +111,34 @@ export function ParameterField({
     event.preventDefault()
     const element = rootRef.current
     if (element === null) return
-    // Pointer capture is what keeps the stream coming when the pointer leaves the box. It is not
-    // present in every environment (jsdom has none), and losing it must not lose the drag: without
-    // this guard the whole interaction throws on pointerdown.
-    if (typeof element.setPointerCapture === 'function') element.setPointerCapture(event.pointerId)
-    dragRef.current = { startX: event.clientX, startValue: value ?? defaultValue ?? min, moved: false }
+    if (typeof element.setPointerCapture === 'function') {
+      try { element.setPointerCapture(event.pointerId) } catch { /* synthetic/unsupported pointer */ }
+    }
+    dragRef.current = {
+      pointerId: event.pointerId,
+      pointerType: event.pointerType || 'mouse',
+      startX: event.clientX,
+      startValue: value ?? defaultValue ?? min,
+      moved: false,
+    }
     element.dataset.dragging = 'true'
   }, [defaultValue, disabled, editing, min, value])
 
   const onPointerMove = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current
     if (drag === null) return
-    const deltaX = event.clientX - drag.startX
-    if (deltaX === 0) return
+    const rawDelta = event.clientX - drag.startX
+    if (rawDelta === 0) return
+    let deltaX = rawDelta
+    if (drag.pointerType === 'touch') {
+      if (!drag.moved && Math.abs(rawDelta) < TOUCH_DRAG_DEADZONE_PX) return
+      deltaX = rawDelta > 0 ? Math.max(0, rawDelta - TOUCH_DRAG_DEADZONE_PX) : Math.min(0, rawDelta + TOUCH_DRAG_DEADZONE_PX)
+    }
     drag.moved = true
-    // Shift is the fine-control modifier, exactly as in Blender: a tenth of the travel.
+    // Shift drops to 1/10 travel for fine control; Ctrl snaps to integer when snap is none.
     const effective = event.shiftKey ? deltaX / 10 : deltaX
-    commit(drag.startValue + effective * step)
-  }, [commit, step])
+    commit(drag.startValue + effective * step, event.ctrlKey && snap === 'none' ? 'integer' : undefined)
+  }, [commit, snap, step])
 
   const endDrag = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current
@@ -122,7 +147,7 @@ export function ParameterField({
     const element = rootRef.current
     if (element !== null) {
       delete element.dataset.dragging
-      if (typeof element.releasePointerCapture === 'function') element.releasePointerCapture(event.pointerId)
+      safeReleaseCapture(element, event.pointerId)
     }
     if (!drag.moved) {
       // A press without travel is a click: open the text editor, the way Blender does.
@@ -137,7 +162,10 @@ export function ParameterField({
     if (drag === null) return
     dragRef.current = null
     const element = rootRef.current
-    if (element !== null) delete element.dataset.dragging
+    if (element !== null) {
+      delete element.dataset.dragging
+      safeReleaseCapture(element, drag.pointerId)
+    }
     commit(drag.startValue)
   }, [commit])
 
@@ -145,18 +173,45 @@ export function ParameterField({
     if (editing) inputRef.current?.focus()
   }, [editing])
 
-  // Escape during a drag must restore before the field is even in text mode.
+  // Escape or window blur during a drag restores the starting value and releases capture.
   useEffect(() => {
     if (editing) return
     const onKey = (event: globalThis.KeyboardEvent) => {
+      if (isImeComposing(event)) return
       if (event.key === 'Escape' && dragRef.current !== null) {
         event.preventDefault()
         cancelDrag()
       }
     }
+    const onWindowBlur = () => {
+      if (dragRef.current !== null) cancelDrag()
+    }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('blur', onWindowBlur)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('blur', onWindowBlur)
+      if (dragRef.current !== null) {
+        const active = dragRef.current
+        dragRef.current = null
+        safeReleaseCapture(rootRef.current, active.pointerId)
+      }
+    }
   }, [cancelDrag, editing])
+
+  // Non-passive native wheel listener so Ctrl/Cmd+wheel preventDefault succeeds in Chromium.
+  useEffect(() => {
+    const element = rootRef.current
+    if (element === null || disabled || editing) return
+    const onNativeWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) return
+      event.preventDefault()
+      const direction = event.deltaY > 0 ? -1 : 1
+      commit((value ?? defaultValue ?? min) + direction * step)
+    }
+    element.addEventListener('wheel', onNativeWheel, { passive: false })
+    return () => element.removeEventListener('wheel', onNativeWheel)
+  }, [commit, defaultValue, disabled, editing, min, step, value])
 
   const commitDraft = useCallback(() => {
     const result = evaluateParameterExpression(draft)
@@ -167,6 +222,7 @@ export function ParameterField({
   }, [commit, draft])
 
   const onTextKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (isImeComposing(event)) return
     if (event.key === 'Enter') { event.preventDefault(); commitDraft(); return }
     if (event.key === 'Escape') {
       event.preventDefault()
@@ -194,17 +250,8 @@ export function ParameterField({
     setError(result.ok ? null : result)
   }
 
-  const onWheel = (event: React.WheelEvent<HTMLDivElement>) => {
-    if (disabled || editing) return
-    // Ctrl+wheel steps; a bare wheel is left to the page so scrolling still works.
-    if (!event.ctrlKey && !event.metaKey) return
-    event.preventDefault()
-    const direction = event.deltaY > 0 ? -1 : 1
-    commit((value ?? defaultValue ?? min) + direction * step)
-  }
-
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (disabled || editing) return
+    if (disabled || editing || isImeComposing(event)) return
     const base = value ?? defaultValue ?? min
     if (event.key === 'ArrowUp') { event.preventDefault(); commit(base + step); return }
     if (event.key === 'ArrowDown') { event.preventDefault(); commit(base - step); return }
@@ -234,8 +281,8 @@ export function ParameterField({
     onPointerMove={onPointerMove}
     onPointerUp={endDrag}
     onPointerCancel={cancelDrag}
+    onLostPointerCapture={cancelDrag}
     onKeyDown={onKeyDown}
-    onWheel={onWheel}
     onDoubleClick={() => {
       if (disabled) return
       setDraft(value === null ? '' : String(value))
@@ -247,7 +294,12 @@ export function ParameterField({
       ? <input ref={inputRef} className="parameter-field-input" aria-label={`${label}（可输入算式）`}
         value={draft} inputMode="text" spellCheck={false}
         onChange={onTextChange} onKeyDown={onTextKeyDown}
-        onBlur={() => { setEditing(false); setError(null) }} />
+        onBlur={() => {
+          const result = evaluateParameterExpression(draft)
+          if (result.ok && result.value !== value) commit(result.value)
+          setEditing(false)
+          setError(null)
+        }} />
       : <span className="parameter-field-value" data-empty={value === null ? 'true' : 'false'}>{labelled}</span>}
     {error === null || error.ok ? null : <span className="parameter-field-error" role="status">
       {`第 ${String(error.at)} 个字符无法解析`}

@@ -316,6 +316,11 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
   const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(new Set())
   const [hoveredWs, setHoveredWs] = useState<string | null>(null)
   const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const hoverLeaveRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => {
+    if (hoverTimerRef.current !== null) clearTimeout(hoverTimerRef.current)
+    if (hoverLeaveRef.current !== null) clearTimeout(hoverLeaveRef.current)
+  }, [])
   // Figma 24/25: the workspace 「…」menu and its rename/remove dialog. Only actions backed by
   // workspace/mutate render — 置顶/已读/归档 have no projection or write path and stay absent.
   const [wsMenu, setWsMenu] = useState<string | null>(null)
@@ -598,12 +603,13 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
               return <div className="sidebar-tree-group" key={group.key}>
                 <div className="sidebar-tree-workspace-row"
                   onPointerEnter={() => {
+                    if (hoverLeaveRef.current !== null) { clearTimeout(hoverLeaveRef.current); hoverLeaveRef.current = null }
                     if (hoverTimerRef.current !== null) clearTimeout(hoverTimerRef.current)
-                    hoverTimerRef.current = setTimeout(() => setHoveredWs(group.key), 400)
+                    hoverTimerRef.current = setTimeout(() => setHoveredWs(group.key), 350)
                   }}
                   onPointerLeave={() => {
                     if (hoverTimerRef.current !== null) { clearTimeout(hoverTimerRef.current); hoverTimerRef.current = null }
-                    setHoveredWs((cur) => cur === group.key ? null : cur)
+                    hoverLeaveRef.current = setTimeout(() => setHoveredWs((cur) => cur === group.key ? null : cur), 180)
                   }}>
                   {/* Figma 24: 单击工作区名 = 打开工作区页 + 展开/收起任务列表（再单击只切换展开）。
                       展开态复用 expandedGroups——它同时是「展开显示 · 另 n 个」的显隐开关。 */}
@@ -621,7 +627,7 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
                       {...(group.icon === undefined ? {} : { 'data-icon': group.icon })}
                       {...(workspaceTone(group.color) === undefined ? {} : { 'data-tone': workspaceTone(group.color) })}><Icon name={workspaceGlyph(group.icon)} size={16} /></span><span>{group.label}</span></button>
                   {group.key !== '__unassigned__' && onNewInWorkspace !== undefined
-                    ? <button type="button" className="icon-button sidebar-tree-workspace-menu-btn" aria-label={`在 ${group.label} 新建任务`} title="在此工作区新建任务（⌘⇧N）"
+                    ? <button type="button" className="icon-button sidebar-tree-workspace-menu-btn" aria-label={`在 ${group.label} 新建任务`} title="在此工作区新建任务"
                       onClick={() => onNewInWorkspace(group.key, group.label)}><Icon name="compose" size={16} /></button>
                     : null}
                   {workspaceMutable
@@ -631,7 +637,9 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
                     : null}
                 </div>
                 {hoveredWs === group.key && wsMenu !== group.key
-                  ? <div className="sidebar-ws-hovercard" role="status" aria-label={`工作区概览 ${group.label}`}>
+                  ? <div className="sidebar-ws-hovercard" role="tooltip" aria-label={`工作区概览 ${group.label}`}
+                      onPointerEnter={() => { if (hoverLeaveRef.current !== null) { clearTimeout(hoverLeaveRef.current); hoverLeaveRef.current = null } }}
+                      onPointerLeave={() => { hoverLeaveRef.current = setTimeout(() => setHoveredWs((cur) => cur === group.key ? null : cur), 180) }}>
                     <strong>{group.label}</strong>
                     <small>{`${String(group.items.length)} 个任务${unreadInGroup > 0 ? ` · ${String(unreadInGroup)} 个未读` : ''}`}</small>
                   </div>
@@ -651,6 +659,7 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
                       ? <button type="button" className="sg-menu-item" role="menuitem"
                           onClick={() => runWorkspaceBatch('mark-read', group.items.filter((item) => item.unread), group.label)}>全部标为已读</button>
                       : null}
+                    <div className="sg-menu-divider" role="separator" />
                     <button type="button" className="sg-menu-item" role="menuitem" data-danger="true" onClick={() => { setWsMenu(null); setWsDialog({ kind: 'delete', key: group.key, label: group.label }) }}>移除工作区</button>
                   </MenuSurface>
                   : null}

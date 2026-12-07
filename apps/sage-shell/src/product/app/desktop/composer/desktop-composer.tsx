@@ -16,6 +16,7 @@ import type { ExpertRecord } from '../../../expert-registry.generated.js'
 import type { DesktopExpertRoster } from '../experts/expert-runtime-state.js'
 import { makeWorkspaceRulesInjector } from './composer-workspace-rules.js'
 import { Icon } from '../ui/icons.js'
+import { isImeComposing } from '../ui/keyboard-guards.js'
 import type { ModelRoutesController } from '../settings/model-routes.js'
 import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCrossBorderTeamInsights, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, SLASH_COMMAND_REGISTRY, type ExtendedRelayStoryId } from '../../../commerce/overseas-commerce-engine.js'
 import { switchDesktopPlanMode } from '../session/plan-mode.js'
@@ -164,18 +165,16 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     if (el !== null) onSelectionTrack?.({ start: el.selectionStart ?? el.value.length, end: el.selectionEnd ?? el.value.length })
   }
   const pickMode = (picked: 'goal' | 'plan') => {
+    const previous = mode
     setMode(picked)
     focusInput()
-    if (picked === 'plan' && hasSession) {
-      void switchDesktopPlanMode(true).then((outcome) => {
-        if (outcome.kind === 'settled') {
-          onRefreshState?.()
-        }
-      })
-    } else if (picked === 'goal' && mode === 'plan' && hasSession) {
-      void switchDesktopPlanMode(false).then((outcome) => {
-        if (outcome.kind === 'settled') {
-          onRefreshState?.()
+    const planTarget = picked === 'plan' ? true : (picked === 'goal' && previous === 'plan' ? false : null)
+    if (planTarget !== null && hasSession) {
+      void switchDesktopPlanMode(planTarget).then((outcome) => {
+        if (outcome.kind === 'settled') { onRefreshState?.(); return }
+        if (outcome.kind === 'refused' && outcome.code !== 'plan-mode-result-unrecognised') {
+          setMode(previous)
+          setNotice(explainRefusal('切换计划模式未生效', outcome.code))
         }
       })
     }
@@ -186,8 +185,10 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     focusInput()
     if (previous === 'plan' && hasSession) {
       void switchDesktopPlanMode(false).then((outcome) => {
-        if (outcome.kind === 'settled') {
-          onRefreshState?.()
+        if (outcome.kind === 'settled') { onRefreshState?.(); return }
+        if (outcome.kind === 'refused' && outcome.code !== 'plan-mode-result-unrecognised') {
+          setMode(previous)
+          setNotice(explainRefusal('退出计划模式未生效', outcome.code))
         }
       })
     }
@@ -285,6 +286,13 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   // the same candidate→upload→stored lifecycle pick uses, without the second click. Sequential:
   // one adopt session and one upload at a time, capped at the pick dialog's 8-file batch.
   const [dragActive, setDragActive] = useState(false)
+  useEffect(() => {
+    if (!dragActive) return undefined
+    const clear = () => setDragActive(false)
+    window.addEventListener('dragend', clear)
+    window.addEventListener('blur', clear)
+    return () => { window.removeEventListener('dragend', clear); window.removeEventListener('blur', clear) }
+  }, [dragActive])
   const adoptDroppedFiles = async (files: readonly File[]) => {
     if (pickBusy || files.length === 0) return
     if (workspaceRoot === undefined || matterRef === undefined) {
@@ -512,7 +520,11 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     return false
   }
   const submit = () => {
-    if (!draft.trim() || busy || uncertain || executing) return
+    if (!draft.trim() || busy || uncertain) return
+    if (executing) {
+      if (!paused && hasSession) void onAction('send', { mode: 'queue' })
+      return
+    }
     if (draft.trim() === '/') {
       const firstCmd = SLASH_COMMAND_REGISTRY[0]?.command
       if (firstCmd !== undefined && expandSlashCommand(firstCmd)) {
@@ -583,7 +595,10 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         event.preventDefault()
         setDragActive(true)
       }}
-      onDragLeave={() => { setDragActive(false) }}
+      onDragLeave={(event) => {
+        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+        setDragActive(false)
+      }}
       onDrop={(event) => {
         if (!event.dataTransfer.types.includes('Files')) return
         event.preventDefault()
@@ -632,7 +647,8 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         onKeyUp={event => reportSelection(event.currentTarget)}
         onCompositionStart={() => { composing.current = true }} onCompositionEnd={() => { composing.current = false }}
         onKeyDown={event => {
-          if (!event.nativeEvent.isComposing && !composing.current && event.keyCode !== 229 && !event.metaKey && !event.ctrlKey && !event.altKey) {
+          const ime = isImeComposing(event) || composing.current
+          if (!ime && !event.metaKey && !event.ctrlKey && !event.altKey) {
             const pos = event.currentTarget.selectionStart ?? draft.length
             const atBoundary = pos === 0 || /\s/u.test(draft[pos - 1] ?? '')
             if (event.key === '@' && atBoundary && onPickExpert !== undefined && !expertLocked) {
@@ -646,7 +662,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
               return
             }
           }
-          if (slashSuggestions.length > 0 && !event.nativeEvent.isComposing && !composing.current) {
+          if (slashSuggestions.length > 0 && !ime) {
             if (event.key === 'ArrowDown') {
               event.preventDefault()
               setSlashActive((prev) => (prev + 1) % slashSuggestions.length)
@@ -673,7 +689,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
               }
             }
           }
-          if (event.key === 'Enter' && !event.nativeEvent.isComposing && !composing.current && event.keyCode !== 229) {
+          if (event.key === 'Enter' && !ime) {
             const sendShortcut = readPreferredSendShortcut()
             const shouldSubmit = sendShortcut === '⌘ Enter'
               ? (event.metaKey || event.ctrlKey)
