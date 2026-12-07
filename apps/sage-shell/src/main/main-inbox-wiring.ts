@@ -182,5 +182,10 @@ export function createInboxWiring(deps: InboxWiringDeps) {
       feishuWs.stop()
       void receiver.stop()
     },
+    stopAsync: async (): Promise<void> => {
+      poller.stop()
+      feishuWs.stop()
+      await receiver.stop()
+    },
   }
 }

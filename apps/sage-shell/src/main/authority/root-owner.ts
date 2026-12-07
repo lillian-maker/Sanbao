@@ -8,7 +8,7 @@
  *  failure; an unreadable/malformed record is residue and stays where it is; a record whose mode
  *  disagrees with the trial marker in the same root is a mixed state and refuses activation.
  */
-import { lstatSync } from 'node:fs'
+import { lstatSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { readTrialRootMarker } from '../../profile/trial-root-marker.js'
@@ -128,4 +128,18 @@ export function quarantineInvalidRootOwner(canonicalRoot: string): void {
     return
   }
   quarantineCorruptFile(path)
+}
+
+/** BR-76: remove `root-owner.json` only through the single-writer owner module after lock write. */
+export function clearRootOwnerFile(
+  canonicalRoot: string,
+): { readonly ok: true } | { readonly ok: false; readonly reason: string } {
+  const path = rootOwnerPath(canonicalRoot)
+  try {
+    unlinkSync(path)
+    return { ok: true }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { ok: true }
+    return { ok: false, reason: error instanceof Error ? error.message : String(error) }
+  }
 }

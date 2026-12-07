@@ -69,6 +69,13 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
       }
     }
 
+    // BR-72 (RG10): enforce root eligibility & record observed access generation before async read.
+    const rootBefore = options.rootEligibility?.admit()
+    if (intent.operation !== 'state.read' && rootBefore !== undefined && rootBefore.state === 'refused') {
+      return { state: 'unavailable' as const, code: rootBefore.code, stage: 'admission' as const, retryable: false as const, correlation }
+    }
+    const rootGenBefore = rootBefore?.state === 'admitted' ? rootBefore.snapshot.generation : null
+
     if (options.identityFreshness !== undefined) {
       let fresh: { readonly state: 'fresh' } | { readonly state: 'signed-out', readonly code: string | null }
       try {
@@ -94,7 +101,7 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
     if ((intent.operation === 'state.read' || intent.operation === 'search.query')
       && options.activeMatterContext?.snapshot() === null) {
       const binding = options.callerBinding
-      return admitDeviceAggregateRead<Response>({
+      const aggregateResult = await admitDeviceAggregateRead<Response>({
         operation: intent.operation,
         correlation,
         ports: {
@@ -128,6 +135,13 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
           validatesReadValue: (value: unknown): value is Response => value instanceof Response,
         },
       })
+      if (aggregateResult.state === 'read' && options.rootEligibility !== undefined && rootGenBefore !== null) {
+        const after = options.rootEligibility.admit(rootGenBefore)
+        if (after.state === 'refused') {
+          return { state: 'stale' as const, code: after.code, stage: 'post-read-freshness' as const, retryable: false as const, correlation }
+        }
+      }
+      return aggregateResult
     }
 
     let readScope: ProjectionReadScope | undefined
@@ -326,6 +340,12 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
       },
     })
     if (result.state !== 'read') return result
+    if (options.rootEligibility !== undefined && rootGenBefore !== null) {
+      const after = options.rootEligibility.admit(rootGenBefore)
+      if (after.state === 'refused') {
+        return { state: 'stale' as const, code: after.code, stage: 'post-read-freshness' as const, retryable: false as const, correlation }
+      }
+    }
     if (result.value instanceof Response) return { ...result, value: result.value }
     const state = readScope === undefined ? 'unavailable' : matchesProjectionReadScope(options, readScope)
     if (state === 'unavailable') {

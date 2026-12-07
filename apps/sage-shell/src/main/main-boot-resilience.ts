@@ -14,6 +14,7 @@ import { resolveSystemProxyEnv } from './shell/system-proxy.js'
 import { loadTrustedUrl } from './shell/window.js'
 import { attachMainWindowRecovery } from './shell/window-recovery.js'
 import { createQuitDrain } from './shell/quit-drain.js'
+import type { ManagedStop } from './shell/host-stop.js'
 import { classifyQuitMatter, decideQuit, INITIAL_QUIT_GUARD, quitPromptCopy, type QuitActivity, type QuitGuardState } from './shell/quit-guard.js'
 import type { ActiveProfile, SagePaths } from '../profile/paths.js'
 import { createMainLogger, MAX_CRASH_DUMPS, pruneCrashDumps, type MainLogger } from './observability/main-logger.js'
@@ -146,10 +147,14 @@ export async function refuseDuplicateRootLaunch(problem: string, lockPath: strin
 }
 
 export function bindMainQuitLifecycle(input: {
-  readonly stopInbox: () => void
-  readonly stopAutomation: () => void
+  readonly stopInbox: () => void | Promise<unknown>
+  readonly stopAutomation: () => void | Promise<unknown>
   readonly revokeMobileBridge: () => Promise<unknown>
+  readonly closeOidcLoopback?: () => Promise<unknown>
+  readonly abortSessionStreams?: () => void
+  readonly disposeCompanionBrowser?: () => void | Promise<unknown>
   readonly stopHost: () => Promise<void>
+  readonly stopHostManaged?: () => Promise<ManagedStop>
   readonly closePersistenceStores: () => void
   readonly releaseStartupLock: () => void
   readonly readQuitActivity: () => Promise<QuitActivity>
@@ -159,7 +164,11 @@ export function bindMainQuitLifecycle(input: {
     stopInbox: input.stopInbox,
     stopAutomation: input.stopAutomation,
     revokeMobileBridge: input.revokeMobileBridge,
+    ...(input.closeOidcLoopback === undefined ? {} : { closeOidcLoopback: input.closeOidcLoopback }),
+    ...(input.abortSessionStreams === undefined ? {} : { abortSessionStreams: input.abortSessionStreams }),
+    ...(input.disposeCompanionBrowser === undefined ? {} : { disposeCompanionBrowser: input.disposeCompanionBrowser }),
     stopHost: input.stopHost,
+    ...(input.stopHostManaged === undefined ? {} : { stopHostManaged: input.stopHostManaged }),
     releaseLock: () => { input.closePersistenceStores(); input.releaseStartupLock() },
     hostStopBudgetMs: 12_000,
   })
@@ -219,14 +228,17 @@ export async function wrapStateResponseWithEtag(
   request: Request,
   pathname: string,
   response: Response,
+  rootGeneration?: number | null,
 ): Promise<Response> {
-  if (request.method !== 'GET' || pathname !== '/.sage/state' || response.status !== 200) {
+  if (rootGeneration === null || request.method !== 'GET' || pathname !== '/.sage/state' || response.status !== 200) {
     return response
   }
   const contentType = response.headers.get('content-type') ?? ''
   if (!contentType.includes('application/json')) return response
   const bytes = Buffer.from(await response.arrayBuffer())
-  const etag = `"${createHash('sha256').update(bytes).digest('base64url').slice(0, 22)}"`
+  const hash = createHash('sha256')
+  if (typeof rootGeneration === 'number') hash.update(`gen:${String(rootGeneration)}:`)
+  const etag = `"${hash.update(bytes).digest('base64url').slice(0, 22)}"`
   const ifNoneMatch = request.headers.get('if-none-match')
   if (ifNoneMatch !== null && ifNoneMatch.trim() === etag) {
     return new Response(null, {

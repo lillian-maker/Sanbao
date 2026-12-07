@@ -55,3 +55,8 @@ source: human+ai
   - 构建与行数：`pnpm --dir apps/sage-shell build` 通过（`desktop-bundle.js` = `2,321,566` 字节 <= `3,600,000` 字节；`main/index.ts` = `1,657` 行 `< 1,680` 行；`src/product/app/desktop/**/*.tsx` 最大 `790` 行 `< 800` 行）。
   - 架构与契约单测：`node --test scripts/gates/sage-architecture-rules.test.mjs` `34/34` 通过；`node --test scripts/gates/sage-route-authority.test.mjs` `72/72` 通过；定向 Vitest 5 套件（`desktop-page`、`desktop-copy-voice`、`wave-c2-companion-inbox-oauth-cron`、`wave-c2-ui`、`desktop-orphan-classes`）`5 passed (5)`、`112 passed (112)`。
   - 门禁：`node scripts/gate.mjs --scope sage --mode quick` 62/62 通过（`objects: expected=946, discovered=946, checked=946, skipped=0, failed=0`；`sage-shell-quality` 全量 Vitest 与 `test:electron` 通过；本次未覆盖 2 条仅 `full/strict`：`sage-release-worktree-clean`、`sage-idle-render`）。
+- **Wave D · `BC-18` 代码接线批（`BR-72`–`78` 本地接线收口，票据保持 `blocked` 待签名 App Keychain 与 `O01`–`O22` 实机验收）**：
+  - 构建与行数：`pnpm --dir apps/sage-shell build` 通过（`desktop-bundle.js` = `2,321,566` 字节 <= `3,600,000` 字节；`main/index.ts` = `1,669` 行 `< 1,680` 行）。
+  - 单测与门禁自测：`pnpm --dir apps/sage-shell test` 18 组（含 `test/bc18-root-ownership-wiring.spec.ts`）`18 passed (18)`、`151 passed (151)`；`node --test` 三门禁自测（`sage-architecture-rules`、`sage-route-authority`、`billing-desktop-reuse-admission`）`210/210` 通过。
+  - 门禁：`node scripts/gate.mjs --scope sage --mode quick` 62/62 通过（`objects: expected=948, discovered=948, checked=948, skipped=0, failed=0`；`sage-shell-quality` 全量 Vitest 与 `test:electron` 通过；本次未覆盖 2 条仅 `full/strict`：`sage-release-worktree-clean`、`sage-idle-render`）。
+  - 保留未决项：`BC-18` 与 `BR-03` / `BR-67`–`BR-78` 保持 `blocked`，待 `BR-58` 签名 App macOS Keychain `safeStorage` 持久化与 `O01`–`O22` 打包验收完成后解锁。

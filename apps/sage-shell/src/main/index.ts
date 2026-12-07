@@ -11,8 +11,8 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { app, BrowserWindow, dialog, nativeTheme, protocol, session, shell } from 'electron'
 import { acquireStartupLock, releaseStartupLock } from './shell/root-lock-startup.js'
-import { ensureRootOwnerAtBoot } from './shell/root-owner-bootstrap.js'
-import { createDeviceAuthFacade } from './authority/device-auth-facade.js'; import { createIdentitySessionManager } from './authority/identity-session-manager.js'; import { createRootEligibility } from '../base/root-eligibility.js'
+import { evaluateStartupRootActivation } from './shell/root-boot-controller.js'
+import { createRootLifecycleController, handleBootFailureShutdown } from './shell/root-lifecycle.js'; import { createIdentitySessionManager } from './authority/identity-session-manager.js'; import { createRootEligibility } from '../base/root-eligibility.js'
 import { ensureSageDirectoriesSync, readActiveProfile, resolveSagePaths, type SagePaths } from '../profile/paths.js'
 import { reconcileGenerationPairingAtBoot } from './runtime/generation-remint.js'
 import { assertBundledProfileAdmissibleSync } from '../profile/bundled-profile.js'
@@ -478,6 +478,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     if (scope === undefined) throw new Error('projection read scope unavailable')
     return scope.matterRef
   }
+  const rootEligibility = createRootEligibility(); rootEligibility.activate(paths.root)
   const sessionUxWiring = createSessionUxWiring({
     scopedMatterRef,
     sessionChannel,
@@ -486,6 +487,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     readPromptSuggestionsEnabled: () => settings.snapshot().families.general.promptSuggestions !== false,
     recordUsage: (matterRef, status, meta) => { telemetry.recordTurnEnd(matterRef, status, meta) },
     nextId: () => randomUUID(),
+    rootEligibility,
     attention: {
       bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
       listActiveMatters: () => {
@@ -1189,20 +1191,32 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   if (!resolvedOidcConfig.ok) {
     console.error('oidc config missing: ' + resolvedOidcConfig.missing.join(','))
   }
-  const { adapter } = createProductionAdapter(vault, {
+  const { adapter, loopback } = createProductionAdapter(vault, {
     config: resolvedOidcConfig.ok ? resolvedOidcConfig.config : null,
     openExternal: (url) => shell.openExternal(url),
     resolveIdentity: (input) => identityRegistry.resolve(input),
   })
-  const deviceAuth = createDeviceAuthFacade({ isRootActive: () => true, isSignedIn: () => vault.identitySession() !== null }); const rootEligibility = createRootEligibility(); rootEligibility.activate(paths.root); const identitySessions = createIdentitySessionManager({
+  const rootLifecycle = createRootLifecycleController({
+    rootEligibility,
+    isSignedIn: () => vault.identitySession() !== null,
+    invalidateActiveMatterContext,
+    abortSessionStreams: () => sessionUxWiring.abortAllStreams(),
+    closeCompanionBrowser: () => companionBrowser.dispose(),
+    stopInbox: () => inboxPoller.stopAsync(),
+    stopAutomation: () => automationWiring.stop(),
+    revokeMobileBridge,
+    closeOidcLoopback: () => loopback.closeListen(),
+    restartDispatchers: () => { inboxPoller.start(); void inboxPoller.startWebhook().catch(() => undefined) },
+  })
+  const identitySessions = createIdentitySessionManager({
     vault,
     refresh: (material) => adapter.refreshSession(material),
     now: () => Math.floor(Date.now() / 1000),
-    // BUG-2.2a: successful token rotation must NOT end deviceAuth with 'identity-lost';
-    // only an actual identity loss ends the device auth session.
+    // BUG-2.2a: successful token rotation must NOT revoke rootLifecycle with 'identity-lost';
+    // only an actual identity loss ends the device auth session and drains dispatchers.
     invalidate: (reason) => {
-      if (reason !== 'refreshed') deviceAuth.endSession('identity-lost')
-      invalidateActiveMatterContext()
+      if (reason !== 'refreshed') void rootLifecycle.onSessionEnded('identity-lost')
+      else invalidateActiveMatterContext()
     },
   })
 
@@ -1216,8 +1230,9 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     identityFreshness: () => identitySessions.ensureFresh(),
     identityFailure: () => identitySessions.lastFailure(''),
     activeMatterContext,
-    onSessionEnded: (reason) => deviceAuth.endSession(reason),
-    onSessionStarted: () => deviceAuth.beginSession(),
+    rootEligibility,
+    onSessionEnded: (reason) => { void rootLifecycle.onSessionEnded(reason) },
+    onSessionStarted: () => rootLifecycle.onSessionStarted(paths.root),
     framePolicySnapshot: () => framePolicy.snapshot(),
     selectActiveMatter: async (candidate) => {
       const result = await selectActiveMatterContext({
@@ -1457,12 +1472,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     runtimeEffective: runtimeEffectiveReader(host),
     authority: { policyPath: activePolicyPath, readFileBytes: (path: string) => readFileSync(path), now: () => new Date().toISOString() },
   }
-  const businessAvailability = () => {
-    const admitted = rootEligibility.admit()
-    if (admitted.state === 'refused') return { available: false as const, code: admitted.code }
-    const g = deviceAuth.businessGate()
-    return g.state === 'available' ? { available: true as const } : { available: false as const, code: g.code }
-  }
+  const businessAvailability = () => rootLifecycle.businessAvailability()
   const callerVerifyPorts = {
     readVerifiedOrigin: (req: Request) => callerGate.resolveVerifiedOrigin(req),
     readActiveSession: () => {
@@ -1495,7 +1505,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
           }), { status: 200, headers: { 'content-type': 'application/json' } })
         }
       }
-      return wrapStateResponseWithEtag(request, url.pathname, await handleSageServiceRequest(request, { callerBinding, providers, businessAvailability }))
+      return wrapStateResponseWithEtag(request, url.pathname, await handleSageServiceRequest(request, { callerBinding, providers, businessAvailability }), rootLifecycle.currentRootGeneration())
     }
     return serveDesktopDocument(request) ?? new Response(null, { status: 404 })
   })
@@ -1555,10 +1565,14 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   }
 
   const quitLifecycle = bindMainQuitLifecycle({
-    stopInbox: () => inboxPoller.stop(),
+    stopInbox: () => inboxPoller.stopAsync(),
     stopAutomation: () => automationWiring.stop(),
     revokeMobileBridge,
+    closeOidcLoopback: () => loopback.closeListen(),
+    abortSessionStreams: () => sessionUxWiring.abortAllStreams(),
+    disposeCompanionBrowser: () => companionBrowser.dispose(),
     stopHost: () => host.stop(),
+    stopHostManaged: () => host.stopWithFacts(12_000),
     closePersistenceStores,
     releaseStartupLock,
     readQuitActivity,
@@ -1611,6 +1625,8 @@ async function bootstrap(): Promise<void> {
   if (rootLock.state === 'refused') {
     return refuseDuplicateRootLaunch(rootLock.problem, rootLock.lockPath)
   }
+  const rootActivation = evaluateStartupRootActivation({ paths, trialMode: trialScope.mode === 'active', isPackaged: app.isPackaged })
+  if (rootActivation.state === 'refused') { releaseStartupLock(); return refuseDuplicateRootLaunch(rootActivation.code, paths.root) }
   sageBootPaths = paths; recordBootAttempt(paths)
   initMainObservability(paths)
   app.on('second-instance', () => {
@@ -1637,15 +1653,11 @@ async function bootstrap(): Promise<void> {
     write: (line) => { process.stdout.write(line) },
   })
   await app.whenReady()
-  // shortcut: owner sealing is deferred on every build — safeStorage blocks the first window behind
-  // a Keychain prompt; until the owner record gates anything (BR-72/78), do not ask for it at boot.
-  void ensureRootOwnerAtBoot({ canonicalRoot: paths.root, mode: 'formal', isPackaged: false, sealIdentity: () => { throw new Error('deferred') } })
   await main(paths, trialScope)
 }
 
 void bootstrap().catch(async (error: unknown) => {
-  try { await activeHostForShutdown?.stop() } catch { /* best-effort host cleanup on boot crash */ }
-  releaseStartupLock()
+  await handleBootFailureShutdown({ host: activeHostForShutdown, releaseLock: releaseStartupLock })
   await surfaceStartupFailure(error, {
     writeLog: writeMainBootLog,
     whenReady: () => app.whenReady(),

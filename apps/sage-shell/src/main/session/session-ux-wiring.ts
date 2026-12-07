@@ -13,6 +13,7 @@ import type {
   SessionSuggestionsOutcome,
   SessionSuggestionsRequest,
 } from '../../appservice/contracts.js'
+import type { RootEligibility } from '../../base/root-eligibility.js'
 import type { SessionChannel } from './session-channel.js'
 import { createSessionAttention, type AttentionActiveMatterFact } from './session-attention.js'
 import { createSessionSuggestions, type SuggestionTurnSnapshot } from './session-suggestions.js'
@@ -73,6 +74,8 @@ export interface SessionUxWiringDeps {
     readonly renameSession: (request: { readonly matterRef: string; readonly title: string }) => Promise<{ readonly state: 'renamed' | 'refused'; readonly code: string | null }>
     readonly renameMatter: (request: { readonly matterRef: string; readonly title: string }) => MatterRenameResult
   }
+  /** BR-72 (RG10): live SSE streams refuse closed/stale roots and abort on generation change. */
+  readonly rootEligibility?: RootEligibility
 }
 
 function turnSnapshotFromStatus(status: SessionChannelStatus): SuggestionTurnSnapshot | null {
@@ -107,16 +110,36 @@ export function createSessionUxWiring(deps: SessionUxWiringDeps) {
     nextId: deps.nextId,
   })
   const attention = deps.attention === undefined ? null : createSessionAttention(deps.attention)
+  const activeStreams = new Set<AbortController>()
 
   return {
     sessionStream: async (): Promise<Response> => {
+      const observed = deps.rootEligibility?.admit()
+      if (observed !== undefined && observed.state === 'refused') {
+        return new Response(
+          JSON.stringify({ code: observed.code, stage: 'admission', retryable: false }),
+          { status: 503, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } },
+        )
+      }
+      const streamGen = observed?.state === 'admitted' ? observed.snapshot.generation : undefined
       const matterRef = deps.scopedMatterRef()
       const abort = new AbortController()
+      activeStreams.add(abort)
       const encoder = new TextEncoder()
       const stream = new ReadableStream<Uint8Array>({
         start(streamController) {
+          const closeStream = (): void => {
+            activeStreams.delete(abort)
+            try { streamController.close() } catch { /* already closed or cancelled */ }
+          }
+          abort.signal.addEventListener('abort', closeStream, { once: true })
           // T7 + CUX-12 (B1): `{text}`, `{reasoning,block}`, and `{event:'tool'|'attention',...}` hints.
           const write = (payload: Record<string, unknown>): void => {
+            if (abort.signal.aborted) return
+            if (streamGen !== undefined && deps.rootEligibility?.admit(streamGen).state === 'refused') {
+              abort.abort()
+              return
+            }
             try { streamController.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`)) } catch { /* cancelled */ }
           }
           void deps.sessionChannel.followLive({
@@ -125,11 +148,10 @@ export function createSessionUxWiring(deps: SessionUxWiringDeps) {
             onDelta: (text) => write({ text }),
             onReasoning: (text, block) => write({ reasoning: text, block }),
             onHint: (hint) => write(hint),
-          }).then(() => {
-            try { streamController.close() } catch { /* already cancelled */ }
-          })
+          }).finally(closeStream)
         },
         cancel() {
+          activeStreams.delete(abort)
           abort.abort()
         },
       })
@@ -137,6 +159,13 @@ export function createSessionUxWiring(deps: SessionUxWiringDeps) {
         headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store' },
       })
     },
+
+    abortAllStreams: (): void => {
+      for (const controller of [...activeStreams]) controller.abort()
+      activeStreams.clear()
+    },
+
+    activeStreamCount: (): number => activeStreams.size,
 
     sessionSuggestions: (request: SessionSuggestionsRequest = {}): Promise<SessionSuggestionsOutcome> =>
       suggestions.generate(deps.scopedMatterRef(), request),

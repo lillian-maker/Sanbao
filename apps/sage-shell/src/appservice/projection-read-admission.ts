@@ -170,11 +170,21 @@ export type ProjectionReadAdmissionStage =
 export type ProjectionReadIdentityFailureCode =
   | 'identity-refresh-unavailable' | 'identity-refresh-rejected' | 'identity-refresh-superseded'
 
+/** BR-72 (RG10): root eligibility and access-generation failures carry named, non-retryable codes. */
+export type ProjectionReadRootFailureCode = 'root-not-eligible' | 'root-generation-stale'
+
 export type ProjectionReadAdmissionFailure =
   | {
       readonly state: 'unavailable'
       readonly code: ProjectionReadIdentityFailureCode
       readonly stage: 'identity'
+      readonly retryable: false
+      readonly correlation: string
+    }
+  | {
+      readonly state: 'unavailable' | 'stale'
+      readonly code: ProjectionReadRootFailureCode
+      readonly stage: 'admission' | 'post-read-freshness'
       readonly retryable: false
       readonly correlation: string
     }

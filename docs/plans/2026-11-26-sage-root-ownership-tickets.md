@@ -302,6 +302,7 @@ source: human+ai
 - **Red → Green**：代次提升后仍返回旧投影或旧SSE帧、任一业务入口漏核root资格为Red；全路由反向用例与门禁通过才Green。
 - **停止／回退**：需改pin、超出一轮或缺授权即停并拆票；不以禁用既有能力求绿；回退＝撤销本票接入，保留已发生的业务记录。
 - **实施切片（2026-12-03，用户授权后）**：新增`base/root-eligibility.ts`与`test/root-eligibility.spec.ts`——`activate`递增代次（同根也递增）、`invalidate`使根不再可用、`admit(observed?)`对无根答`root-not-eligible`、对旧代次答`root-generation-stale`，不回旧数据。定向`4/4`。记录见`Note`（已归档）。票保持blocked：`appservice`各入口、投影/SSE/缓存失效接线与路由矩阵同步未做。
+- **接线切片（2026-12-07）**：`main/app-service.ts` `createProjectionReadRunner` 接入 `rootEligibility.admit()`（预判 + `admitDeviceAggregateRead` / `admitProjectionRead` 读后代次 TOCTOU 复核，覆盖 `edit-drafts.create` 提交边界），`projection-read-admission.ts` 与 `route-skeleton.ts` 纳入 `root-not-eligible` / `root-generation-stale`；`session-ux-wiring.ts` 为 SSE 流接入关闭拒收、流内代次变化中止与 `abortAllStreams`；`main-boot-resilience.ts` `wrapStateResponseWithEtag` 绑定 `rootGeneration` 并对关闭根跳过 304 缓存。定向 `bc18-root-ownership-wiring.spec.ts` 通过；票保持 blocked：需配合 `BR-58` 签名 App 与 `O01`–`O22` 全链验收。
 
 ### BR-73 · main-owned后台与长任务的可等待drain
 - **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-59；无，S＝O10、O11、O13。
@@ -311,6 +312,7 @@ source: human+ai
 - **Red → Green**：只写stop总称、任一后台源drain后仍派发为Red；逐类可等待drain用例通过才Green。
 - **停止／回退**：需改pin、超出一轮或缺授权即停并拆票；不以禁用既有能力求绿；回退＝撤销本票接入，保留已发生的业务记录。
 - **实施切片（2026-12-03，用户授权后）**：新增`main/shell/root-drain.ts`与`test/root-drain.spec.ts`——每个owner以`Promise<OwnerStop>`回答`stopped`或`failed|unknown`；`drainRoot`按给定顺序等待，任一非`stopped`即`{state:'locked',failures}`且不释放锁；超时答`unknown`。定向`3/3`。记录见`Note`（已归档）。票保持blocked：真实owner接线、退出分支与Host停止结果归BR-74/75。
+- **接线切片（2026-12-07）**：`main-inbox-wiring.ts` 新增异步 `stopAsync`（同时关闭 poller、Feishu WS 与 WeCom Webhook）；`quit-drain.ts` 与 `main-boot-resilience.ts` `bindMainQuitLifecycle` 按派发优先顺序接入 `inbox`、`automation`、`mobile-bridge`、`oidc-loopback`、`session-streams`、`companion-browser` 可等待排空；`main/shell/root-lifecycle.ts` 将上述源纳入登出/身份失效排空并在 `main/index.ts` 接线。定向 `bc18-root-ownership-wiring.spec.ts` 与 `quit-drain.spec.ts` 通过；票保持 blocked：尚缺真实启动/签名 App 跨进程验证。
 
 ### BR-74 · Host及受管理子任务的停止结果与失败/未知保锁
 - **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-55、BR-56、BR-59、BR-62、BR-73；无，S＝O10、O11、O13。
@@ -320,6 +322,7 @@ source: human+ai
 - **Red → Green**：停止失败却释放锁、未知被当已停为Red；故障注入下保锁用例通过才Green。
 - **停止／回退**：需改pin、超出一轮或缺授权即停并拆票；不以禁用既有能力求绿；回退＝撤销本票接入，保留已发生的业务记录。
 - **实施切片（2026-12-03，用户授权后）**：新增`main/shell/host-stop.ts`与`test/host-stop.spec.ts`——`classifyHostStop`只对「已退出/无信号/退出码0」答`stopped`，信号与非零退出`failed`，超时或未退出`unknown`；`decideLockRelease`仅在全部`stopped`时`release`。定向（与BR-75同spec）`6/6`。记录见`Note`（已归档）。票保持blocked：真实Host退出事实与子进程接入未接线。
+- **接线切片（2026-12-07）**：`main/runtime/host-process.ts` 记录真实子进程 `code` / `signal` 并提供 `readStopFacts` 与 `stopWithFacts(budgetMs)`，替换静默吞错与固定 `stopped` 假设；`main/index.ts` 退出路径与启动失败路径均通过 `stopWithFacts` 判定三态结果，非 `stopped` 保持根锁。定向 `bc18-root-ownership-wiring.spec.ts` 通过；票保持 blocked：真实签名 App Host 崩溃注入未跑。
 
 ### BR-75 · logout/失效/退出/启动失败总协调及旧attempt收口
 - **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-59、BR-73、BR-74；无，S＝O11–O14。
@@ -332,6 +335,7 @@ source: human+ai
 - **退出接线切片（2026-12-03，用户授权后）**：新增`main/shell/quit-drain.ts`（`createQuitDrain`）并由`main/index.ts`三条quit路径统一调用`stop('quit')`——先排空inbox/automation/mobile-bridge，再在5秒预算内停Host；非干净停止记`lock-kept`。`releaseLock`暂为空操作（启动取锁属BR-78）。定向仍`6/6`、新增`quit-drain` `2/2`；typecheck通过。票保持blocked：logout/identity-lost/boot-failure接线与崩溃注入未做。
 - **会话结束端口切片（2026-12-03，用户授权后）**：`SageAppServiceOptions.onSessionEnded`成为登出/身份失效唯一出口，`main`用它驱动`device-auth-facade.endSession`。定向`bootstrap-routes` `11/11`。票BR-71/BR-75保持blocked：drain与登出后重开根未接。
 - **重新登录切片（2026-12-03，用户授权后）**：`DeviceAuthFacade.beginSession()` 清空结束闩锁；`onSessionStarted` 在登录成功后调用。定向 `device-auth-facade` `4/4`、`bootstrap-routes` `12/12`。票保持 blocked：drain 与重开根未接。
+- **接线切片（2026-12-07）**：新增 `main/shell/root-lifecycle.ts`（`createRootLifecycleController`、`handleBootFailureShutdown`）统一收敛 `quit`、`logout`、`identity-lost` 与 `boot-failure` 四分支：`logout` / `identity-lost` 同步失效资格并中止 SSE 与 Companion 视图后异步排空，重登录递增代次并重启派发源；`bootstrap().catch` 通过 `handleBootFailureShutdown` 依据 `Host.stopWithFacts()` 决定保锁或放锁。定向 `bc18-root-ownership-wiring.spec.ts` 通过；票保持 blocked：真实签名 App 全四分支崩溃/重开未验。
 
 ### BR-76 · 映射删除、受控恢复与旧根迁移维护机制
 - **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-60、BR-70；无，S＝O07、O08、O16、O17。
@@ -342,6 +346,7 @@ source: human+ai
 - **停止／回退**：需改pin、超出一轮或缺授权即停并拆票；不以禁用既有能力求绿；回退＝撤销本票接入，保留已发生的业务记录。
 
 - **实施切片（2026-12-03，用户授权后）**：新增`main/shell/root-migration.ts`与`test/root-migration.spec.ts`——删除固定「先写锁定记录、再清密文」，同revision重入幂等，密文缺失而记录缺失转`recovery-required`；受控恢复要求根锁+独立归属证明。定向`6/6`（与BR-77/78同spec）。票保持blocked：真实维护入口与操作批准未接线。
+- **接线切片（2026-12-07）**：`data-files.ts` 登记 `rootOwnerLock`（`root-owner-lock.json`，单写者 `main/shell/root-migration.ts`），`root-owner.ts` 导出受控单写者清理函数 `clearRootOwnerFile`；`root-migration.ts` 落地 `executeMappingDeletion`、`executeControlledRecovery` 与四项核对齐全才放行的 `executeLegacyRootMigration`。定向 `bc18-root-ownership-wiring.spec.ts` 与 `sage-architecture-rules` 通过；票保持 blocked：真实操作符批准 UX 与签名 App 迁移未验。
 
 ### BR-77 · 官方回退入口的目标根守卫兼容检查
 - **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-60；无，S＝O18。
@@ -352,6 +357,7 @@ source: human+ai
 - **停止／回退**：需改pin、超出一轮或缺授权即停并拆票；不以禁用既有能力求绿；回退＝撤销本票接入，保留已发生的业务记录。
 
 - **实施切片（2026-12-03，用户授权后）**：新增`main/shell/rollback-guard.ts`——`decideRollbackTarget`仅在目标声明读取`root-owner`且持有根锁时判`compatible`，缺失项具名返回；版本marker不作证据。定向`6/6`。票保持blocked：`safe-mode`真实回退入口与签名App矩阵未接线。
+- **接线切片（2026-12-07）**：`main/shell/safe-mode.ts` 导出 `verifyRollbackTargetCompatibility` 并在 `activateSafeModeFallback` 改写 `profile-current.json` 前校验 `decideRollbackTarget`，缺少 `root-owner` 或 `root-lock` 时拒写指针并回传 `rollbackRefused`。定向 `bc18-root-ownership-wiring.spec.ts` 与 `window-recovery-and-safe-mode.spec.ts` 通过；票保持 blocked：签名 App 跨版本矩阵未验。
 
 ### BR-78 · 全链激活、明确拒绝及停止后选择独立空根的重启流程
 - **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-59、BR-60、BR-69、BR-70、BR-71；无，S＝O01、O02、O05、O07、O09、O10。
@@ -364,6 +370,7 @@ source: human+ai
 - **实施切片（2026-12-03，用户授权后）**：新增`main/shell/root-activation.ts`——`planRootActivation`按`acquire-lock → require-owner-or-bind → activate-eligibility`装配已完成决策；`migration-required`/`mixed`/`invalid owner`/无有效owner的非空旧根具名拒绝，无临时放行开关。定向`6/6`。票保持blocked：启动序列真实接线、全链激活与拒绝路径的签名App验收未做。
 - **启动取锁切片（2026-12-03，用户授权后）**：新增`main/shell/root-lock-startup.ts`——`acquireStartupLock`在业务装配前取canonical根锁，被占/残留返回具名问题与锁路径；`main/index.ts`在`app.whenReady()`后取锁，失败弹窗并`exit(2)`；只经quit路径或启动失败释放。残留锁只拒绝提示、不自动删（用户裁决）。owner记录闸门未接（现有根无owner记录，强制会拒绝现存安装）。定向`root-lock` `7/7`。票保持blocked：owner闸门、迁移UX、真机验收未做。
 - **本地设备归属切片（2026-12-03，用户裁决）**：新增`main/shell/root-owner-bootstrap.ts`——正式根首启写入`root-owner.json`，身份为本地设备、只落OS密文；模式按trial marker取trial/formal，模式不一致即拒绝；不可读/mixed拒绝且不改字节；打包版无密封即拒绝，未签名开发版记`deferred`。定向`3/3`。票BR-70/BR-78保持blocked：跨设备迁移与升级、登出重开未接。
+- **接线切片（2026-12-07）**：新增 `main/shell/root-boot-controller.ts`（`evaluateStartupRootActivation`、`prepareCleanRootRestart`）并在 `main/index.ts` `bootstrap()` 启动取锁后强制执行：`invalid` / `mixed` / `mapping-deletion-locked` / `migration-required` 即刻释放锁并拒绝启动，禁止绕行；`prepareCleanRootRestart` 强制要求目标目录为空且前根锁已释放。定向 `bc18-root-ownership-wiring.spec.ts` 通过；票保持 blocked：需等待 `BR-58` 签名 App Keychain 封印持久化与 `O01`–`O22` 全链实机验收后解锁。
 
 ## 4. 必须展开的实施义务
 

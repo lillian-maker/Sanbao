@@ -21,6 +21,7 @@ import type { MatterLinkAdmissionPorts } from './matter/matter-link-admission.js
 import type { McpProbeRequest, McpSaveRequest, McpServersStatus, McpWriteOutcome } from './extensions/mcp.js'
 import type { MemoryItemRecord, MemorySettingsRecord, MemoryWriteOutcome } from './memory/memory-store.js'
 import type { OidcAdapter } from './authority/oidc-adapter.js'
+import type { RootEligibility } from '../base/root-eligibility.js'
 import type { PluginCatalogRead } from './extensions/plugin-catalog.js'
 import type { PluginInstallStatus, PluginInstallWriteOutcome } from './extensions/plugin-install.js'
 import type { ProjectionReadOperation } from '../appservice/projection-read-admission.js'
@@ -58,6 +59,8 @@ export interface SageAppServiceOptions {
   readonly onSessionEnded?: (reason: 'sign-out' | 'identity-lost') => void
   /** BR-71: a completed device-level sign-in re-arms business availability. */
   readonly onSessionStarted?: () => void
+  /** BR-72: root eligibility + access-generation gate shared across projection reads and SSE. */
+  readonly rootEligibility?: RootEligibility
   /** CTX-01B: the only path that may replace the active matter tuple. */
   readonly selectActiveMatter?: (request: ActiveMatterSelectionRequest) => Promise<ActiveMatterSelectionOutcome>
   /** READ-01A: authentication is not read authority. This independent provider must bind one

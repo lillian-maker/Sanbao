@@ -20,6 +20,7 @@ import {
   type RuntimeEffectiveObservation,
 } from '../../protocol.js'
 import type { HostRuntime } from './runtime.js'
+import { classifyHostStop, type HostStopFacts, type ManagedStop } from '../shell/host-stop.js'
 
 /** How long one read-only bridge call may stay unanswered before Electron reports the result as unknown. */
 const READONLY_BRIDGE_TIMEOUT_MS = 10_000
@@ -139,6 +140,11 @@ export class ShellHostProcess {
   private started = false
   private terminal = false
   private readyState: 'pending' | 'resolved' | 'rejected' = 'pending'
+  private lastExit: { exited: boolean; exitCode: number | null; signal: NodeJS.Signals | null } = {
+    exited: false,
+    exitCode: null,
+    signal: null,
+  }
 
   /**
    * @param runtime - resolved node binary, host entry, profile directory, and scrubbed child environment.
@@ -223,7 +229,8 @@ export class ShellHostProcess {
       this.fail(new Error('sage shell: host IPC disconnected'), 'disconnect')
     })
     this.exitPromise = new Promise<void>((resolve) => {
-      child.once('exit', (code) => {
+      child.once('exit', (code, signal) => {
+        this.lastExit = { exited: true, exitCode: code, signal: signal ?? null }
         const suffix = this.stderr.trim() === '' ? '' : `: ${this.stderr.trim()}`
         if (code !== 0 && code !== null) this.fail(new Error(`sage shell: host exited with ${String(code)}${suffix}`), 'exit')
         else this.fail(new Error(`sage shell: host stopped${suffix}`), 'exit')
@@ -297,6 +304,38 @@ export class ShellHostProcess {
     this.child = undefined
     this.requestPipe = undefined
     this.responsePipe = undefined
+  }
+
+  /** BR-74 (RG12): expose real exit / signal / timeout facts for stop classification. */
+  readStopFacts(timedOut = false): HostStopFacts {
+    if (!this.started) return { exited: true, exitCode: 0, signal: null, timedOut: false }
+    return {
+      exited: this.lastExit.exited,
+      exitCode: this.lastExit.exitCode,
+      signal: this.lastExit.signal,
+      timedOut,
+    }
+  }
+
+  /** BR-74 (RG12): await bounded graceful stop and classify outcome as stopped | failed | unknown. */
+  async stopWithFacts(budgetMs = 12_000): Promise<ManagedStop> {
+    if (!this.started && this.child === undefined) return { state: 'stopped' }
+    let timer: NodeJS.Timeout | undefined
+    const stopped = this.stop().then(
+      () => classifyHostStop(this.readStopFacts(false)),
+      (error: unknown): ManagedStop => ({
+        state: 'failed',
+        reason: error instanceof Error ? error.message : 'host stop rejected',
+      }),
+    )
+    const timeout = new Promise<ManagedStop>((resolve) => {
+      timer = setTimeout(() => { resolve(classifyHostStop(this.readStopFacts(true))) }, budgetMs)
+    })
+    try {
+      return await Promise.race([stopped, timeout])
+    } finally {
+      if (timer !== undefined) clearTimeout(timer)
+    }
   }
 
   private async pumpRequest(streamId: number, request: Request, hasBody: boolean): Promise<void> {

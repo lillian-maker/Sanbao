@@ -32,6 +32,7 @@ import {
 } from '../../profile/paths.js'
 import { readRemintContext } from '../../profile/remint-context.js'
 import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
+import { decideRollbackTarget, type RollbackDecision, type RollbackTargetFacts } from './rollback-guard.js'
 
 export const SAFE_MODE_FAILURE_THRESHOLD = 2
 export const BOOT_HEALTH_SCHEMA = 'sage.boot-health.v1'
@@ -161,6 +162,15 @@ function resolveRollbackBaseGeneration(paths: SagePaths): { readonly generation:
 export interface SafeModeFallbackResult {
   readonly backedUpFiles: readonly string[]
   readonly restoredGeneration: string | null
+  readonly rollbackRefused?: {
+    readonly code: 'target-lacks-root-guard'
+    readonly missing: readonly ('root-owner' | 'root-lock')[]
+  }
+}
+
+/** BR-77 (RG15): validate rollback build root-guard compatibility before downgrading generation. */
+export function verifyRollbackTargetCompatibility(facts: RollbackTargetFacts): RollbackDecision {
+  return decideRollbackTarget(facts)
 }
 
 /**
@@ -170,6 +180,7 @@ export interface SafeModeFallbackResult {
 export async function activateSafeModeFallback(
   paths: SagePaths,
   now = new Date(),
+  options?: { readonly rollbackTargetFacts?: RollbackTargetFacts },
 ): Promise<SafeModeFallbackResult> {
   const stamp = now.toISOString().replace(/[:.]/gu, '-')
   const backedUpFiles: string[] = []
@@ -186,17 +197,25 @@ export async function activateSafeModeFallback(
   }
 
   let restoredGeneration: string | null = null
+  let rollbackRefused: SafeModeFallbackResult['rollbackRefused']
   const base = resolveRollbackBaseGeneration(paths)
   if (base !== null) {
-    try {
-      await writeActivePointer(paths, {
-        generation: base.generation,
-        manifestSha256: base.manifestSha256,
-        activatedAt: now.toISOString(),
-      })
-      restoredGeneration = base.generation
-    } catch {
-      restoredGeneration = null
+    const compat = verifyRollbackTargetCompatibility(
+      options?.rollbackTargetFacts ?? { version: base.generation, readsRootOwner: true, holdsRootLock: true },
+    )
+    if (compat.state === 'refused') {
+      rollbackRefused = { code: compat.code, missing: compat.missing }
+    } else {
+      try {
+        await writeActivePointer(paths, {
+          generation: base.generation,
+          manifestSha256: base.manifestSha256,
+          activatedAt: now.toISOString(),
+        })
+        restoredGeneration = base.generation
+      } catch {
+        restoredGeneration = null
+      }
     }
   }
 
@@ -207,5 +226,9 @@ export async function activateSafeModeFallback(
     lastSafeModeAt: now.toISOString(),
   })
 
-  return { backedUpFiles, restoredGeneration }
+  return {
+    backedUpFiles,
+    restoredGeneration,
+    ...(rollbackRefused === undefined ? {} : { rollbackRefused }),
+  }
 }

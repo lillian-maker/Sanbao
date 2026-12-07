@@ -241,6 +241,9 @@ function transportDenial(status: number, headers: Record<string, string> = {}): 
 const IDENTITY_FAILURE_CODES = new Set([
   'identity-refresh-unavailable', 'identity-refresh-rejected', 'identity-refresh-superseded',
 ])
+const ROOT_ELIGIBILITY_FAILURE_CODES = new Set([
+  'root-not-eligible', 'root-generation-stale',
+])
 
 function isProjectionReadTypedFailure(value: unknown): value is {
   readonly state: 'unavailable' | 'denied' | 'stale'
@@ -261,7 +264,13 @@ function isProjectionReadTypedFailure(value: unknown): value is {
   // A3: the identity stage carries its own named, non-retryable refusal.
   const identity = record.state === 'unavailable' && record.stage === 'identity'
     && record.retryable === false && typeof record.code === 'string' && IDENTITY_FAILURE_CODES.has(record.code)
-  return (identity || (expectedCode !== null && record.code === expectedCode))
+  // BR-72 (RG10): root eligibility & generation-stale refusals pass through cleanly.
+  const rootRefusal = (record.state === 'unavailable' || record.state === 'stale')
+    && (record.stage === 'admission' || record.stage === 'post-read-freshness')
+    && record.retryable === false
+    && typeof record.code === 'string'
+    && ROOT_ELIGIBILITY_FAILURE_CODES.has(record.code)
+  return (identity || rootRefusal || (expectedCode !== null && record.code === expectedCode))
     && typeof record.stage === 'string' && record.stage.length > 0
     && typeof record.retryable === 'boolean'
     && typeof record.correlation === 'string' && record.correlation.length > 0
