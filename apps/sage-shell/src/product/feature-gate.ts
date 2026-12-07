@@ -34,9 +34,9 @@ export const FEATURE_GATES: Readonly<Record<FeatureGateId, FeatureGateSpec>> = O
     id: 'auth.oidc-cloud',
     state: 'cloud-pending',
     ownerAdr: 'ADR-0541 / ADR-0543',
-    title: '云端账号登录',
-    honestSummary: '当前版本未连接云端身份服务，暂不支持远程账号登录与组织同步。',
-    fallbackGuidance: '可直接使用本机工作区与本地配置开展全部任务。',
+    title: '云端身份与组织同步',
+    honestSummary: '公证发行版已支持远程账号 OIDC 登录；跨设备组织策略与云端工作区同步尚未接入。',
+    fallbackGuidance: '登录后可绑定本机数据根使用；未登录或离线时也可在受支持模式下使用本机工作区。',
   },
   'billing.cloud-quota': {
     id: 'billing.cloud-quota',
@@ -104,11 +104,11 @@ export const FEATURE_GATES: Readonly<Record<FeatureGateId, FeatureGateSpec>> = O
   },
   'i18n.english-pack': {
     id: 'i18n.english-pack',
-    state: 'wired',
+    state: 'deferred',
     ownerAdr: 'ADR-0590 / BC-21',
     title: '英文界面语言包',
-    honestSummary: '已接入全量中英双语语言包（简体中文 / English），可直接在外观设置实时切换。',
-    fallbackGuidance: '在 设置 → 外观与显示 中选择语言即可切换界面与状态说明语言。',
+    honestSummary: '当前仅首页、侧边栏与设置页外壳接入双语词典，全量业务页面英文界面暂未开放。',
+    fallbackGuidance: '当前版本默认提供完整简体中文界面；全量英文词典将在后续多语言版本整体开放。',
   },
 })
 

@@ -12,6 +12,8 @@ import { app, shell } from 'electron'
 import { isRuntimeEffectiveObservation } from '../protocol.js'
 
 import { buildCommercePromptEnrichment } from './commerce/commerce-session-bridge.js'
+import { resolveRuntimeEmbeddingClient } from './knowledge/embedding-client.js'
+import { syncMissingRecallVectorsAsync } from './memory/memory-recall.js'
 import type { createCommerceToolResultsStore } from './commerce/commerce-session-bridge.js'
 import type { createDraftStore } from './matter/draft-store.js'
 import { readExtensionsUserLayer } from './extensions/extensions.js'
@@ -43,7 +45,12 @@ import { createSchedule, type ScheduleSelector } from './session/schedule.js'
 import { createMcpStore, type McpProbeRequest, type McpSaveRequest } from './extensions/mcp.js'
 import { createMcpOAuthCoordinator } from './extensions/mcp-oauth.js'
 import { createMcpKnowledgeBase, deleteKnowledgeBaseBinding, readKnowledgeBases } from './knowledge/knowledge-store.js'
-import { loadStaticExpertKbRecommendations, resolveExpertKnowledgeBases, setExpertKnowledgeBinding } from './knowledge/expert-kb-bindings.js'
+import {
+  canonicalMcpRecommendationKey,
+  loadStaticExpertKbRecommendations,
+  resolveExpertKnowledgeBases,
+  setExpertKnowledgeBinding,
+} from './knowledge/expert-kb-bindings.js'
 import { readLiveMcpToolsSnapshot } from './knowledge/session-kb-context.js'
 import type { SessionContextBindingsStore } from './session/context-bindings-store.js'
 import { createToolsCatalogReader } from './session/tool-catalog.js'
@@ -281,12 +288,19 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     const prefix = inputSelections.carryPrefix(request.matterRef)
     const liveMcpTools = await readLiveMcpToolsSnapshot((endpoint, payload) => host.bridgeCall(endpoint, payload))
     const boundPreset = deps.sessionContextBindings?.get(request.matterRef)?.activePresetId ?? null
+    const runtimeEmbed = resolveRuntimeEmbeddingClient()
+    let queryVector: readonly number[] | null = null
+    if (runtimeEmbed !== null) {
+      await syncMissingRecallVectorsAsync(paths.root, runtimeEmbed, 16).catch(() => 0)
+      queryVector = await runtimeEmbed.embed(prefix + request.text).catch(() => null)
+    }
     const enriched = buildCommercePromptEnrichment(paths, prefix + request.text, {
       deferPersist: true,
       matterRef: request.matterRef,
       workspaceRef: deps.workspaceRefOf?.(request.matterRef) ?? null,
       activePresetId: boundPreset ?? request.agentPreset ?? null,
       liveMcpTools,
+      ...(runtimeEmbed === null ? {} : { queryVector, embedModel: runtimeEmbed.model }),
     })
     const outcome = await sessionChannel.send({ ...request, text: enriched.enrichedText })
     if (outcome.state === 'accepted' || outcome.state === 'deferred') {
@@ -457,8 +471,12 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
       }
       if (autoKb.bindRecommendedExperts === true) {
         const recs = loadStaticExpertKbRecommendations()
-        const refKey = normalizeMcpKey(autoKb.recommendedPresetRef ?? serverName)
-        const matchedRec = recs.find((rec) => normalizeMcpKey(rec.serverName) === refKey || normalizeMcpKey(rec.serverName) === wanted)
+        const refKey = canonicalMcpRecommendationKey(autoKb.recommendedPresetRef ?? serverName)
+        const wantedCanonical = canonicalMcpRecommendationKey(serverName)
+        const matchedRec = recs.find((rec) => {
+          const recKey = normalizeMcpKey(rec.serverName)
+          return recKey === refKey || recKey === wanted || recKey === wantedCanonical
+        })
         if (matchedRec !== undefined) {
           for (const seat of matchedRec.seats) {
             setExpertKnowledgeBinding(paths.root, {

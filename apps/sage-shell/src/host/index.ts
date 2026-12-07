@@ -50,6 +50,7 @@ import { provideSageSandbox } from './sage-sandbox.js'
 import { installSageFsGuard } from './sage-fs.js'
 import { installSageSubprocessGuard } from './sage-subprocess.js'
 import { ROOT_CONFIG_CONTENT, SHELL_LABEL, composeShellPatches, rootConfigPath } from './composition.js'
+import { installLazyExpertPresets } from './lazy-expert-presets.js'
 import { observeRuntimeEffective } from './runtime-effective.js'
 import type { FetchHandler } from './handler.js'
 import type { RuntimeEffectiveObservation } from '../protocol.js'
@@ -228,6 +229,11 @@ export async function runShellHost(input: {
   installApprovalRelay(ctx, approvalRelay)
   // DEF-MCP-01: MCP write tools ask through the same pipeline; the relay above is the answerer.
   installMcpToolApproval(ctx as unknown as McpToolApprovalHostContext)
+  // MEM100-02: advertise all 53 expert presets and mount their Cordis trees lazily on first use.
+  const disposeLazyExpertPresets = installLazyExpertPresets(
+    ctx as unknown as { readonly get?: (name: string) => unknown },
+    input.expertPresetsPatchPath,
+  )
   // Ticket 015: record per-boot `fs/observed` clues so a post-turn `workspaceFiles/changes` read
   // sees files written or edited during the turn before the bounded watch opened.
   const observedFiles = new Map<string, ObservedWorkspaceClue>()
@@ -253,6 +259,7 @@ export async function runShellHost(input: {
 
   const dispose = async (): Promise<void> => {
     disposing ??= (async () => {
+      await disposeLazyExpertPresets()
       userQuestionsRelay.dispose()
       approvalRelay.dispose()
       attachmentUploads.close()

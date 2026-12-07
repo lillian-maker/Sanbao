@@ -22,7 +22,9 @@ import {
   cosineSimilarity,
   packFloat32,
   reciprocalRankFusion,
+  resolveRuntimeEmbeddingClient,
   unpackFloat32,
+  type EmbeddingClient,
 } from '../knowledge/embedding-client.js'
 import { readGraphEntitiesOnly } from '../knowledge/graph-store.js'
 import {
@@ -872,12 +874,50 @@ export function upsertRecallVectors(
   }
 }
 
-export async function recallHybrid(
+export async function syncMissingRecallVectorsAsync(
+  root: string,
+  client: EmbeddingClient | null = resolveRuntimeEmbeddingClient(),
+  maxBatch = 32,
+): Promise<number> {
+  if (client === null || client.isCircuitOpen() || maxBatch <= 0) return 0
+  const synced = ensureSyncedRecallHandle(root, true, true)
+  if (synced.state === 'unavailable' || synced.handle === null) return 0
+  let missing: Array<{ doc_key: string; content_hash: string; label: string; body: string }> = []
+  try {
+    missing = synced.handle.db.prepare(
+      `SELECT d.doc_key, d.content_hash, r.label, r.body
+         FROM recall_docs d
+         INNER JOIN recall r ON r.rowid = d.fts_rowid
+         LEFT JOIN recall_vectors v ON v.doc_key = d.doc_key AND v.model = ? AND v.content_hash = d.content_hash
+        WHERE v.doc_key IS NULL
+        LIMIT ?`,
+    ).all(client.model, maxBatch) as Array<{ doc_key: string; content_hash: string; label: string; body: string }>
+  } catch {
+    return 0
+  }
+  if (missing.length === 0) return 0
+  const computed: Array<{ readonly docKey: string; readonly model: string; readonly vec: readonly number[]; readonly contentHash: string }> = []
+  for (const row of missing) {
+    if (client.isCircuitOpen()) break
+    const vec = await client.embed(`${row.label}\n${row.body}`).catch(() => null)
+    if (vec === null || vec.length === 0) continue
+    computed.push({ docKey: row.doc_key, model: client.model, vec, contentHash: row.content_hash })
+  }
+  if (computed.length === 0) return 0
+  return upsertRecallVectors(root, computed) ? computed.length : 0
+}
+
+export interface RecallHybridVectorOptions extends RecallOptions {
+  readonly queryVector?: readonly number[] | null
+  readonly embedModel?: string
+}
+
+export function recallHybridWithQueryVector(
   root: string,
   query: string,
   limit = RECALL_TOP_K,
-  options?: RecallHybridOptions,
-): Promise<MemoryRecallRead> {
+  options?: RecallHybridVectorOptions,
+): MemoryRecallRead {
   const includeMemory = options?.includeMemory !== false
   const includeKnowledge = options?.includeKnowledge !== false
   if (!includeMemory && !includeKnowledge) return { state: 'ok', hits: [] }
@@ -921,34 +961,32 @@ export async function recallHybrid(
   }
 
   let vectorKeys: string[] = []
-  if (typeof options?.embedQuery === 'function') {
-    const rawVec = await options.embedQuery(query).catch(() => null)
-    if (Array.isArray(rawVec) && rawVec.length > 0) {
-      const qVec = new Float32Array(rawVec)
-      const scored: Array<{ readonly docKey: string; readonly score: number }> = []
-      const rows = handle.stmtReadVectors.all() as Array<Record<string, unknown>>
-      for (const row of rows) {
-        if (options.embedModel !== undefined && row.model !== options.embedModel) continue
-        const scopeKey = String(row.scope_key)
-        if (scopeKey !== 'global' && (wsRef === null || scopeKey !== wsRef)) continue
-        const kind = normalizeRecallKind(row.kind)
-        if (!isKindAllowed(kind, includeMemory, includeKnowledge)) continue
-        const rawBlob = row.vec
-        if (!(rawBlob instanceof Uint8Array)) continue
-        const score = cosineSimilarity(qVec, unpackFloat32(rawBlob))
-        if (score <= 0) continue
-        const docKey = String(row.doc_key)
-        if (!byDocKey.has(docKey)) {
-          byDocKey.set(docKey, {
-            hit: { kind, ref: String(row.ref), label: String(row.label), body: String(row.body), at: String(row.at) },
-            baseId: typeof row.base_id === 'string' ? row.base_id : '',
-          })
-        }
-        scored.push({ docKey, score })
+  const rawVec = options?.queryVector
+  if (Array.isArray(rawVec) && rawVec.length > 0) {
+    const qVec = new Float32Array(rawVec)
+    const scored: Array<{ readonly docKey: string; readonly score: number }> = []
+    const rows = handle.stmtReadVectors.all() as Array<Record<string, unknown>>
+    for (const row of rows) {
+      if (options?.embedModel !== undefined && row.model !== options.embedModel) continue
+      const scopeKey = String(row.scope_key)
+      if (scopeKey !== 'global' && (wsRef === null || scopeKey !== wsRef)) continue
+      const kind = normalizeRecallKind(row.kind)
+      if (!isKindAllowed(kind, includeMemory, includeKnowledge)) continue
+      const rawBlob = row.vec
+      if (!(rawBlob instanceof Uint8Array)) continue
+      const score = cosineSimilarity(qVec, unpackFloat32(rawBlob))
+      if (score <= 0) continue
+      const docKey = String(row.doc_key)
+      if (!byDocKey.has(docKey)) {
+        byDocKey.set(docKey, {
+          hit: { kind, ref: String(row.ref), label: String(row.label), body: String(row.body), at: String(row.at) },
+          baseId: typeof row.base_id === 'string' ? row.base_id : '',
+        })
       }
-      scored.sort((a, b) => b.score - a.score)
-      vectorKeys = scored.slice(0, limit * 4).map((item) => item.docKey)
+      scored.push({ docKey, score })
     }
+    scored.sort((a, b) => b.score - a.score)
+    vectorKeys = scored.slice(0, limit * 4).map((item) => item.docKey)
   }
 
   const fusedPairs = vectorKeys.length > 0
@@ -990,6 +1028,21 @@ export async function recallHybrid(
     incrementCitations(handle, cited)
   }
   return { state: 'ok', hits }
+}
+
+export async function recallHybrid(
+  root: string,
+  query: string,
+  limit = RECALL_TOP_K,
+  options?: RecallHybridOptions,
+): Promise<MemoryRecallRead> {
+  const queryVector = typeof options?.embedQuery === 'function'
+    ? await options.embedQuery(query).catch(() => null)
+    : null
+  return recallHybridWithQueryVector(root, query, limit, {
+    ...options,
+    queryVector,
+  })
 }
 
 export function searchRecallUnified(root: string, query: string, limit: number = 15): readonly UnifiedRecallSearchHit[] {

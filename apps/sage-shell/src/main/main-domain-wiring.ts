@@ -12,9 +12,10 @@ import { createDomainScheduleSource } from './domain/schedule-source.js'
 import { createDomainTicketStore } from './domain/ticket-store.js'
 import { createDomainWatchSource } from './domain/watch-source.js'
 import { createDomainWebhookSource } from './domain/webhook-source.js'
+import { installLaunchAgent, parseAutomationWakeArgv, runSystemLaunchctl, uninstallLaunchAgent } from './domain/launch-agent.js'
 import { handleDomainSourceWrite } from './domain/domain-source-mutations.js'
 import type { DomainScope, DomainTicket } from './domain/types.js'
-import type { DomainStatus, DomainTicketRecord, DomainTicketWriteRequest, DomainTicketWriteOutcome, PlaybookOutcome, SessionChannelStatus, WorkspaceListStatus } from '../appservice/contracts.js'
+import type { AutomationWriteRequest, DomainStatus, DomainTicketRecord, DomainTicketWriteRequest, DomainTicketWriteOutcome, PlaybookOutcome, SessionChannelStatus, WorkspaceListStatus } from '../appservice/contracts.js'
 import { isRuntimeEffectiveObservation, type RuntimeEffectiveObservation } from '../protocol.js'
 import type { ShellHostProcess } from './runtime/host-process.js'
 import type { SagePaths } from '../profile/paths.js'
@@ -46,6 +47,12 @@ export interface DomainAutomationDeps {
   readonly tokenLimits?: Pick<TokenLimitStore, 'evaluate' | 'recordAlert'>
   /** E2E-12 (P1-T31): resolves workspaceId -> verified workspace path on server side. */
   readonly listWorkspaces?: () => Promise<WorkspaceListStatus> | WorkspaceListStatus
+  readonly launchAgentHost?: {
+    readonly enabled: boolean
+    readonly homeDir: string
+    readonly executablePath: string
+    readonly runLaunchctl?: (args: readonly string[]) => Promise<boolean>
+  }
   readonly pollIntervalMs?: number
   readonly turnTimeoutMs?: number
 }
@@ -264,9 +271,54 @@ export function createDomainAutomationWiring(deps: DomainAutomationDeps) {
     deps.execute,
     deps.tokenLimits,
   )
+  const syncLaunchAgentForWrite = (request: AutomationWriteRequest, outcome: ReturnType<typeof automationWiring.providers.automationWrite>): void => {
+    const hostCfg = deps.launchAgentHost
+    if (hostCfg === undefined || !hostCfg.enabled) return
+    const runLaunchctl = hostCfg.runLaunchctl ?? runSystemLaunchctl
+    if (outcome.state === 'deleted') {
+      void uninstallLaunchAgent({
+        homeDir: hostCfg.homeDir,
+        definitionId: outcome.definitionId,
+        userAuthorized: true,
+        runLaunchctl,
+      }).catch(() => undefined)
+      return
+    }
+    if (outcome.state === 'saved') {
+      const def = outcome.definition
+      if (def.enabled && def.wakeWhenClosed === true && def.schedule.kind !== 'manual') {
+        void installLaunchAgent({
+          homeDir: hostCfg.homeDir,
+          definitionId: def.definitionId,
+          executablePath: hostCfg.executablePath,
+          schedule: def.schedule,
+          userAuthorized: true,
+          runLaunchctl,
+        }).catch(() => undefined)
+      } else {
+        void uninstallLaunchAgent({
+          homeDir: hostCfg.homeDir,
+          definitionId: def.definitionId,
+          userAuthorized: true,
+          runLaunchctl,
+        }).catch(() => undefined)
+      }
+    }
+  }
+  const dispatchWakeArgv = (argv: readonly string[]): boolean => {
+    const wakeId = parseAutomationWakeArgv(argv)
+    if (wakeId === null) return false
+    const outcome = automationWiring.providers.automationWrite({ operation: 'run-now', definitionId: wakeId })
+    return outcome.state === 'ran'
+  }
   return {
     providers: {
       ...automationWiring.providers,
+      automationWrite: (request: AutomationWriteRequest) => {
+        const outcome = automationWiring.providers.automationWrite(request)
+        syncLaunchAgentForWrite(request, outcome)
+        return outcome
+      },
       domain: (): DomainStatus => {
         const tickets = domainEngine.list()
         return tickets === null
@@ -306,6 +358,7 @@ export function createDomainAutomationWiring(deps: DomainAutomationDeps) {
     /** Test seam: the Source instances' own handles (poll/status) so a spec
      *  drives one poll cycle instead of waiting on the interval. */
     domainSources: { schedule: scheduleSource, watch: watchSource, webhook: webhookSource },
+    dispatchWakeArgv,
     stop: () => {
       stopped = true
       for (const timer of activeTimers) clearTimeout(timer)

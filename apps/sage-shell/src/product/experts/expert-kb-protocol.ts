@@ -37,15 +37,34 @@ const DEFAULT_NATIVE_KB_PROTOCOL = [
   '- 冲突与回执飞轮：口径冲突并列各来源；每次采纳或评估检索结果后调用 `kb_feedback(qmid, verdict, comment)`；严禁修改本体资产或泄露凭证。',
 ].join('\n')
 
+const DEFAULT_CONTENT_AUDIT_PROTOCOL = [
+  '- 范围：多模态品牌图文与素材合规判定（支持 1–20 张图片幂等提交，非最终法律放行签章）。',
+  '- 调用顺序：先调 `review_describe` / `review_health` 确认规则集与服务状态，再调 `review_submit` 提交幂等审核任务；轮询 `review_get_job`，按游标分页调 `review_get_image` 读取单图明细，需视觉标注时调 `review_get_annotation` 获取 24h 签名图。',
+  '- 判定铁律：「未命中 ≠ 合规」——凡命中高危项、置信度不足或模型存疑，必须标记转交人工合规专席签核，严禁自动对外承诺放行。',
+  '- 写操作边界：`review_submit` 与 `review_cancel` 须经逐次授权；取消任务仅终止队列作业，绝不代表素材已通过审核。',
+].join('\n')
+
 const BUILTIN_TEMPLATES: Readonly<Record<string, string>> = {
-  'kb-agent-qa': DEFAULT_AD_KB_PROTOCOL,
   'kb_agent_qa': DEFAULT_AD_KB_PROTOCOL,
-  'kb-nativo': DEFAULT_NATIVE_KB_PROTOCOL,
   'kb_nativo': DEFAULT_NATIVE_KB_PROTOCOL,
+  'content_audit': DEFAULT_CONTENT_AUDIT_PROTOCOL,
+  'audit_brand_content': DEFAULT_CONTENT_AUDIT_PROTOCOL,
 }
 
 export function getDefaultKbProtocolTemplate(serverName: string): string | null {
-  return BUILTIN_TEMPLATES[serverName.trim().toLowerCase()] ?? null
+  const key = serverName
+    .trim()
+    .toLowerCase()
+    .replaceAll('-', '_')
+    .replace(/^mcp__/u, '')
+    .replace(/__$/u, '')
+  if (key === '') return null
+  const exact = BUILTIN_TEMPLATES[key]
+  if (exact !== undefined) return exact
+  if (key.startsWith('kb_agent_qa_')) return DEFAULT_AD_KB_PROTOCOL
+  if (key.startsWith('kb_nativo_')) return DEFAULT_NATIVE_KB_PROTOCOL
+  if (key.startsWith('content_audit_')) return DEFAULT_CONTENT_AUDIT_PROTOCOL
+  return null
 }
 
 function escapeXmlAttr(value: string): string {

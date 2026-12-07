@@ -107,10 +107,15 @@ describe('NA-08 / NA-09 / NA-10: 4-seat pilot eval, contract suffix compilation 
     })).toThrow(/\{\{ or \}\}/u)
 
     const patchYaml = readFileSync(join(REPO_ROOT, 'apps/sage-shell/config/sage-expert-presets.patch.yml'), 'utf8')
-    const prefixMatches = patchYaml.match(/^ {14}prefix: /gmu) ?? []
-    const suffixMatches = patchYaml.match(/^ {14}suffix: /gmu) ?? []
-    expect(prefixMatches).toHaveLength(53)
-    expect(suffixMatches).toHaveLength(4)
+    const seatLines = patchYaml
+      .split('\n')
+      .filter((line) => line.startsWith('# @sage-expert-seat-json: '))
+      .map((line) => JSON.parse(line.slice('# @sage-expert-seat-json: '.length)) as { prefix?: string; suffix?: string })
+    expect(seatLines).toHaveLength(53)
+    expect(seatLines.filter((s) => typeof s.prefix === 'string' && s.prefix.length > 0)).toHaveLength(53)
+    expect(seatLines.filter((s) => typeof s.suffix === 'string' && s.suffix.length > 0)).toHaveLength(4)
+    expect(patchYaml.trimEnd().endsWith('[]')).toBe(true)
+    expect(patchYaml.split('\n').length).toBeLessThan(120)
   })
 
   it('NA-10: enforces global scope lock, recallEnabled gating, secret/tag sanitization, zero-content audit, read-only citations & stdio MCP framing', async () => {

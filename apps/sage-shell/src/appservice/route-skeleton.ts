@@ -1739,11 +1739,14 @@ function parseAutomationWrite(body: string): AutomationWriteRequest | undefined 
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
     const definition = raw as Record<string, unknown>
     const keys = Object.keys(definition)
-    if (!keys.every((key) => ['definitionId', 'name', 'schedule', 'playbookRef', 'enabled', 'misfirePolicy', 'executor'].includes(key))) return undefined
+    if (!keys.every((key) => ['definitionId', 'name', 'schedule', 'playbookRef', 'enabled', 'misfirePolicy', 'wakeWhenClosed', 'executor'].includes(key))) return undefined
     if (!keys.includes('name') || !keys.includes('schedule') || !keys.includes('playbookRef') || !keys.includes('enabled')) return undefined
     const misfireRaw = definition.misfirePolicy
     if (misfireRaw !== undefined && misfireRaw !== 'skip' && misfireRaw !== 'run-once') return undefined
     const misfirePolicy = misfireRaw as AutomationMisfirePolicy | undefined
+    const wakeRaw = definition.wakeWhenClosed
+    if (wakeRaw !== undefined && typeof wakeRaw !== 'boolean') return undefined
+    const wakeWhenClosed = wakeRaw as boolean | undefined
     const name = definition.name
     if (typeof name !== 'string' || name.trim() === '' || name.length > 200) return undefined
     const schedule = parseAutomationScheduleValue(definition.schedule)
@@ -1783,6 +1786,7 @@ function parseAutomationWrite(body: string): AutomationWriteRequest | undefined 
         playbookRef,
         enabled: definition.enabled,
         ...(misfirePolicy === undefined ? {} : { misfirePolicy }),
+        ...(wakeWhenClosed === undefined ? {} : { wakeWhenClosed }),
         ...(executor === undefined ? {} : { executor }),
       },
     }

@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { MCP_PRESET_TEMPLATES, parseMcpDraftJson } from '../../src/product/app/desktop/extensions/mcp-preset-templates.js'
-import { mcpFormV2DraftToWriteRequest } from '../../src/product/app/desktop/extensions/mcp-actions.js'
+import { mcpFormV2DraftToWriteRequest, resolveKnownMcpPresetRef } from '../../src/product/app/desktop/extensions/mcp-actions.js'
 import { SAGE_DESKTOP_MCP_CSS } from '../../src/product/app/desktop/extensions/styles-mcp.js'
 import { McpFormV2, type McpFormV2Draft } from '../../src/product/app/desktop/extensions/mcp-form-v2.js'
 
@@ -37,17 +37,30 @@ function setInputValue(el: HTMLInputElement | HTMLTextAreaElement, value: string
 }
 
 describe('MKB-03 MCP templates, CSS scale, and McpFormV2', () => {
-  it('ships kb-agent-qa and kb-nativo presets with zero machine paths or real secrets', () => {
+  it('ships kb-agent-qa, kb-agent-qa-prod, kb-nativo and content-audit presets with zero machine paths or real secrets', () => {
     const rawJson = JSON.stringify(MCP_PRESET_TEMPLATES)
     expect(rawJson).not.toContain('/Users/')
     expect(rawJson).not.toMatch(/Bearer\s+[A-Za-z0-9._-]{12,}/u)
 
     const ad = MCP_PRESET_TEMPLATES.find((p) => p.id === 'kb-agent-qa')
+    const adProd = MCP_PRESET_TEMPLATES.find((p) => p.id === 'kb-agent-qa-prod')
     const nativo = MCP_PRESET_TEMPLATES.find((p) => p.id === 'kb-nativo')
+    const audit = MCP_PRESET_TEMPLATES.find((p) => p.id === 'content-audit')
     expect(ad?.displayName).toBe('广告投放知识库')
     expect(ad?.draft.cwd).toContain('<AD_PROJECT_ROOT>')
+    expect(adProd?.displayName).toBe('广告投放知识库（云端）')
+    expect(adProd?.draft.url).toBe('https://ad.sagegogo.com/mcp/')
     expect(nativo?.displayName).toBe('NativeAgent知识库')
     expect(nativo?.draft.url).toBe('https://agent.sagegogo.com/kb/mcp/')
+    expect(audit?.displayName).toBe('守衡 · 内容审核')
+    expect(audit?.draft.url).toBe('https://ca.luteos.com/mcp')
+
+    expect(resolveKnownMcpPresetRef('kb-agent-qa')).toBe('kb-agent-qa')
+    expect(resolveKnownMcpPresetRef('kb-agent-qa-prod')).toBe('kb-agent-qa')
+    expect(resolveKnownMcpPresetRef('kb_nativo_prod')).toBe('kb-nativo')
+    expect(resolveKnownMcpPresetRef('content-audit')).toBe('content-audit')
+    expect(resolveKnownMcpPresetRef('content-audit-prod')).toBe('content-audit')
+    expect(resolveKnownMcpPresetRef('audit_brand_content')).toBe('content-audit')
   })
 
   it('enforces <= 220 lines and DESIGN.md scale on SAGE_DESKTOP_MCP_CSS', () => {

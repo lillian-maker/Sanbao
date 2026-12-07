@@ -1510,6 +1510,7 @@ export interface AutomationDefinition {
   readonly enabled: boolean
   readonly nextRunAt: string | null
   readonly misfirePolicy?: AutomationMisfirePolicy
+  readonly wakeWhenClosed?: boolean
   /** T9: the Executor binding the domain layer stamps into each Trigger's Mandate
    *  scope. Absent means the definition declares no executor — Tickets it produces
    *  answer `executor-unbound` on confirm, never a guessed workspace or expert.
@@ -1563,6 +1564,7 @@ export type AutomationWriteRequest =
       readonly playbookRef: string | null
       readonly enabled: boolean
       readonly misfirePolicy?: AutomationMisfirePolicy
+      readonly wakeWhenClosed?: boolean
       readonly executor?: {
         readonly workspaceRoot: string
         readonly expertRef: string

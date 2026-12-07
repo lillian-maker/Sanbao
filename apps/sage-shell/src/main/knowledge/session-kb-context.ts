@@ -13,6 +13,7 @@ import {
 import type { BridgeCaller } from '../runtime/bridge-answer.js'
 import type { SessionContextBindingEntry } from '../session/context-bindings-store.js'
 import {
+  canonicalMcpRecommendationKey,
   loadStaticExpertKbRecommendations,
   resolveExpertKnowledgeBases,
 } from './expert-kb-bindings.js'
@@ -69,7 +70,7 @@ const GENERIC_UNAVAILABLE_FALLBACK = '外部知识库暂不可用，请仅基于
 function resolveDefaultFallbackText(base: KnowledgeBaseSummary): string {
   const custom = base.mcpBinding?.unavailableFallbackText?.trim() ?? ''
   if (custom !== '' && custom !== GENERIC_UNAVAILABLE_FALLBACK) return custom
-  const targetKey = normalizeMcpServerKey(base.mcpBinding?.recommendedPresetRef ?? base.mcpBinding?.mcpServerName ?? '')
+  const targetKey = canonicalMcpRecommendationKey(base.mcpBinding?.recommendedPresetRef ?? base.mcpBinding?.mcpServerName ?? '')
   if (targetKey !== '') {
     const rec = loadStaticExpertKbRecommendations().find((item) => normalizeMcpServerKey(item.serverName) === targetKey)
     if (rec !== undefined && rec.unavailableFallbackText.trim() !== '') {

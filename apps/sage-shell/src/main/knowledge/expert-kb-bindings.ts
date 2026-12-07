@@ -48,6 +48,14 @@ function normalizeServerKey(name: string): string {
   return name.trim().toLowerCase().replace(/-/g, '_')
 }
 
+export function canonicalMcpRecommendationKey(name: string): string {
+  const key = normalizeServerKey(name)
+  if (key.startsWith('kb_agent_qa_')) return 'kb_agent_qa'
+  if (key.startsWith('kb_nativo_')) return 'kb_nativo'
+  if (key.startsWith('content_audit_') || key === 'audit_brand_content') return 'content_audit'
+  return key
+}
+
 function resolveDefaultRecommendationsPath(): string | null {
   const candidates = [
     '../../../../../assets/experts/expert-kb-recommendations.json',
@@ -221,11 +229,16 @@ function findMatchingMcpBase(
   recommendedServerName: string,
 ): KnowledgeBaseSummary | undefined {
   const targetKey = normalizeServerKey(recommendedServerName)
-  return bases.find((base) => {
+  const exact = bases.find((base) => {
     if (base.kind !== 'mcp' || base.mcpBinding === undefined) return false
     if (normalizeServerKey(base.mcpBinding.mcpServerName) === targetKey) return true
     return base.mcpBinding.recommendedPresetRef !== undefined
       && normalizeServerKey(base.mcpBinding.recommendedPresetRef) === targetKey
+  })
+  if (exact !== undefined) return exact
+  return bases.find((base) => {
+    if (base.kind !== 'mcp' || base.mcpBinding === undefined) return false
+    return canonicalMcpRecommendationKey(base.mcpBinding.mcpServerName) === targetKey
   })
 }
 

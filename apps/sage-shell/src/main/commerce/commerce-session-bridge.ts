@@ -21,7 +21,8 @@ export { persistQoderDomainArtifacts, readQoderDomainStoreCounts, readZeroConten
 import { resolveSessionKnowledgeInjection, type LiveMcpToolsSnapshot } from '../knowledge/session-kb-context.js'
 import { readKnowledgeBases } from '../knowledge/knowledge-store.js'
 import { getSessionContextBinding } from '../session/context-bindings-store.js'
-import { forgetRecallIndex, recallMemory, recallPromptLines } from '../memory/memory-recall.js'
+import { resolveRuntimeEmbeddingClient } from '../knowledge/embedding-client.js'
+import { forgetRecallIndex, recallHybridWithQueryVector, recallMemory, recallPromptLines, syncMissingRecallVectorsAsync } from '../memory/memory-recall.js'
 import { readMemoryStore } from '../memory/memory-store.js'
 import { readWorkspaceRules } from '../workspace/workspace-rules-store.js'
 import type { SagePaths } from '../../profile/paths.js'
@@ -114,6 +115,8 @@ export interface EffectiveContextOptions {
   readonly workspaceRef?: string | null
   readonly activePresetId?: string | null
   readonly liveMcpTools?: LiveMcpToolsSnapshot
+  readonly queryVector?: readonly number[] | null
+  readonly embedModel?: string
 }
 
 export function resolveEffectiveContext(
@@ -298,9 +301,20 @@ export function resolveEffectiveContext(
   // A05: recall runs on every send, so an unreadable memory store is a quiet skip (the settings
   // pane already reports it) while an unreadable index is stated in the line — never a silent zero.
   const memorySettings = readMemoryStore(paths.root)
+  const runtimeEmbedClient = resolveRuntimeEmbeddingClient()
+  const hasQueryVector = Array.isArray(options?.queryVector) && options.queryVector.length > 0
   const memoryLines: string[] = []
   if (memorySettings.state === 'read' && memorySettings.settings.recallEnabled) {
-    const recall = recallMemory(paths.root, combined, undefined, { activeWorkspaceRef: options?.workspaceRef ?? null })
+    if (runtimeEmbedClient !== null) {
+      void syncMissingRecallVectorsAsync(paths.root, runtimeEmbedClient, 16).catch(() => 0)
+    }
+    const recall = hasQueryVector
+      ? recallHybridWithQueryVector(paths.root, combined, undefined, {
+        activeWorkspaceRef: options?.workspaceRef ?? null,
+        queryVector: options?.queryVector ?? null,
+        ...(options?.embedModel === undefined ? {} : { embedModel: options.embedModel }),
+      })
+      : recallMemory(paths.root, combined, undefined, { activeWorkspaceRef: options?.workspaceRef ?? null })
     if (recall.state === 'unavailable') {
       memorySources.push('memory:unavailable')
       memoryLines.push('【记忆召回失败：本机索引不可用，本次未注入记忆】')
@@ -319,10 +333,20 @@ export function resolveEffectiveContext(
     } else {
       // BC-04: personal memory recall stays disabled (`includeMemory: false` strips `memory` rows)
       // while local knowledge-base RAG remains active.
-      const kbRecall = recallMemory(paths.root, combined, undefined, {
-        activeWorkspaceRef: options?.workspaceRef ?? null,
-        includeMemory: false,
-      })
+      if (runtimeEmbedClient !== null) {
+        void syncMissingRecallVectorsAsync(paths.root, runtimeEmbedClient, 16).catch(() => 0)
+      }
+      const kbRecall = hasQueryVector
+        ? recallHybridWithQueryVector(paths.root, combined, undefined, {
+          activeWorkspaceRef: options?.workspaceRef ?? null,
+          includeMemory: false,
+          queryVector: options?.queryVector ?? null,
+          ...(options?.embedModel === undefined ? {} : { embedModel: options.embedModel }),
+        })
+        : recallMemory(paths.root, combined, undefined, {
+          activeWorkspaceRef: options?.workspaceRef ?? null,
+          includeMemory: false,
+        })
       if (kbRecall.state === 'ok' && kbRecall.hits.length > 0) {
         for (const hit of kbRecall.hits) kbSources.push(`kb-recall:${hit.ref}`)
         const summary = kbRecall.hits

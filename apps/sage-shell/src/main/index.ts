@@ -9,7 +9,7 @@ import { readdir, realpath, readFile, stat, access, mkdir } from 'node:fs/promis
 import { constants as fsConstants } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { app, BrowserWindow, dialog, nativeTheme, protocol, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, nativeTheme, protocol, safeStorage, session, shell } from 'electron'
 import { acquireStartupLock, releaseStartupLock } from './shell/root-lock-startup.js'
 import { evaluateStartupRootActivation } from './shell/root-boot-controller.js'; import { createMainAutoUpdater } from './shell/auto-updater.js'
 import { createRootLifecycleController, handleBootFailureShutdown } from './shell/root-lifecycle.js'; import { createIdentitySessionManager } from './authority/identity-session-manager.js'; import { createRootEligibility } from '../base/root-eligibility.js'
@@ -96,10 +96,9 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { resolveOidcConfigForLaunch } from './authority/oidc-config.js'
 import { createProductionAdapter } from './authority/oidc-runtime.js'
-import { createTokenVault } from './authority/token-vault.js'
-import { TRIAL_BANNER_SCRIPT, TRIAL_MODE_ENV, decideTrialRoot, prepareTrialRoot, provisionTrialPolicy, readTrialPolicyTemplate, readTrialRootFacts, readArtifactTrialBuild, decideTrialWorkspace, resolveTrialScope, trialPolicyTemplatePath, trialSessionFacts, type TrialScope, describeTrialRefusal } from './authority/trial-mode.js'
+import { createMainAuthorityVault } from './authority/token-vault-persistence.js'
+import { TRIAL_BANNER_SCRIPT, TRIAL_MODE_ENV, decideTrialRoot, prepareTrialRoot, provisionTrialPolicy, readTrialPolicyTemplate, readTrialRootFacts, readArtifactTrialBuild, decideTrialWorkspace, resolveTrialScope, trialPolicyTemplatePath, type TrialScope, describeTrialRefusal } from './authority/trial-mode.js'
 import { shouldGateIdentity } from '../appservice/identity-route-gate.js'
-import { createIdentityRegistry } from './authority/identity-registry.js'
 import type { SageAppServiceOptions } from './app-service.js'
 import { createSageAppServiceProviders, resolveFixtureProjection } from './app-service.js'
 import { createCredentialResolver, createCredentials } from './authority/instance-credential.js'
@@ -444,15 +443,14 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       deepLink: { matterRef: event.matterRef, requestId: null },
     })
   }
-  // R11: the timer runs here, in main. `stop` clears it on app exit; the persisted nextRunAt
-  // stays untouched so the next boot resumes from it.
-  // T9: domain engine + automation scheduler live in main-domain-wiring.ts (line-count contract).
+  // R11 + T9 + BC-15: domain engine, automation scheduler, and macOS LaunchAgent wake wiring.
   const automationWiring = createDomainAutomationWiring({
     paths, listWorkspaces: () => foldWorkspaces(), notify: (input) => notificationDelivery.deliver(input), send: (request) => sessionChannel.send(request), stop: (req) => sessionChannel.stop(req), tokenLimits,
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload), runtimeEffective: runtimeEffectiveReader(host),
     execute: createAutomationPlaybookExecutor((request) => Promise.resolve(playbookWiring.playbookRun(request))),
     readStatus: (req) => sessionChannel.read(req),
     onTurnEnd: (m, s, meta) => { telemetry.recordTurnEnd(m, s, meta) },
+    launchAgentHost: { enabled: app.isPackaged && process.platform === 'darwin', homeDir: homedir(), executablePath: process.execPath },
   })
   app.on('will-quit', () => automationWiring.stop())
   const pendingInputs = createPendingInputs({
@@ -1118,23 +1116,19 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     matterAdminBatch: matterAdmin.batch,
     matterAdminRename: sessionUxWiring.matterAdminRename,
   }
-  const vault = createTokenVault({ mintSessionRef: () => randomBytes(32).toString('base64url') })
-  if (trialScope.mode === 'active') {
-    const flow = vault.beginPending()
-    if (flow !== null) {
-      const facts = trialSessionFacts(trialStartedAt)
-      vault.signIn(flow, {
-        accessToken: '',
-        idToken: '',
-        displayName: facts.displayName,
-        identityHandle: facts.identityHandle,
-        issuer: facts.issuer,
-        authenticatedAt: facts.authenticatedAt,
-        expiresAt: facts.expiresAt,
-      })
-    }
-    process.stdout.write(`sage shell: trial mode active (${trialScope.reason})\n`)
-  }
+  const { vault, identityRegistry, hydratedFromDisk } = createMainAuthorityVault({
+    sageRoot: paths.root,
+    isPackaged: app.isPackaged,
+    trialActive: trialScope.mode === 'active',
+    ...(trialScope.mode === 'active' ? { trialReason: trialScope.reason } : {}),
+    trialStartedAt,
+    cipher: {
+      isEncryptionAvailable: () => safeStorage.isEncryptionAvailable(),
+      encryptString: (plain) => safeStorage.encryptString(plain),
+      decryptString: (buf) => safeStorage.decryptString(buf),
+    },
+    randomBase64Url: () => randomBytes(32).toString('base64url'),
+  })
   // One credentials port serves both the `/.sage/credentials` route and the inbox poller's
   // presence probe — same write-only bridge, same identity-session admission.
   const credentialsPort = createCredentials(
@@ -1189,7 +1183,6 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     }
     return readPolicy
   }
-  const identityRegistry = createIdentityRegistry({ randomHandle: () => randomBytes(32).toString('base64url') })
   const resolvedOidcConfig = resolveOidcConfigForLaunch({ isPackaged: app.isPackaged, resourcesPath: process.resourcesPath, env: process.env })
   if (!resolvedOidcConfig.ok) {
     console.error('oidc config missing: ' + resolvedOidcConfig.missing.join(','))
@@ -1222,6 +1215,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       else invalidateActiveMatterContext()
     },
   })
+  if (hydratedFromDisk) void identitySessions.ensureFresh().catch(() => undefined)
 
   const callerGate = installSageCallerGate(session.defaultSession, () => sageWindow)
 
@@ -1582,10 +1576,13 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   })
   scheduleHostRestartImpl = quitLifecycle.scheduleHostRestart
   drainForUpdateImpl = quitLifecycle.drainForUpdate
+  dispatchAutomationWakeImpl = (argv) => { automationWiring.dispatchWakeArgv(argv) }
+  automationWiring.dispatchWakeArgv(process.argv)
 }
 
 let sageBootPaths: SagePaths | null = null
 let activeHostForShutdown: ShellHostProcess | null = null
+let dispatchAutomationWakeImpl: ((argv: readonly string[]) => void) | null = null
 async function bootstrap(): Promise<void> {
   const buildMetadataPath = join(process.resourcesPath, 'sage-build.json')
   const trialScope = resolveTrialScope({
@@ -1633,7 +1630,8 @@ async function bootstrap(): Promise<void> {
   if (rootActivation.state === 'refused') { releaseStartupLock(); return refuseDuplicateRootLaunch(rootActivation.code, paths.root) }
   sageBootPaths = paths; recordBootAttempt(paths)
   initMainObservability(paths)
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, commandLine) => {
+    dispatchAutomationWakeImpl?.(commandLine)
     const primary = sagePrimaryWindow
     if (primary === null || primary.isDestroyed()) return
     if (primary.isMinimized()) primary.restore()

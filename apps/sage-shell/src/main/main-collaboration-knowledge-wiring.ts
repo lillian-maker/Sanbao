@@ -10,6 +10,7 @@ import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../product/experts/expe
 import { readExtensionsUserLayer, removeExtensionsCategoryEntry, writeExtensionsCategoryLayer } from './extensions/extensions.js'
 import { readExpertDirectory, mutateExpertDirectory } from './extensions/expert-directory-store.js'
 import { mutateMemoryStore, readMemoryStore } from './memory/memory-store.js'
+import { syncMissingRecallVectorsAsync } from './memory/memory-recall.js'
 import { createBridgeDistillInvoker, distillTurnMemoryCandidates, distillTurnMemoryCandidatesAsync, readMemoryCandidates } from './memory/memory-candidates.js'
 import { join } from 'node:path'
 import type { BridgeCaller } from './runtime/bridge-answer.js'
@@ -161,7 +162,11 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
           if (parsed.text.length > MAX_KNOWLEDGE_IMPORT_CHARS) {
             return { state: 'unavailable' as const, reason: 'source-too-large' as const }
           }
-          return createKnowledgeBase(paths.root, { ...importRequest, text: parsed.text })
+          const saved = createKnowledgeBase(paths.root, { ...importRequest, text: parsed.text })
+          if (saved.state === 'saved') {
+            void syncMissingRecallVectorsAsync(paths.root).catch(() => 0)
+          }
+          return saved
         })()
       }
       if (request.kind === 'expert-binding-set') {
@@ -171,7 +176,11 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
         return removeExpertKnowledgeBinding(paths.root, request)
       }
       // note-append and document-import both live in the store (A06): one write面 for entries.
-      return createKnowledgeBase(paths.root, request)
+      const created = createKnowledgeBase(paths.root, request)
+      if (created.state === 'saved') {
+        void syncMissingRecallVectorsAsync(paths.root).catch(() => 0)
+      }
+      return created
     },
   }
   /** QDR.P07: the collaboration write port. Same reason as the knowledge port — the store needs the

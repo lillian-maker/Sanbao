@@ -284,7 +284,21 @@ export async function distillTurnMemoryCandidatesAsync(
   return { state: 'staged', added: result.added, mode }
 }
 
-/** BC-17: scratch utility session bridge invoker with BC-06 try/finally cancel cleanup. */
+export function resolveDistillModelChoice(rawModel: string): { readonly provider: string; readonly model: string } | null {
+  const trimmed = rawModel.trim()
+  if (trimmed === '' || trimmed === 'sage-standard') return null
+  const slashIdx = trimmed.indexOf('/')
+  if (slashIdx > 0 && slashIdx < trimmed.length - 1) {
+    return { provider: trimmed.slice(0, slashIdx).trim(), model: trimmed.slice(slashIdx + 1).trim() }
+  }
+  const lower = trimmed.toLowerCase()
+  if (lower.startsWith('deepseek')) return { provider: 'deepseek', model: trimmed }
+  if (lower.startsWith('claude-')) return { provider: 'anthropic', model: trimmed }
+  if (lower.startsWith('gpt-') || /^o[134](?:$|-)/u.test(lower)) return { provider: 'openai', model: trimmed }
+  return null
+}
+
+/** BC-17: scratch utility session bridge invoker with distillModel routing and BC-06 try/finally cancel cleanup. */
 export function createBridgeDistillInvoker(deps: {
   readonly callBridge: BridgeCaller
   readonly scratchDir: string
@@ -293,7 +307,7 @@ export function createBridgeDistillInvoker(deps: {
 }): NonNullable<MemoryDistillLlmDeps['invokeModel']> {
   const nextId = deps.nextId ?? randomUUID
   const pollMs = deps.pollMs ?? 300
-  return async ({ prompt, timeoutMs }) => {
+  return async ({ model, prompt, timeoutMs }) => {
     try { mkdirSync(deps.scratchDir, { recursive: true, mode: 0o700 }) } catch { return null }
     const created = asBridgeAnswer(await deps.callBridge('session/create', [{ cwd: deps.scratchDir }]).catch(() => null))
     if (!created.ok || !isRecord(created.result) || typeof created.result.sessionId !== 'string' || created.result.sessionId === '') {
@@ -302,6 +316,14 @@ export function createBridgeDistillInvoker(deps: {
     const sessionId = created.result.sessionId
     let settled = false
     try {
+      const choice = resolveDistillModelChoice(model)
+      if (choice !== null) {
+        await deps.callBridge('session/select-model', [{
+          sessionId,
+          provider: choice.provider,
+          model: choice.model,
+        }]).catch(() => null)
+      }
       const sent = asBridgeAnswer(await deps.callBridge('session/prompt', [{
         requestId: `distill-${nextId()}`,
         sessionId,

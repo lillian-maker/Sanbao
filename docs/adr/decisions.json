@@ -25022,6 +25022,46 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0634",
+      "title": "ADR-0634 · Gate 0 运行时伪闭环收口、业务 MCP 模板完备化、TokenVault 钥匙串密封与 53 席专家预设按需懒挂载",
+      "status": "accepted（2026-12-07）",
+      "date": "2026-12-07",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "闭合六项运行时半接线能力（SAGE_EMBEDDING_* 入库与检索、飞书 pbbp2.Frame 二进制 Protobuf/Gzip/分片/ACK、LaunchAgent wakeWhenClosed 与 --automation-wake 唤醒、distillModel session/select-model 透传、i18n.english-pack 诚实回调 deferred 与 auth.oidc-cloud 文案对齐）。",
+          "constraints": [
+            "所有新增环境变量须登记于 base/env-registry.ts",
+            "未配置 Embedding 端点时必须零错误退回 FTS5"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "内置 kb-agent-qa-prod 与 content-audit 预设模板、review_* 工具读写分类、28 席专家协议绑定与 -prod 变体归一化，并在编排页与收件分诊条接入响应式 ExpertPortrait。",
+          "constraints": [
+            "预设模板零本机绝对路径与零明文密钥",
+            "review_submit 与 review_cancel 保持逐次写审批"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "通过 DATA_FILES.authoritySessionVault 与打包态 Electron safeStorage 密封持久化 TokenVault 会话，启动时经 IdentityRegistry 重建运行时 identityHandle 并校验刷新，登出或刷新拒绝立即物理删除文件。",
+          "constraints": [
+            "加密不可用或处于试用模式时绝不落盘任何字节",
+            "运行时 identityHandle 绝不写入磁盘"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "将 sage-expert-presets.patch.yml 折叠为单模板 + 53 条席位记录（顶层 []），由 host/lazy-expert-presets.ts 广播 57 项预设并单飞按需挂载，保持 runtimeDescriptorDigest 与只读基座零漂移。",
+          "constraints": [
+            "保留用户 cordis.local.patch.yml 同 id 覆盖优先级",
+            "不修改 dsh-web-app 与 shell.cordis.patch.yml 签名层字节"
+          ]
+        }
+      ]
     }
   ]
 }

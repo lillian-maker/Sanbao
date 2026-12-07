@@ -74,6 +74,7 @@ export function AutomationForm({ onClose, playbooks, initialName, editingDefinit
   const seedWeekdays = seedSchedule?.kind === 'weekly' ? [...seedSchedule.weekdays] : [1, 2, 3, 4, 5]
   const seedCron = seedSchedule?.kind === 'cron' ? seedSchedule.expression : '0 9 * * 1-5'
   const seedMisfire: AutomationMisfirePolicy | '' = editingDefinition?.misfirePolicy ?? ''
+  const seedWakeWhenClosed = editingDefinition?.wakeWhenClosed === true
   const seedEnabled = editingDefinition?.enabled ?? true
 
   const [name, setName] = useState(seedName)
@@ -86,6 +87,7 @@ export function AutomationForm({ onClose, playbooks, initialName, editingDefinit
   const [weekdays, setWeekdays] = useState<readonly number[]>(seedWeekdays)
   const [cronExpression, setCronExpression] = useState(seedCron)
   const [misfirePolicy, setMisfirePolicy] = useState<AutomationMisfirePolicy | ''>(seedMisfire)
+  const [wakeWhenClosed, setWakeWhenClosed] = useState(seedWakeWhenClosed)
   const [enabled, setEnabled] = useState(seedEnabled)
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
@@ -100,6 +102,7 @@ export function AutomationForm({ onClose, playbooks, initialName, editingDefinit
     || weekdays.join(',') !== seedWeekdays.join(',')
     || cronExpression !== seedCron
     || misfirePolicy !== seedMisfire
+    || wakeWhenClosed !== seedWakeWhenClosed
     || enabled !== seedEnabled
   const requestClose = () => {
     if (isDirty && !busy) {
@@ -230,6 +233,10 @@ export function AutomationForm({ onClose, playbooks, initialName, editingDefinit
       : null}
     <label className="automation-check"><input type="checkbox" aria-label="开启调度" checked={enabled} disabled={busy}
       onChange={(event) => setEnabled(event.target.checked)} />开启调度（关闭后保留定义但不会触发）</label>
+    {scheduleKind !== 'manual'
+      ? <label className="automation-check"><input type="checkbox" aria-label="应用关闭时后台定时唤醒" checked={wakeWhenClosed} disabled={busy}
+          onChange={(event) => setWakeWhenClosed(event.target.checked)} />应用关闭时由系统后台定时唤醒执行（macOS LaunchAgents）</label>
+      : null}
     <p className="page-note">保存后进入「规则」列表；到点或手动运行都会记入「运行记录」。</p>
     {notice !== '' ? <p className="page-note knowledge-dialog-notice" role="status">{notice}</p> : null}
     {blocked !== null && blocked !== INTERVAL_MINUTES_ERROR ? <p className="page-note" role="note">{blocked}</p> : null}
@@ -289,6 +296,7 @@ export function AutomationForm({ onClose, playbooks, initialName, editingDefinit
                 playbookRef: targetPlaybookRef,
                 enabled,
                 ...(misfirePolicy === '' ? {} : { misfirePolicy }),
+                ...(scheduleKind !== 'manual' && wakeWhenClosed ? { wakeWhenClosed: true } : editingDefinition?.wakeWhenClosed ? { wakeWhenClosed: false } : {}),
               },
             })
             setBusy(false)

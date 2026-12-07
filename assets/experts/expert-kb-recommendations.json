@@ -117,6 +117,54 @@
           "rationale": "数据工程与质量（清源）检索知识检索工程方法与数据接入边界"
         }
       ]
+    },
+    {
+      "serverName": "content-audit",
+      "mcpNamespacePrefix": "mcp__content_audit__",
+      "displayName": "守衡 · 内容审核",
+      "unavailableFallbackText": "内容审核服务暂不可用，当前仅做人工规则初筛，「未命中 ≠ 合规」，禁止直接放行上架。",
+      "seats": [
+        {
+          "expertId": "AGT-005",
+          "role": "primary",
+          "rationale": "内控审计与独立复核（守衡）主绑定多模态品牌内容合规审核与存疑签核复核"
+        },
+        {
+          "expertId": "AGT-044",
+          "role": "primary",
+          "rationale": "产品合规与隐私（安界）主依据多模态宣称检测结果把控产品与市场准入红线"
+        },
+        {
+          "expertId": "AGT-043",
+          "role": "secondary",
+          "rationale": "法务与知识产权（律衡）核查图文素材版权、商标与知识产权侵权风险标注"
+        },
+        {
+          "expertId": "AGT-029",
+          "role": "secondary",
+          "rationale": "品牌战略与传播（立言）对照品牌传播调性与对外宣称边界复核营销内容"
+        },
+        {
+          "expertId": "AGT-030",
+          "role": "secondary",
+          "rationale": "内容与创意策划（叙事）在创意定稿前自检文案宣称与敏感词命中明细"
+        },
+        {
+          "expertId": "AGT-031",
+          "role": "secondary",
+          "rationale": "视觉视频与素材生产（绘影）批量提交 1–20 张视觉素材核验画面红线与标注图"
+        },
+        {
+          "expertId": "AGT-022",
+          "role": "secondary",
+          "rationale": "Amazon 商品与搜索运营（觅位）上架前复核 Listing 主辅图与 A+ 页面合规性"
+        },
+        {
+          "expertId": "AGT-027",
+          "role": "secondary",
+          "rationale": "店铺账号健康与规则（守店）排查平台政策违规风险并留存审核回执证据"
+        }
+      ]
     }
   ]
 }

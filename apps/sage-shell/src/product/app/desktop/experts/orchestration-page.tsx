@@ -4,6 +4,7 @@ import type { DesktopPlaybook, DesktopPlaybookRun, DesktopPlaybookRunStep } from
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { Button } from '../ui/button.js'
+import { ExpertPortrait, resolveExpertAvatarUrl, useActiveSageStyle } from '../ui/expert-avatar.js'
 import { PageHeader } from '../ui/page-header.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { fetchSessionSubRuns, type DesktopSubRuns } from '../lifecycle-actions.js'
@@ -139,6 +140,7 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
   readonly initialDraft?: PlaybookDraft | null
   readonly onConsumedDraft?: () => void
 }): ReactNode {
+  const activeStyle = useActiveSageStyle()
   const [name, setName] = useState('')
   const [steps, setSteps] = useState('')
   const [stepExperts, setStepExperts] = useState<Record<number, string>>({})
@@ -245,25 +247,32 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
       </label>
       {parsedSteps.length > 0 && formWritable
         ? <ul className="workspace-list" aria-label="步骤专家绑定">
-          {parsedSteps.map((stepText, idx) => <li key={idx} className="matter-row">
-            <span className="control-item-badge">{`步骤 ${String(idx + 1)}`}</span>
-            <small className="partition-row-note">{stepText}</small>
-            <select aria-label={`步骤 ${String(idx + 1)} 负责专家`} value={stepExperts[idx] ?? ''} disabled={busy}
-              onChange={(event) => { const val = event.currentTarget.value; setStepExperts((prev) => ({ ...prev, [idx]: val })) }}>
-              <option value="">自动安排</option>
-              {EXPERT_REGISTRY.experts.map((expert) => <option key={expert.id} value={expert.id}>{`${expert.alias} · ${expert.title}`}</option>)}
-              {customExperts.map((entry) => <option key={entry.expertId} value={entry.expertId}>{`${entry.name} · ${entry.role}（自建）`}</option>)}
-            </select>
-            {idx > 0
-              ? <select aria-label={`步骤 ${String(idx + 1)} 执行顺序`} value={stepDeps[idx] ?? ''} disabled={busy}
-                onChange={(event) => { const val = event.currentTarget.value; setStepDeps((prev) => ({ ...prev, [idx]: val })) }}>
-                <option value="">{`接在步骤 ${String(idx)} 后面`}</option>
-                <option value="parallel">和前面一起并行</option>
-                {idx >= 2 ? <option value="all-prev">{`等前 ${String(idx)} 步全做完再开始`}</option> : null}
-                {Array.from({ length: idx }, (_, depIdx) => <option key={depIdx + 1} value={`dep:${String(depIdx + 1)}`}>{`等步骤 ${String(depIdx + 1)} 做完`}</option>)}
+          {parsedSteps.map((stepText, idx) => {
+            const pickedRef = stepExperts[idx] ?? ''
+            const pickedAlias = pickedRef !== '' ? expertAliasFor(pickedRef) : null
+            return <li key={idx} className="matter-row">
+              <span className="control-item-badge">{`步骤 ${String(idx + 1)}`}</span>
+              {pickedAlias !== null
+                ? <ExpertPortrait expertId={pickedRef} alias={pickedAlias} size={18} />
+                : null}
+              <small className="partition-row-note">{stepText}</small>
+              <select aria-label={`步骤 ${String(idx + 1)} 负责专家`} value={pickedRef} disabled={busy}
+                onChange={(event) => { const val = event.currentTarget.value; setStepExperts((prev) => ({ ...prev, [idx]: val })) }}>
+                <option value="">自动安排</option>
+                {EXPERT_REGISTRY.experts.map((expert) => <option key={expert.id} value={expert.id}>{`${expert.alias} · ${expert.title}`}</option>)}
+                {customExperts.map((entry) => <option key={entry.expertId} value={entry.expertId}>{`${entry.name} · ${entry.role}（自建）`}</option>)}
               </select>
-              : null}
-          </li>)}
+              {idx > 0
+                ? <select aria-label={`步骤 ${String(idx + 1)} 执行顺序`} value={stepDeps[idx] ?? ''} disabled={busy}
+                  onChange={(event) => { const val = event.currentTarget.value; setStepDeps((prev) => ({ ...prev, [idx]: val })) }}>
+                  <option value="">{`接在步骤 ${String(idx)} 后面`}</option>
+                  <option value="parallel">和前面一起并行</option>
+                  {idx >= 2 ? <option value="all-prev">{`等前 ${String(idx)} 步全做完再开始`}</option> : null}
+                  {Array.from({ length: idx }, (_, depIdx) => <option key={depIdx + 1} value={`dep:${String(depIdx + 1)}`}>{`等步骤 ${String(depIdx + 1)} 做完`}</option>)}
+                </select>
+                : null}
+            </li>
+          })}
         </ul>
         : null}
       <button type="button" className="primary-button" aria-label={editing ? '保存修改' : DESKTOP_COPY.experts.workflowSaveTitle}
@@ -309,14 +318,21 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
       </p>
       {playbooks !== undefined && playbooks.length > 0
         ? <ul className="workspace-list" aria-label="已保存协作流程列表">
-          {playbooks.map((book) => <li key={book.playbookRef} className="matter-row partition-row">
-            <div className="partition-row-main">
-              <strong>{book.name}</strong>
-              <small>{book.steps.map((st) => {
-                const alias = expertAliasFor(st.expertRef)
-                return `${st.ordinal}. ${alias !== null ? `[${alias}] ` : ''}${st.instruction}${formatDepsTag(st.ordinal, st.dependsOn)}`
-              }).join(' → ')}</small>
-            </div>
+          {playbooks.map((book) => {
+            const uniqueExperts = [...new Set(book.steps.map((st) => st.expertRef).filter((ref): ref is string => ref !== null && ref !== ''))]
+            return <li key={book.playbookRef} className="matter-row partition-row">
+              <div className="partition-row-main">
+                <strong>
+                  {uniqueExperts.map((ref) => (
+                    <ExpertPortrait key={ref} expertId={ref} alias={expertAliasFor(ref) ?? ref} size={18} />
+                  ))}
+                  {book.name}
+                </strong>
+                <small>{book.steps.map((st) => {
+                  const alias = expertAliasFor(st.expertRef)
+                  return `${st.ordinal}. ${alias !== null ? `[${alias}] ` : ''}${st.instruction}${formatDepsTag(st.ordinal, st.dependsOn)}`
+                }).join(' → ')}</small>
+              </div>
             <span className="control-item-badge">{`${String(book.steps.length)} 步`}</span>
             {onRunPlaybook !== undefined
               ? <button type="button" className="text-button" aria-label={`运行流程 ${book.name}`} disabled={busy}
@@ -368,7 +384,8 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
                 : <button type="button" className="text-button" aria-label={`删除流程 ${book.name}`} disabled={busy}
                   onClick={() => setConfirmDeleteRef(book.playbookRef)}>删除</button>
               : null}
-          </li>)}
+            </li>
+          })}
         </ul>
         : null}
       {playbookRuns !== undefined && playbookRuns.length > 0
@@ -449,9 +466,13 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
             aria-label={`分工流程图：${String(swimlane.lanes.length)} 位专家，${String(swimlane.nodes.length)} 个步骤`}>
             {swimlane.lanes.map((lane, idx) => {
               const y = idx * 76 + 12
+              const avatarHref = resolveExpertAvatarUrl(lane.key, activeStyle)
               return <g key={lane.key} data-lane-key={lane.key}>
                 <rect x={0} y={y} width={swimlane.width} height={68} rx={8} fill="var(--sage-raised)" />
-                <text x={12} y={y + 38} fontSize={12} fontWeight={600} fill="var(--sage-ink)">{lane.label}</text>
+                {avatarHref !== ''
+                  ? <image href={avatarHref} x={10} y={y + 24} width={20} height={20} />
+                  : null}
+                <text x={avatarHref !== '' ? 36 : 12} y={y + 38} fontSize={12} fontWeight={600} fill="var(--sage-ink)">{lane.label}</text>
               </g>
             })}
             {swimlane.edges.map(({ from, to }) => {

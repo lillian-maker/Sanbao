@@ -10,6 +10,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { InboxChannelEntry } from './inbox-directory.js'
 import type { InboxMessageEntry } from './inbox-messages.js'
 import { createDesktopDraftWithFields } from '../lifecycle-actions.js'
+import { ExpertPortrait } from '../ui/expert-avatar.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { isRecord } from '../../../../base/record.js'
 
@@ -18,6 +19,8 @@ export interface InboxTriageSuggestion {
   readonly priorityLabel: string
   readonly category: '紧急异常' | '客户与订单跟进' | '跨席交接' | '常规通知'
   readonly recommendedExpert: string
+  readonly recommendedExpertId?: string
+  readonly recommendedExpertAlias?: string
   readonly draftGoal: string
 }
 
@@ -33,6 +36,8 @@ export function deriveInboxMessageTriage(message: Pick<InboxMessageEntry, 'text'
       priorityLabel: '高优待决',
       category: '紧急异常',
       recommendedExpert: '安界（合规与风险）',
+      recommendedExpertId: 'AGT-044',
+      recommendedExpertAlias: '安界',
       draftGoal: `处理来自${message.senderName}的紧急消息并制定止损方案：${txt.slice(0, 180)}`,
     }
   }
@@ -42,6 +47,8 @@ export function deriveInboxMessageTriage(message: Pick<InboxMessageEntry, 'text'
       priorityLabel: '建议跟进',
       category: '客户与订单跟进',
       recommendedExpert: '履约与运营专席',
+      recommendedExpertId: 'AGT-020',
+      recommendedExpertAlias: '行舟',
       draftGoal: `跟进来自${message.senderName}的业务事项并输出回复/执行清单：${txt.slice(0, 180)}`,
     }
   }
@@ -51,6 +58,8 @@ export function deriveInboxMessageTriage(message: Pick<InboxMessageEntry, 'text'
       priorityLabel: '协作待办',
       category: '跨席交接',
       recommendedExpert: '衡远（目标统筹）',
+      recommendedExpertId: 'AGT-001',
+      recommendedExpertAlias: '衡远',
       draftGoal: `承接${message.senderName}交办事项并拆解下一步动作：${txt.slice(0, 180)}`,
     }
   }
@@ -196,6 +205,13 @@ export function InboxMessageTriageBar({
 
   return (
     <div className="settings-observed-row inbox-triage-bar" data-triage-priority={triage.priority}>
+      {triage.recommendedExpertId !== undefined
+        ? <ExpertPortrait
+            expertId={triage.recommendedExpertId}
+            alias={triage.recommendedExpertAlias ?? triage.recommendedExpert}
+            size={18}
+          />
+        : null}
       <small className="page-note">
         {`分诊建议：${triage.priorityLabel}（${triage.category} · 推荐 ${triage.recommendedExpert}）`}
       </small>

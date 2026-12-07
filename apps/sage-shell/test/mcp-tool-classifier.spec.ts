@@ -58,7 +58,7 @@ function readRegistryExpertIds(): Set<string> {
 }
 
 describe('expert-kb-recommendations matrix', () => {
-  it('validates all 20 recommended seat mappings against the 53-seat expert registry with zero secrets or absolute paths', () => {
+  it('validates all 28 recommended seat mappings across 3 business MCPs against the 53-seat expert registry with zero secrets or absolute paths', () => {
     const recPath = resolve(repoRoot, 'assets/experts/expert-kb-recommendations.json')
     const raw = readFileSync(recPath, 'utf8')
 
@@ -75,11 +75,13 @@ describe('expert-kb-recommendations matrix', () => {
     const byServer = new Map(parsed.recommendations.map((item) => [item.serverName, item]))
     const adKb = byServer.get('kb-agent-qa')
     const nativeKb = byServer.get('kb-nativo')
+    const auditKb = byServer.get('content-audit')
     expect(adKb).toBeDefined()
     expect(nativeKb).toBeDefined()
+    expect(auditKb).toBeDefined()
 
     const totalSeats = parsed.recommendations.reduce((acc, item) => acc + item.seats.length, 0)
-    expect(totalSeats).toBe(20)
+    expect(totalSeats).toBe(28)
 
     expect(adKb?.seats.filter((s) => s.role === 'primary').map((s) => s.expertId)).toEqual(['AGT-032'])
     expect(adKb?.seats.filter((s) => s.role === 'secondary').map((s) => s.expertId).sort()).toEqual([
@@ -107,6 +109,19 @@ describe('expert-kb-recommendations matrix', () => {
       'AGT-046',
       'MGT-001',
       'MGT-003',
+    ])
+
+    expect(auditKb?.seats.filter((s) => s.role === 'primary').map((s) => s.expertId).sort()).toEqual([
+      'AGT-005',
+      'AGT-044',
+    ])
+    expect(auditKb?.seats.filter((s) => s.role === 'secondary').map((s) => s.expertId).sort()).toEqual([
+      'AGT-022',
+      'AGT-027',
+      'AGT-029',
+      'AGT-030',
+      'AGT-031',
+      'AGT-043',
     ])
 
     for (const server of parsed.recommendations) {
@@ -149,6 +164,22 @@ describe('classifyMcpToolClass', () => {
     }
     expect(classifyMcpToolClass('kb_feedback')).toBe('feedback')
     expect(classifyMcpToolClass('mcp__kb_nativo__kb_feedback')).toBe('feedback')
+
+    const auditReadonly = [
+      'review_describe',
+      'review_get_job',
+      'review_get_image',
+      'review_get_annotation',
+      'review_health',
+    ]
+    for (const tool of auditReadonly) {
+      expect(classifyMcpToolClass(tool)).toBe('readonly')
+      expect(classifyMcpToolClass(`mcp__content_audit__${tool}`)).toBe('readonly')
+    }
+    expect(classifyMcpToolClass('review_submit')).toBe('write')
+    expect(classifyMcpToolClass('mcp__content_audit__review_submit')).toBe('write')
+    expect(classifyMcpToolClass('review_cancel')).toBe('write')
+    expect(classifyMcpToolClass('mcp__content_audit__review_cancel')).toBe('write')
   })
 
   it('handles generic read/feedback/mutating prefixes and fails closed to write for unknown tools', () => {
@@ -173,11 +204,16 @@ describe('expert-kb-protocol bounded formatting', () => {
     expect(UNBOUND_MCP_ISOLATION_LINE.length).toBeLessThan(120)
 
     const adTemplate = getDefaultKbProtocolTemplate('kb-agent-qa')
+    const adProdTemplate = getDefaultKbProtocolTemplate('kb-agent-qa-prod')
     const nativeTemplate = getDefaultKbProtocolTemplate('kb-nativo')
+    const auditTemplate = getDefaultKbProtocolTemplate('content-audit')
     expect(adTemplate).toContain('kb_conflicts')
     expect(adTemplate).toContain('kb_ingest_propose')
+    expect(adProdTemplate).toBe(adTemplate)
     expect(nativeTemplate).toContain('kb_feedback')
     expect(nativeTemplate).toContain('kb_search')
+    expect(auditTemplate).toContain('review_submit')
+    expect(auditTemplate).toContain('未命中 ≠ 合规')
 
     const blockAd = formatProtocolBlock({
       baseName: '广告投放知识库',

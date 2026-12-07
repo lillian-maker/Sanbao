@@ -102,6 +102,8 @@ function parseDefinition(value: unknown): AutomationDefinition | null {
   if (executor === 'invalid') return null
   const misfirePolicy = value.misfirePolicy
   if (misfirePolicy !== undefined && misfirePolicy !== 'skip' && misfirePolicy !== 'run-once') return null
+  const wakeWhenClosed = value.wakeWhenClosed
+  if (wakeWhenClosed !== undefined && typeof wakeWhenClosed !== 'boolean') return null
   return {
     definitionId,
     name,
@@ -110,6 +112,7 @@ function parseDefinition(value: unknown): AutomationDefinition | null {
     enabled,
     nextRunAt,
     ...(misfirePolicy === undefined ? {} : { misfirePolicy }),
+    ...(wakeWhenClosed === undefined ? {} : { wakeWhenClosed }),
     ...(executor === null ? {} : { executor }),
   }
 }
@@ -208,6 +211,9 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
     if (incoming.misfirePolicy !== undefined && incoming.misfirePolicy !== 'skip' && incoming.misfirePolicy !== 'run-once') {
       return { state: 'refused', code: 'automation-invalid' }
     }
+    if (incoming.wakeWhenClosed !== undefined && typeof incoming.wakeWhenClosed !== 'boolean') {
+      return { state: 'refused', code: 'automation-invalid' }
+    }
     if (incoming.playbookRef !== null && (typeof incoming.playbookRef !== 'string' || incoming.playbookRef === '' || incoming.playbookRef.length > 256)) {
       return { state: 'refused', code: 'automation-invalid' }
     }
@@ -234,6 +240,7 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
       enabled: incoming.enabled,
       nextRunAt: nextRunAtFor(incoming, now),
       ...(incoming.misfirePolicy === undefined ? {} : { misfirePolicy: incoming.misfirePolicy }),
+      ...(incoming.wakeWhenClosed === undefined ? {} : { wakeWhenClosed: incoming.wakeWhenClosed }),
       // A save is a full replacement of the declared shape: absent clears an
       // earlier executor rather than keeping a binding the caller removed.
       ...(executor === null ? {} : { executor }),

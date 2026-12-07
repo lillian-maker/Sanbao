@@ -308,10 +308,11 @@ export async function probeDesktopMcpServer(server: DesktopMcpServer): Promise<M
   return { ok: false, message: outcome.kind === 'refused' || outcome.kind === 'unavailable' ? outcome.code : 'mcp-probe-unavailable', durationMs: 0 }
 }
 
-export function resolveKnownMcpPresetRef(serverName: string): 'kb-agent-qa' | 'kb-nativo' | undefined {
+export function resolveKnownMcpPresetRef(serverName: string): 'kb-agent-qa' | 'kb-nativo' | 'content-audit' | undefined {
   const key = serverName.trim().toLowerCase().replaceAll('-', '_')
-  if (key === 'kb_agent_qa') return 'kb-agent-qa'
-  if (key === 'kb_nativo') return 'kb-nativo'
+  if (key === 'kb_agent_qa' || key.startsWith('kb_agent_qa_')) return 'kb-agent-qa'
+  if (key === 'kb_nativo' || key.startsWith('kb_nativo_')) return 'kb-nativo'
+  if (key === 'content_audit' || key.startsWith('content_audit_') || key === 'audit_brand_content') return 'content-audit'
   return undefined
 }
 

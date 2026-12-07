@@ -27,7 +27,7 @@ export interface McpFormV2Draft {
 }
 
 export interface McpPresetTemplate {
-  readonly id: 'kb-agent-qa' | 'kb-nativo'
+  readonly id: 'kb-agent-qa' | 'kb-agent-qa-prod' | 'kb-nativo' | 'content-audit'
   readonly displayName: string
   readonly summary: string
   readonly setupNote: string
@@ -89,6 +89,62 @@ export const MCP_PRESET_TEMPLATES: readonly McpPresetTemplate[] = [
           name: 'Authorization',
           value: '',
           credentialRef: 'MCP_KB_NATIVO_AUTH',
+          configured: false,
+        },
+      ],
+      autoCreateKnowledgeBase: true,
+    },
+  },
+  {
+    id: 'kb-agent-qa-prod',
+    displayName: '广告投放知识库（云端）',
+    summary: '接入远程广告投放知识图谱与方法论检索服务，支持 10 个只读工具。',
+    setupNote: '请在 Authorization 输入框粘贴访问密钥原文，系统将安全写入本地凭据库并自动脱敏引用。',
+    draft: {
+      serverName: 'kb-agent-qa-prod',
+      displayName: '广告投放知识库（云端）',
+      transport: 'streamable-http',
+      command: '',
+      args: [],
+      cwd: '',
+      env: [],
+      envMode: 'preserve',
+      additionalWritableRoots: [],
+      url: 'https://ad.sagegogo.com/mcp/',
+      headers: [
+        {
+          id: 1,
+          name: 'Authorization',
+          value: '',
+          credentialRef: 'MCP_KB_AGENT_QA_PROD_AUTH',
+          configured: false,
+        },
+      ],
+      autoCreateKnowledgeBase: true,
+    },
+  },
+  {
+    id: 'content-audit',
+    displayName: '守衡 · 内容审核',
+    summary: '接入多模态品牌图文与素材合规审核服务，支持 7 个工具与 1–20 图幂等审核。',
+    setupNote: '请在 Authorization 输入框粘贴成员静态 Bearer 密钥，系统将安全写入本地凭据库并自动脱敏引用。',
+    draft: {
+      serverName: 'content-audit',
+      displayName: '守衡 · 内容审核',
+      transport: 'streamable-http',
+      command: '',
+      args: [],
+      cwd: '',
+      env: [],
+      envMode: 'preserve',
+      additionalWritableRoots: [],
+      url: 'https://ca.luteos.com/mcp',
+      headers: [
+        {
+          id: 1,
+          name: 'Authorization',
+          value: '',
+          credentialRef: 'MCP_CONTENT_AUDIT_AUTH',
           configured: false,
         },
       ],

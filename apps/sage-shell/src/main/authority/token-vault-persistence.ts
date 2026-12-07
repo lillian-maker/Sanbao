@@ -1,0 +1,380 @@
+/**
+ * OS-keychain (`safeStorage`) sealed persistence for `TokenVault` across restarts & updates.
+ *
+ * Security invariants:
+ * - Plaintext tokens NEVER touch disk: if `cipher.isEncryptionAvailable()` is false or throws,
+ *   saving is refused (fail-closed to in-memory-only session).
+ * - Runtime `identityHandle` NEVER touches disk (WT-02B.2C): on boot hydration, `resolveIdentity`
+ *   mints a fresh runtime handle for `(issuer, subject)` and seeds `IdentityRegistry` so later
+ *   OIDC refresh token grants stay continuous with `IdentitySessionManager`.
+ * - Trial sessions (`trial-mode.ts` D4, no `verifiedClaims`) NEVER persist.
+ * - `signOut()` and `clearIfCurrent()` immediately unlink the sealed file so logout/revocation
+ *   is durable across restarts.
+ */
+import { closeSync, constants, lstatSync, openSync, readFileSync, unlinkSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { isRecord } from '../../base/record.js'
+import { quarantineCorruptFile, writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
+import { createIdentityRegistry, type IdentityRegistry } from './identity-registry.js'
+import {
+  createTokenVault,
+  type TokenVault,
+  type VaultLease,
+  type VaultRefreshCommit,
+  type VaultSession,
+  type VaultVerifiedClaims,
+} from './token-vault.js'
+import { trialSessionFacts } from './trial-mode.js'
+
+const { O_NOFOLLOW, O_RDONLY } = constants
+const MAX_SEALED_FILE_BYTES = 65_536
+
+export const AUTHORITY_SESSION_VAULT_OUTER_SCHEMA = 'sage.authority.session-vault.sealed.v1'
+export const AUTHORITY_SESSION_VAULT_INNER_SCHEMA = 'sage.authority.session-vault.inner.v1'
+
+export interface SafeStorageCipherPort {
+  readonly isEncryptionAvailable: () => boolean
+  readonly encryptString: (plainText: string) => Buffer
+  readonly decryptString: (encrypted: Buffer) => string
+}
+
+export type HydrateSessionVaultOutcome =
+  | { readonly state: 'hydrated'; readonly displayName: string | null }
+  | { readonly state: 'absent' }
+  | { readonly state: 'cipher-unavailable' }
+  | { readonly state: 'expired-unrefreshable' }
+  | { readonly state: 'corrupt' }
+
+interface InnerSealedSessionPayload {
+  readonly schemaVersion: typeof AUTHORITY_SESSION_VAULT_INNER_SCHEMA
+  readonly accessToken: string
+  readonly idToken: string
+  readonly displayName: string | null
+  readonly issuer: string
+  readonly authenticatedAt: string
+  readonly expiresAt: string
+  readonly refreshToken?: string
+  readonly verifiedClaims: VaultVerifiedClaims
+}
+
+export function authoritySessionVaultPath(sageRoot: string): string {
+  return join(sageRoot, DATA_FILES.authoritySessionVault)
+}
+
+function clearSealedSessionFile(filePath: string): void {
+  try {
+    unlinkSync(filePath)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return
+    quarantineCorruptFile(filePath)
+  }
+}
+
+function isEncryptionReady(cipher: SafeStorageCipherPort | null): cipher is SafeStorageCipherPort {
+  if (cipher === null) return false
+  try {
+    return cipher.isEncryptionAvailable() === true
+  } catch {
+    return false
+  }
+}
+
+function parseVerifiedClaims(raw: unknown): VaultVerifiedClaims | null {
+  if (!isRecord(raw)) return null
+  if (typeof raw.issuer !== 'string' || raw.issuer.trim() === '') return null
+  if (typeof raw.subject !== 'string' || raw.subject.trim() === '') return null
+  if (!Array.isArray(raw.audience) || !raw.audience.every((aud) => typeof aud === 'string' && aud !== '')) {
+    return null
+  }
+  if (raw.authorizedParty !== undefined && typeof raw.authorizedParty !== 'string') return null
+  if (raw.authenticatedAt !== undefined && (typeof raw.authenticatedAt !== 'number' || !Number.isFinite(raw.authenticatedAt))) {
+    return null
+  }
+  if (raw.nonce !== undefined && typeof raw.nonce !== 'string') return null
+  return {
+    issuer: raw.issuer,
+    subject: raw.subject,
+    audience: [...(raw.audience as readonly string[])],
+    ...(raw.authorizedParty === undefined ? {} : { authorizedParty: raw.authorizedParty }),
+    ...(raw.authenticatedAt === undefined ? {} : { authenticatedAt: raw.authenticatedAt }),
+    ...(raw.nonce === undefined ? {} : { nonce: raw.nonce }),
+  }
+}
+
+function parseInnerPayload(rawText: string): InnerSealedSessionPayload | null {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(rawText)
+  } catch {
+    return null
+  }
+  if (!isRecord(parsed) || parsed.schemaVersion !== AUTHORITY_SESSION_VAULT_INNER_SCHEMA) return null
+  if (typeof parsed.accessToken !== 'string' || typeof parsed.idToken !== 'string') return null
+  if (parsed.displayName !== null && typeof parsed.displayName !== 'string') return null
+  if (typeof parsed.issuer !== 'string' || parsed.issuer.trim() === '') return null
+  if (typeof parsed.authenticatedAt !== 'string' || !Number.isFinite(Date.parse(parsed.authenticatedAt))) return null
+  if (typeof parsed.expiresAt !== 'string' || !Number.isFinite(Date.parse(parsed.expiresAt))) return null
+  if (parsed.refreshToken !== undefined && typeof parsed.refreshToken !== 'string') return null
+  const verifiedClaims = parseVerifiedClaims(parsed.verifiedClaims)
+  if (verifiedClaims === null || verifiedClaims.issuer !== parsed.issuer) return null
+  return {
+    schemaVersion: AUTHORITY_SESSION_VAULT_INNER_SCHEMA,
+    accessToken: parsed.accessToken,
+    idToken: parsed.idToken,
+    displayName: parsed.displayName,
+    issuer: parsed.issuer,
+    authenticatedAt: parsed.authenticatedAt,
+    expiresAt: parsed.expiresAt,
+    ...(parsed.refreshToken !== undefined && parsed.refreshToken !== '' ? { refreshToken: parsed.refreshToken } : {}),
+    verifiedClaims,
+  }
+}
+
+function sealCurrentVaultState(
+  filePath: string,
+  vault: TokenVault,
+  cipher: SafeStorageCipherPort | null,
+  nowIso: () => string,
+): boolean {
+  if (!isEncryptionReady(cipher)) return false
+  const identity = vault.identitySession()
+  const material = vault.refreshMaterial()
+  const snap = vault.snapshot()
+  if (identity === null || material === null || snap.status !== 'signed-in' || material.verifiedClaims === null) {
+    return false
+  }
+  const inner: InnerSealedSessionPayload = {
+    schemaVersion: AUTHORITY_SESSION_VAULT_INNER_SCHEMA,
+    accessToken: material.accessToken,
+    idToken: material.idToken,
+    displayName: snap.displayName,
+    issuer: identity.issuer,
+    authenticatedAt: identity.authenticatedAt,
+    expiresAt: identity.expiresAt,
+    ...(material.refreshToken !== null && material.refreshToken !== '' ? { refreshToken: material.refreshToken } : {}),
+    verifiedClaims: material.verifiedClaims,
+  }
+  let encrypted: Buffer
+  try {
+    encrypted = cipher.encryptString(JSON.stringify(inner))
+  } catch {
+    return false
+  }
+  if (!Buffer.isBuffer(encrypted) || encrypted.byteLength === 0) return false
+  return writeAtomicJson0600(filePath, {
+    schemaVersion: AUTHORITY_SESSION_VAULT_OUTER_SCHEMA,
+    sealedAt: nowIso(),
+    ciphertextBase64: encrypted.toString('base64'),
+  }).ok
+}
+
+function readAndHydrateIntoVault(input: {
+  readonly filePath: string
+  readonly vault: TokenVault
+  readonly cipher: SafeStorageCipherPort | null
+  readonly resolveIdentity: (arg: {
+    readonly issuer: string
+    readonly subject: string
+    readonly candidateOrgRefs: readonly string[]
+  }) => { readonly identityHandle: string }
+  readonly nowMs: () => number
+}): HydrateSessionVaultOutcome {
+  let st
+  try {
+    st = lstatSync(input.filePath)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { state: 'absent' }
+    return { state: 'corrupt' }
+  }
+  if (st.isSymbolicLink() || !st.isFile() || st.size <= 0 || st.size > MAX_SEALED_FILE_BYTES) {
+    quarantineCorruptFile(input.filePath)
+    return { state: 'corrupt' }
+  }
+  if (!isEncryptionReady(input.cipher)) {
+    return { state: 'cipher-unavailable' }
+  }
+  let outerRaw: string
+  try {
+    const fd = openSync(input.filePath, O_RDONLY | O_NOFOLLOW)
+    try {
+      outerRaw = readFileSync(fd).toString('utf8')
+    } finally {
+      closeSync(fd)
+    }
+  } catch {
+    quarantineCorruptFile(input.filePath)
+    return { state: 'corrupt' }
+  }
+  let outer: unknown
+  try {
+    outer = JSON.parse(outerRaw)
+  } catch {
+    quarantineCorruptFile(input.filePath)
+    return { state: 'corrupt' }
+  }
+  if (
+    !isRecord(outer)
+    || outer.schemaVersion !== AUTHORITY_SESSION_VAULT_OUTER_SCHEMA
+    || typeof outer.ciphertextBase64 !== 'string'
+    || outer.ciphertextBase64.trim() === ''
+  ) {
+    quarantineCorruptFile(input.filePath)
+    return { state: 'corrupt' }
+  }
+  let decryptedText: string
+  try {
+    const buf = Buffer.from(outer.ciphertextBase64, 'base64')
+    if (buf.byteLength === 0) throw new Error('empty-ciphertext')
+    decryptedText = input.cipher.decryptString(buf)
+  } catch {
+    quarantineCorruptFile(input.filePath)
+    return { state: 'corrupt' }
+  }
+  const inner = parseInnerPayload(decryptedText)
+  if (inner === null) {
+    quarantineCorruptFile(input.filePath)
+    return { state: 'corrupt' }
+  }
+  const expiresMs = Date.parse(inner.expiresAt)
+  const hasRefreshToken = inner.refreshToken !== undefined && inner.refreshToken !== ''
+  if (!hasRefreshToken && expiresMs <= input.nowMs()) {
+    clearSealedSessionFile(input.filePath)
+    return { state: 'expired-unrefreshable' }
+  }
+  const { identityHandle } = input.resolveIdentity({
+    issuer: inner.verifiedClaims.issuer,
+    subject: inner.verifiedClaims.subject,
+    candidateOrgRefs: [],
+  })
+  const flow = input.vault.beginPending()
+  if (flow === null) return { state: 'corrupt' }
+  const accepted = input.vault.signIn(flow, {
+    accessToken: inner.accessToken,
+    idToken: inner.idToken,
+    displayName: inner.displayName,
+    identityHandle,
+    issuer: inner.issuer,
+    authenticatedAt: inner.authenticatedAt,
+    expiresAt: inner.expiresAt,
+    ...(hasRefreshToken ? { refreshToken: inner.refreshToken } : {}),
+    verifiedClaims: inner.verifiedClaims,
+  })
+  if (!accepted) return { state: 'corrupt' }
+  return { state: 'hydrated', displayName: inner.displayName }
+}
+
+export interface PersistentTokenVaultOptions {
+  readonly sageRoot: string
+  readonly cipher: SafeStorageCipherPort | null
+  readonly resolveIdentity: (input: {
+    readonly issuer: string
+    readonly subject: string
+    readonly candidateOrgRefs: readonly string[]
+  }) => { readonly identityHandle: string }
+  readonly mintSessionRef: () => string
+  readonly mintFlowRef?: () => string
+  readonly nowMs?: () => number
+}
+
+export function createPersistentTokenVault(options: PersistentTokenVaultOptions): {
+  readonly vault: TokenVault
+  readonly hydration: HydrateSessionVaultOutcome
+} {
+  const filePath = authoritySessionVaultPath(options.sageRoot)
+  const nowMs = options.nowMs ?? (() => Date.now())
+  const nowIso = () => new Date(nowMs()).toISOString()
+  const inner = createTokenVault({
+    mintSessionRef: options.mintSessionRef,
+    ...(options.mintFlowRef === undefined ? {} : { mintFlowRef: options.mintFlowRef }),
+  })
+  const hydration = readAndHydrateIntoVault({
+    filePath,
+    vault: inner,
+    cipher: options.cipher,
+    resolveIdentity: options.resolveIdentity,
+    nowMs,
+  })
+
+  const vault: TokenVault = {
+    status: () => inner.status(),
+    beginPending: () => inner.beginPending(),
+    signIn(flowRef: string, session: VaultSession): boolean {
+      const ok = inner.signIn(flowRef, session)
+      if (ok) {
+        sealCurrentVaultState(filePath, inner, options.cipher, nowIso)
+      }
+      return ok
+    },
+    signOut(): void {
+      inner.signOut()
+      clearSealedSessionFile(filePath)
+    },
+    snapshot: () => inner.snapshot(),
+    identitySession: () => inner.identitySession(),
+    sessionLease: () => inner.sessionLease(),
+    refreshMaterial: () => inner.refreshMaterial(),
+    commitRefresh(lease: VaultLease, next: VaultRefreshCommit): boolean {
+      const ok = inner.commitRefresh(lease, next)
+      if (ok) {
+        sealCurrentVaultState(filePath, inner, options.cipher, nowIso)
+      }
+      return ok
+    },
+    clearIfCurrent(lease: VaultLease): boolean {
+      const ok = inner.clearIfCurrent(lease)
+      if (ok) {
+        clearSealedSessionFile(filePath)
+      }
+      return ok
+    },
+  }
+
+  return { vault, hydration }
+}
+
+export function createMainAuthorityVault(input: {
+  readonly sageRoot: string
+  readonly isPackaged: boolean
+  readonly trialActive: boolean
+  readonly trialReason?: string
+  readonly trialStartedAt: Date
+  readonly cipher: SafeStorageCipherPort | null
+  readonly randomBase64Url: () => string
+}): {
+  readonly vault: TokenVault
+  readonly identityRegistry: IdentityRegistry
+  readonly hydratedFromDisk: boolean
+} {
+  const identityRegistry = createIdentityRegistry({ randomHandle: input.randomBase64Url })
+  if (input.trialActive) {
+    const vault = createTokenVault({ mintSessionRef: input.randomBase64Url })
+    const flow = vault.beginPending()
+    if (flow !== null) {
+      const facts = trialSessionFacts(input.trialStartedAt)
+      vault.signIn(flow, {
+        accessToken: '',
+        idToken: '',
+        displayName: facts.displayName,
+        identityHandle: facts.identityHandle,
+        issuer: facts.issuer,
+        authenticatedAt: facts.authenticatedAt,
+        expiresAt: facts.expiresAt,
+      })
+    }
+    process.stdout.write(`sage shell: trial mode active (${input.trialReason ?? 'trial'})\n`)
+    return { vault, identityRegistry, hydratedFromDisk: false }
+  }
+  const { vault, hydration } = createPersistentTokenVault({
+    sageRoot: input.sageRoot,
+    cipher: input.isPackaged ? input.cipher : null,
+    resolveIdentity: (arg) => identityRegistry.resolve(arg),
+    mintSessionRef: input.randomBase64Url,
+  })
+  return {
+    vault,
+    identityRegistry,
+    hydratedFromDisk: hydration.state === 'hydrated',
+  }
+}

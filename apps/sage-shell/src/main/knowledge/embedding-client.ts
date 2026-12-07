@@ -134,3 +134,41 @@ export function createEmbeddingClient(config: EmbeddingClientConfig): EmbeddingC
     },
   }
 }
+
+const DEFAULT_EMBEDDING_MODEL = 'text-embedding-3-small'
+let cachedRuntimeClientKey = ''
+let cachedRuntimeClient: EmbeddingClient | null = null
+
+export function isAllowedEmbeddingBaseUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl)
+    if (parsed.username !== '' || parsed.password !== '') return false
+    if (parsed.protocol === 'https:') return true
+    if (parsed.protocol === 'http:' && (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost')) {
+      return true
+    }
+    return false
+  } catch {
+    return false
+  }
+}
+
+export function resolveRuntimeEmbeddingClient(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+  fetchImpl?: typeof fetch,
+): EmbeddingClient | null {
+  const baseUrl = env.SAGE_EMBEDDING_BASE_URL?.trim() ?? ''
+  if (baseUrl === '' || !isAllowedEmbeddingBaseUrl(baseUrl)) return null
+  const apiKey = env.SAGE_EMBEDDING_API_KEY?.trim() ?? ''
+  const model = env.SAGE_EMBEDDING_MODEL?.trim() || DEFAULT_EMBEDDING_MODEL
+  if (fetchImpl !== undefined) {
+    return createEmbeddingClient({ baseUrl, apiKey, model, fetchImpl })
+  }
+  const cacheKey = `${baseUrl}\u001f${model}\u001f${apiKey}`
+  if (cachedRuntimeClient !== null && cachedRuntimeClientKey === cacheKey) {
+    return cachedRuntimeClient
+  }
+  cachedRuntimeClientKey = cacheKey
+  cachedRuntimeClient = createEmbeddingClient({ baseUrl, apiKey, model })
+  return cachedRuntimeClient
+}

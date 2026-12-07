@@ -5,6 +5,7 @@
  * Never installs anything without explicit `userAuthorized === true`. Refuses symlink targets and writes
  * atomically inside `homeDir/Library/LaunchAgents`.
  */
+import { execFile } from 'node:child_process'
 import { lstatSync, mkdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
@@ -171,4 +172,27 @@ export async function uninstallLaunchAgent(input: {
     return { ok: false, code: 'launch-agent-unlink-failed' }
   }
   return { ok: true }
+}
+
+export function parseAutomationWakeArgv(argv: readonly string[]): string | null {
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i]
+    if (arg === '--automation-wake') {
+      const candidate = argv[i + 1]?.trim() ?? ''
+      return SAFE_ID_RE.test(candidate) ? candidate : null
+    }
+    if (typeof arg === 'string' && arg.startsWith('--automation-wake=')) {
+      const candidate = arg.slice('--automation-wake='.length).trim()
+      return SAFE_ID_RE.test(candidate) ? candidate : null
+    }
+  }
+  return null
+}
+
+export function runSystemLaunchctl(args: readonly string[]): Promise<boolean> {
+  return new Promise((resolve) => {
+    execFile('/bin/launchctl', [...args], { timeout: 5_000 }, (error) => {
+      resolve(error === null)
+    })
+  })
 }

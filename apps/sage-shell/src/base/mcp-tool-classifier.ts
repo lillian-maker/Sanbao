@@ -21,6 +21,11 @@ const EXACT_READONLY_TOOLS = new Set([
   'kb_graph_neighbors',
   'kb_graph_path',
   'kb_graph_community',
+  'review_describe',
+  'review_get_job',
+  'review_get_image',
+  'review_get_annotation',
+  'review_health',
 ])
 
 const EXACT_FEEDBACK_TOOLS = new Set([
@@ -55,6 +60,7 @@ const WRITE_SEGMENT_TOKENS = new Set([
   'modify',
   'publish',
   'submit',
+  'cancel',
 ])
 
 function extractMcpActionName(toolName: string): string {

@@ -12,6 +12,7 @@ import { useAttentionDeepLink } from './session/use-attention-deeplink.js'
 export type { DesktopAccountState }
 import { HomeContent } from './desktop-home-content.js'
 import { DesktopLocaleProvider } from './ui/i18n.js'
+import { isFeatureWired } from '../../feature-gate.js'
 import { useQuickStart } from './composer/use-quick-start.js'
 import { useComposerWorkspacePick } from './composer/composer-workspace-pick.js'
 import { createSidebarMatterAction, createSidebarMatterBatch } from './matter/sidebar-matter-actions.js'
@@ -502,7 +503,7 @@ export function DesktopPage({
   const taskSurface = page === '新任务'
   const composerSurface = taskSurface
   const prefVals = preferencesSnapshot.read.kind === 'read' ? preferencesSnapshot.read.value.requested : undefined
-  const locale = prefVals?.language === 'en' ? 'en' : 'zh'
+  const locale = prefVals?.language === 'en' && isFeatureWired('i18n.english-pack') ? 'en' : 'zh'
   useEffect(() => {
     if (typeof document !== 'undefined') document.documentElement.lang = locale === 'en' ? 'en' : 'zh-CN'
   }, [locale])

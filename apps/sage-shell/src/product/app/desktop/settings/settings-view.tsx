@@ -24,6 +24,7 @@ import type { SettingsController } from './settings-controller.js'
 import type { InstanceCredentialController } from './instance-credential.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { FeatureGateNotice } from '../ui/feature-gate-banner.js'
+import { isFeatureWired } from '../../../feature-gate.js'
 import { useDesktopCopy } from '../ui/i18n.js'
 import { PRODUCT_CLAIMS } from '../product-claims.js'
 import { SettingsUpdaterSection } from './settings-updater-section.js'
@@ -360,6 +361,7 @@ function AppearancePane({ controller: suppliedController, leaves, settings }: {
       </fieldset>
     </form>
     <p role="status" aria-live="polite">{statusText(snapshot)}</p>
+    {!isFeatureWired('i18n.english-pack') ? <FeatureGateNotice gateId="i18n.english-pack" variant="inline" compact /> : null}
     <details className="settings-leaves matter-admin-details" aria-label="风格矩阵说明">
       <summary>风格说明</summary>
       <p className="settings-observed-note">上方五种预置风格（商务 · 稳重、新锐 · 电光、时尚 · 编辑、舒适 · 易读、极简 · 专注）实时预览并保存，明暗由「外观模式」独立控制，其余参数组合继续独立可调。</p>

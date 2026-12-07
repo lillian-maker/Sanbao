@@ -317,6 +317,7 @@ export interface DesktopAutomationDefinition {
   readonly enabled: boolean
   readonly nextRunAt: string | null
   readonly misfirePolicy?: AutomationMisfirePolicy
+  readonly wakeWhenClosed?: boolean
   /** T9: the Executor binding — absent means Tickets from this definition end
    *  `executor-unbound` on confirm, by name. */
   readonly executor?: {
@@ -364,6 +365,8 @@ function parseAutomationDefinition(input: unknown): DesktopAutomationDefinition 
   if (schedule === null) return null
   const misfirePolicy = input.misfirePolicy
   if (misfirePolicy !== undefined && misfirePolicy !== 'skip' && misfirePolicy !== 'run-once') return null
+  const wakeWhenClosed = input.wakeWhenClosed
+  if (wakeWhenClosed !== undefined && typeof wakeWhenClosed !== 'boolean') return null
   const executor = parseAutomationExecutor(input.executor)
   if (executor === 'invalid') return null
   return {
@@ -374,6 +377,7 @@ function parseAutomationDefinition(input: unknown): DesktopAutomationDefinition 
     enabled: input.enabled,
     nextRunAt: input.nextRunAt,
     ...(misfirePolicy === undefined ? {} : { misfirePolicy }),
+    ...(wakeWhenClosed === undefined ? {} : { wakeWhenClosed }),
     ...(executor === null ? {} : { executor }),
   }
 }
@@ -488,6 +492,7 @@ export type DesktopAutomationWriteRequest =
       readonly playbookRef: string | null
       readonly enabled: boolean
       readonly misfirePolicy?: AutomationMisfirePolicy
+      readonly wakeWhenClosed?: boolean
       readonly executor?: DesktopAutomationDefinition['executor']
     }
   }
