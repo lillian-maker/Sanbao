@@ -2445,6 +2445,37 @@ export function parseNotificationPatch(value: unknown): Partial<NotificationSett
   return record as Partial<NotificationSettingsValues>
 }
 
+/** Wave 2 (ADR-0636): Dynamic Type scale tiers mirrored onto `:root[data-sage-text-scale]`. */
+export const SAGE_TEXT_SCALES = ['standard', 'large', 'x-large'] as const
+export type SageTextScale = (typeof SAGE_TEXT_SCALES)[number]
+
+export interface AccessibilitySettingsValues {
+  readonly textScale: SageTextScale
+}
+
+export const ACCESSIBILITY_SETTINGS_DEFAULTS: AccessibilitySettingsValues = {
+  textScale: 'standard',
+}
+
+export function readAccessibilitySettingsValues(value: unknown): AccessibilitySettingsValues {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return ACCESSIBILITY_SETTINGS_DEFAULTS
+  const record = value as Record<string, unknown>
+  const scale = record.textScale
+  return {
+    textScale: scale === 'standard' || scale === 'large' || scale === 'x-large' ? scale : 'standard',
+  }
+}
+
+export function parseAccessibilityPatch(value: unknown): Partial<AccessibilitySettingsValues> | undefined {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  if (keys.length !== 1 || keys[0] !== 'textScale') return undefined
+  const scale = record.textScale
+  if (scale !== 'standard' && scale !== 'large' && scale !== 'x-large') return undefined
+  return { textScale: scale }
+}
+
 /** The one closed write request behind `POST /.sage/settings`: a family name plus that family's
  *  own closed patch. The route boundary and the main-owned store share this type, so the wire
  *  and the file cannot drift apart. */
@@ -2454,6 +2485,7 @@ export type SettingsWriteRequest =
   | { readonly family: 'usage', readonly patch: Partial<UsageThresholdValues> }
   | { readonly family: 'onboarding', readonly patch: Partial<OnboardingSettingsValues> }
   | { readonly family: 'notifications', readonly patch: Partial<NotificationSettingsValues> }
+  | { readonly family: 'accessibility', readonly patch: Partial<AccessibilitySettingsValues> }
   | { readonly family: 'tokenLimits', readonly patch: Partial<LocalTokenLimitValues> }
 
 /** Read side: per-key fallback to `null`, so a stale or hand-edited record never half-adopts. */
@@ -2477,7 +2509,7 @@ export function readGeneralSettingsValues(value: unknown): GeneralSettingsValues
 
 /** The read families of the settings document. Writes are per-family: each family that has a
  *  closed patch parser may be saved; a POST for any other family stays a 400 at the route. */
-export const SETTINGS_FAMILIES = ['general', 'shortcuts', 'usage', 'onboarding', 'notifications'] as const
+export const SETTINGS_FAMILIES = ['general', 'shortcuts', 'usage', 'onboarding', 'notifications', 'accessibility'] as const
 export type SettingsFamily = (typeof SETTINGS_FAMILIES)[number]
 
 export interface SettingsFamilies {
@@ -2490,6 +2522,8 @@ export interface SettingsFamilies {
   readonly onboarding: OnboardingSettingsValues
   /** S069: the notification matrix, DND window and dock badge preferences. */
   readonly notifications: NotificationSettingsValues
+  /** Wave 2 (ADR-0636): Dynamic Type scale preference. */
+  readonly accessibility: AccessibilitySettingsValues
 }
 
 /** The store's snapshot and the GET DTO's values half. savedAt is null until the first save. */

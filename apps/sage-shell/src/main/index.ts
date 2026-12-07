@@ -109,7 +109,7 @@ import { createRuntimeInventoryReadiness } from './runtime/runtime-inventory-rea
 import { createActiveMatterContext } from './matter/active-matter-context.js'
 import { selectActiveMatter as selectActiveMatterContext } from './matter/active-matter-selection.js'
 import { projectionReadScope } from './authority/projection-read-scope.js'
-import { assertDesktopBundleAvailable, serveDesktopDocument } from './shell/desktop-document.js'
+import { applyDesktopDocumentTextScale, assertDesktopBundleAvailable, serveDesktopDocument } from './shell/desktop-document.js'
 import { readKnowledgeBases } from './knowledge/knowledge-store.js'
 import { resolveAllExpertKnowledgeBindings } from './knowledge/expert-kb-bindings.js'
 import { createAcceptanceWiring, createKnowledgeReadWiring } from './matter/acceptance-wiring.js'
@@ -1504,7 +1504,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       }
       return wrapStateResponseWithEtag(request, url.pathname, await handleSageServiceRequest(request, { callerBinding, providers, businessAvailability }), rootLifecycle.currentRootGeneration())
     }
-    return serveDesktopDocument(request) ?? new Response(null, { status: 404 })
+    return (await applyDesktopDocumentTextScale(serveDesktopDocument(request), request, settings.snapshot().families.accessibility.textScale)) ?? new Response(null, { status: 404 })
   })
 
   const window = createSageWindow(framePolicy)

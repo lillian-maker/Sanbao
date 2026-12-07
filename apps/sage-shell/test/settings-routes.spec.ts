@@ -575,3 +575,53 @@ describe('the notifications family round-trips through /.sage/settings', () => {
     })
   })
 })
+
+describe('the accessibility Dynamic Type family round-trips through /.sage/settings (ADR-0636)', () => {
+  it('saves standard/large/x-large textScale and persists across fresh store assembly', async () => {
+    const root = await freshRoot()
+    const providers = assembleSettingsProviders(root)
+
+    const initialBody = await (await call(providers)).json() as { families?: Record<string, Record<string, unknown>> }
+    expect(initialBody.families?.accessibility).toEqual({ textScale: 'standard' })
+
+    const saved = await post(providers, { family: 'accessibility', patch: { textScale: 'x-large' } })
+    expect(saved.status).toBe(200)
+    expect(await saved.json()).toMatchObject({ state: 'saved', family: 'accessibility' })
+
+    const reread = await (await call(assembleSettingsProviders(root))).json() as { families?: Record<string, Record<string, unknown>> }
+    expect(reread.families?.accessibility).toEqual({ textScale: 'x-large' })
+  })
+
+  it('refuses unknown textScale values, unknown keys and an empty patch with HTTP 400', async () => {
+    const providers = assembleSettingsProviders(await freshRoot())
+    for (const patch of [
+      { textScale: 'huge' },
+      { textScale: 16 },
+      { unknownScaleKey: 'large' },
+      {},
+    ]) {
+      const response = await post(providers, { family: 'accessibility', patch })
+      expect(response.status, JSON.stringify(patch)).toBe(400)
+    }
+  })
+
+  it('keeps accessibility intact across other family writes and falls back to standard on legacy files', async () => {
+    const root = await freshRoot()
+    seedSettingsDocument(root, {
+      schemaVersion: 'sage.settings.v1',
+      families: { general: { promptSuggestions: true }, shortcuts: { bindings: [] }, usage: {}, onboarding: {}, notifications: {} },
+      savedAt: '2026-11-20T00:00:00.000Z',
+    })
+    const providers = assembleSettingsProviders(root)
+    const legacyRead = await (await call(providers)).json() as { state?: string; families?: Record<string, Record<string, unknown>> }
+    expect(legacyRead.state).toBe('read')
+    expect(legacyRead.families?.accessibility).toEqual({ textScale: 'standard' })
+
+    expect((await post(providers, { family: 'accessibility', patch: { textScale: 'large' } })).status).toBe(200)
+    expect((await post(providers, { family: 'usage', patch: { planRemainingPercent: 25 } })).status).toBe(200)
+
+    const after = await (await call(providers)).json() as { families?: Record<string, Record<string, unknown>> }
+    expect(after.families?.accessibility).toEqual({ textScale: 'large' })
+    expect(after.families?.usage?.planRemainingPercent).toBe(25)
+  })
+})

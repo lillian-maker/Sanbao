@@ -640,3 +640,67 @@ export function renderSageDensityTokenCss(): string {
     renderUnknownDensityFallback(),
   ].join('\n\n')
 }
+
+export type SageTextScaleName = 'standard' | 'large' | 'x-large'
+
+export const SAGE_TEXT_SCALE_TOKEN_NAMES = [
+  'xs',
+  'sm',
+  'body-sm',
+  'body',
+  'section',
+  'page',
+  'display',
+] as const
+
+export type SageTextScaleTokenName = (typeof SAGE_TEXT_SCALE_TOKEN_NAMES)[number]
+export type SageTextScaleTokens = Readonly<Record<SageTextScaleTokenName, string>>
+
+/** Wave 2 (ADR-0636): 7-tier Dynamic Type semantic scale. `standard` equals the locked
+ *  11 / 12 / 13 / 14 / 16 / 20 / 28 px DESIGN.md baseline; `large` and `x-large` scale body
+ *  and UI tiers generously while growing display titles sub-linearly so headings stay balanced. */
+export const SAGE_TEXT_SCALE_TOKENS: Readonly<Record<SageTextScaleName, SageTextScaleTokens>> = Object.freeze({
+  standard: Object.freeze({
+    xs: '11px',
+    sm: '12px',
+    'body-sm': '13px',
+    body: '14px',
+    section: '16px',
+    page: '20px',
+    display: '28px',
+  }),
+  large: Object.freeze({
+    xs: '12px',
+    sm: '13px',
+    'body-sm': '14.5px',
+    body: '16px',
+    section: '18px',
+    page: '22px',
+    display: '30px',
+  }),
+  'x-large': Object.freeze({
+    xs: '13px',
+    sm: '15px',
+    'body-sm': '16px',
+    body: '18px',
+    section: '20px',
+    page: '25px',
+    display: '34px',
+  }),
+})
+
+function renderTextScaleDeclarations(scale: SageTextScaleName, indentation = '  '): string {
+  const tokens = SAGE_TEXT_SCALE_TOKENS[scale]
+  return SAGE_TEXT_SCALE_TOKEN_NAMES
+    .map((name) => `${indentation}--sage-fs-${name}: ${tokens[name]};`)
+    .join('\n')
+}
+
+/** Render Dynamic Type semantic font-size tokens keyed on `:root[data-sage-text-scale]`. */
+export function renderSageTextScaleTokenCss(): string {
+  return [
+    `:root,\n:root[data-sage-text-scale="standard"] {\n${renderTextScaleDeclarations('standard')}\n}`,
+    `:root[data-sage-text-scale="large"] {\n${renderTextScaleDeclarations('large')}\n}`,
+    `:root[data-sage-text-scale="x-large"] {\n${renderTextScaleDeclarations('x-large')}\n}`,
+  ].join('\n\n')
+}

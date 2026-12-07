@@ -6,17 +6,20 @@
  * shortcuts、usage、onboarding 与 notifications 各自的封闭 patch。A14 删除了 voice 族本身。
  */
 import {
+  parseAccessibilityPatch,
   parseGeneralSettingsPatch,
   parseNotificationPatch,
   parseOnboardingPatch,
   parseShortcutSettingsPatch,
   parseTokenLimitPatch,
   parseUsageThresholdPatch,
+  readAccessibilitySettingsValues,
   readGeneralSettingsValues,
   readNotificationSettingsValues,
   readOnboardingSettingsValues,
   readShortcutSettingsValues,
   readUsageThresholdValues,
+  type AccessibilitySettingsValues,
   type GeneralSettingsValues,
   type LocalTokenLimitValues,
   type NotificationSettingsValues,
@@ -38,6 +41,8 @@ export interface SettingsState {
   readonly onboarding: OnboardingSettingsValues
   /** S069: the notification matrix, DND window and dock badge preferences. */
   readonly notifications: NotificationSettingsValues
+  /** Wave 2 (ADR-0636): Dynamic Type scale preference. */
+  readonly accessibility: AccessibilitySettingsValues
 }
 
 export type SettingsRead =
@@ -69,6 +74,8 @@ export interface SettingsController {
   readonly saveOnboarding?: (patch: Partial<OnboardingSettingsValues>) => Promise<SettingsSaveResult>
   /** S069: same seam. The notification pane only claims persistence when this exists. */
   readonly saveNotifications?: (patch: Partial<NotificationSettingsValues>) => Promise<SettingsSaveResult>
+  /** Wave 2 (ADR-0636): Dynamic Type scale persistence seam. */
+  readonly saveAccessibility?: (patch: Partial<AccessibilitySettingsValues>) => Promise<SettingsSaveResult>
   /** NA-03: same settings POST seam for local device token limits. */
   readonly saveLocalTokenLimits?: (patch: Partial<LocalTokenLimitValues>) => Promise<SettingsSaveResult>
 }
@@ -108,7 +115,8 @@ export function classifySettingsRead(input: unknown): SettingsRead {
       shortcuts: readShortcutSettingsValues(families.shortcuts),
       usage: readUsageThresholdValues(families.usage),
       onboarding: readOnboardingSettingsValues(families.onboarding),
-      notifications: readNotificationSettingsValues(families.notifications) },
+      notifications: readNotificationSettingsValues(families.notifications),
+      accessibility: readAccessibilitySettingsValues(families.accessibility) },
     savedAt }
 }
 
@@ -130,7 +138,7 @@ export async function readSettings(
 
 async function postSettingsPatch(
   family: SettingsFamily | 'tokenLimits',
-  patch: Partial<GeneralSettingsValues> | Partial<ShortcutSettingsValues> | Partial<UsageThresholdValues> | Partial<OnboardingSettingsValues> | Partial<NotificationSettingsValues> | Partial<LocalTokenLimitValues>,
+  patch: Partial<GeneralSettingsValues> | Partial<ShortcutSettingsValues> | Partial<UsageThresholdValues> | Partial<OnboardingSettingsValues> | Partial<NotificationSettingsValues> | Partial<AccessibilitySettingsValues> | Partial<LocalTokenLimitValues>,
   fetcher: SettingsFetch,
   createSignal: () => AbortSignal,
 ): Promise<boolean> {
@@ -236,6 +244,17 @@ export function createSettingsController(options: {
       const confirmed = normalized === undefined
         ? false
         : await postSettingsPatch('notifications', normalized, fetcher, createSignal)
+      const read = await authoritativeRead()
+      const outcome = confirmed && read.kind === 'read' ? 'saved' as const : 'refused' as const
+      publish({ read, saving: false, lastSave: outcome })
+      return { outcome, read }
+    }),
+    saveAccessibility: (patch) => enqueue(async (): Promise<SettingsSaveResult> => {
+      publish({ ...current, saving: true, lastSave: 'idle' })
+      const normalized = parseAccessibilityPatch(patch)
+      const confirmed = normalized === undefined
+        ? false
+        : await postSettingsPatch('accessibility', normalized, fetcher, createSignal)
       const read = await authoritativeRead()
       const outcome = confirmed && read.kind === 'read' ? 'saved' as const : 'refused' as const
       publish({ read, saving: false, lastSave: outcome })

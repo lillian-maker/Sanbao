@@ -27,6 +27,8 @@ import { createDevicePreferencesController, type DevicePreferencesController } f
 import { createInstanceCredentialController } from './settings/instance-credential.js'
 import { createModelRoutesController } from './settings/model-routes.js'
 import { createSettingsController } from './settings/settings-controller.js'
+import { readSessionWindowBag, writeSessionWindowBag } from './session/session-window-bag.js'
+import { SAGE_TEXT_SCALES, type SageTextScale } from '../../../appservice/contracts.js'
 import { createExtensionsController } from './extensions/extensions-controller.js'
 import { useHomeGuideFacts } from './settings/home-guide.js'
 import { type SettingsPane } from './settings/settings-view.js'
@@ -384,6 +386,22 @@ export function DesktopPage({
     void preferencesController.refresh()
     return unsub
   }, [preferencesController])
+  // Wave 2 (ADR-0636): mirror Dynamic Type scale onto <html data-sage-text-scale> from session
+  // cache and authoritative settings reads without issuing an extra mount request.
+  useEffect(() => {
+    const isScale = (v: unknown): v is SageTextScale => typeof v === 'string' && (SAGE_TEXT_SCALES as readonly string[]).includes(v)
+    const cached = readSessionWindowBag().textScale
+    if (typeof document !== 'undefined' && isScale(cached)) {
+      document.documentElement.setAttribute('data-sage-text-scale', cached)
+    }
+    return settingsController.subscribe((snap) => {
+      if (snap.read.kind !== 'read' || typeof document === 'undefined') return
+      const scale = (snap.read.value.accessibility as { readonly textScale?: unknown } | undefined)?.textScale
+      if (!isScale(scale)) return
+      document.documentElement.setAttribute('data-sage-text-scale', scale)
+      writeSessionWindowBag({ textScale: scale })
+    })
+  }, [settingsController])
   // The two auth acts fire only from an explicit menu click. Login never changes what the
   // desktop already shows until the bootstrap re-read says so; logout withdraws immediately.
   const actOnAccount = async (action: 'login' | 'logout') => {

@@ -509,7 +509,7 @@ function createSettingsReadRunner(options: SageAppServiceOptions): () => Promise
 function createSettingsWriteRunner(options: SageAppServiceOptions): (request: SettingsWriteRequest) => Promise<Response> {
   return async (request) => {
     const correlation = options.callerBinding?.correlation ?? randomUUID()
-    const result = await admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'general' | 'shortcuts' | 'usage' | 'onboarding' | 'notifications' | 'tokenLimits', readonly savedAt: string | null }>({
+    const result = await admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'general' | 'shortcuts' | 'usage' | 'onboarding' | 'notifications' | 'accessibility' | 'tokenLimits', readonly savedAt: string | null }>({
       correlation,
       unavailableCode: 'settings-unavailable',
       validatesWriteValue: isSettingsSavedReceipt,

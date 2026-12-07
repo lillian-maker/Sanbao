@@ -2275,7 +2275,7 @@ const LOCAL_SYSTEM_ROUTE_SPECS = Object.freeze({
       },
       {
         fn: 'createSettingsWriteRunner', src: 'main', label: 'settings write runner',
-        kernel: "admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'general' | 'shortcuts' | 'usage' | 'onboarding' | 'notifications' | 'tokenLimits', readonly savedAt: string | null }>({",
+        kernel: "admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'general' | 'shortcuts' | 'usage' | 'onboarding' | 'notifications' | 'accessibility' | 'tokenLimits', readonly savedAt: string | null }>({",
         code: 'settings-unavailable', validator: 'validatesWriteValue: isSettingsSavedReceipt',
         strictExits: true, inlinePorts: true, checkCaller: false,
         requireVaultRace: 'options.vault.status() !== beforeStatus',

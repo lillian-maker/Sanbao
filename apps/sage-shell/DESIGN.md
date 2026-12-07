@@ -235,7 +235,7 @@ components:
     padding: "{spacing.xl} {spacing.2xl}"
 ---
 
-# Sage Desktop Design System (2.1)
+# Sage Desktop Design System (2.2)
 
 ## Overview
 
@@ -279,7 +279,7 @@ Sage ships five complete triadic visual identities plus light/dark resolution (1
 
 ## Typography
 
-Seven strict desktop font sizes: `11 / 12 / 13 / 14 / 16 / 20 / 28 px` (avatar initials inside circular/squircle frames scale proportionally with avatar size and sit outside text hierarchy). Per-theme Latin packs (`Manrope`, `Space Grotesk`, `Atkinson Hyperlegible`, `Geist` + `Cousine`) load via `SAGE_STYLE_FONT_CSS` ([fonts.ts](src/product/fonts.ts)) and yield whenever `data-font-style="serif"` is active.
+Seven strict desktop font sizes at `standard` scale: `11 / 12 / 13 / 14 / 16 / 20 / 28 px` mapped 1:1 to Dynamic Type tokens `--sage-fs-xs / sm / body-sm / body / section / page / display` keyed on `:root[data-sage-text-scale="standard" | "large" | "x-large"]` (persisted via `sage.settings.v1` `accessibility` family; `large` = `12 / 13 / 14.5 / 16 / 18 / 22 / 30 px`; `x-large` = `13 / 15 / 16 / 18 / 20 / 25 / 34 px`). Under `large` and `x-large`, prose adopts unitless `1.5` leading, headings use `1.3`, and single-line controls unlock `height: auto; min-height: 36px` so scaled glyphs never clip vertically. Avatar initials inside circular/squircle frames scale proportionally with avatar size and sit outside text hierarchy. Per-theme Latin packs (`Manrope`, `Space Grotesk`, `Atkinson Hyperlegible`, `Geist` + `Cousine`) load via `SAGE_STYLE_FONT_CSS` ([fonts.ts](src/product/fonts.ts)) and yield whenever `data-font-style="serif"` is active.
 
 - **Role & Optical Tracking Mapping**:
   - `28px` (`-0.025em`): Home greeting (`home-hero-title`), first-run display H1, KPI hero numerals.
@@ -305,6 +305,7 @@ Seven strict desktop font sizes: `11 / 12 / 13 / 14 / 16 / 20 / 28 px` (avatar i
   - Apply `overscroll-behavior: contain` to all inner scroll containers (`.product-surface`, `.sidebar-primary`, `.conversation`, `.artifact-rail-scroll-body`, drawers, popovers, dialogs, reasoning bodies).
   - Standard left navigation rail: `256px` (locked category topology — never reorder or rename sidebar groups); narrow drawer threshold `1100px`; compact rail threshold `860px` (`52px` icon rail; `⌘\` expands).
   - Scroll stability: `scrollbar-gutter: stable` on primary scrolling regions; `.conversation` uses `scroll-behavior: auto` so programmatic stream-follow and history-prepend compensation stay `instant` without stutter, reserving `behavior: 'smooth'` strictly for explicit user click on the scroll-to-bottom pill.
+  - Top-Line & Narrow/200% Zoom Discipline: On non-Home routes, `.shell-topline` stays sticky at `top: 0` (`flex-shrink: 0`) with a subtle `--sage-divider-hairline` bottom border and frosted `--sage-canvas` backdrop (opaque under `prefers-reduced-transparency` / `prefers-contrast`) while `.experts-page` / `.partition-page` own single-container flex scrolling (`flex: 1 1 auto; min-height: 0`) so scrolled cards never overlap status pills or spawn double scrollbars. Below `700px` (including `200%` zoom at `1280px`), `.sg-page-header-text` and `.sg-page-header-actions` reset `flex: 0 1 auto; width: 100%` so column stacking never inherits a `260px` vertical height void.
 
 ## Elevation & Depth
 
@@ -356,6 +357,6 @@ Theme-identity card corners consume `var(--sage-radius)` (`14 / 18 / 3 / 12 / 7 
 Authoritative specs, historical ADRs, Stitch design-system exports, and runtime gates remain linked from their single owners:
 
 - Baseline architecture & gate table: [docs/architecture.md](../../docs/architecture.md), [ADR-0491](../../docs/adr/ADR-0491.md), [ADR-0542](../../docs/adr/ADR-0542.md), [ADR-0587](../../docs/adr/ADR-0587.md), [ADR-0589](../../docs/adr/ADR-0589.md).
-- Static, session & Wave 1 craft specifications: [static surface spec](../../docs/specs/2026-12-01-static-shell-uiux-mece-upgrade-spec.md), [desktop reuse spec](../../docs/specs/2026-11-26-billing-accounts-desktop-reuse-spec.md), [Figma alignment ADR-0631](../../docs/adr/ADR-0631.md), [Stitch design assets](../../assets/stitch-design-system/README.md).
+- Static, session, Wave 1 & Wave 2 craft specifications: [static surface spec](../../docs/specs/2026-12-01-static-shell-uiux-mece-upgrade-spec.md), [desktop reuse spec](../../docs/specs/2026-11-26-billing-accounts-desktop-reuse-spec.md), [Figma alignment ADR-0631](../../docs/adr/ADR-0631.md), [Wave 1 ADR-0635](../../docs/adr/ADR-0635.md), [Wave 2 ADR-0636](../../docs/adr/ADR-0636.md), [Stitch design assets](../../assets/stitch-design-system/README.md).
 - Asset & bundle budget lineage: [ADR-0544](../../docs/adr/ADR-0544.md), [ADR-0545](../../docs/adr/ADR-0545.md), [ADR-0592](../../docs/adr/ADR-0592.md), [ADR-0599](../../docs/adr/ADR-0599.md), [ADR-0608](../../docs/adr/ADR-0608.md).
 - Guardrail suites: `test/theme-tokens.spec.ts`, `test/style-matrix.spec.ts`, `test/theme-a2.spec.ts`, `test/product-app/desktop-design-scale.spec.ts`, `test/product-app/desktop-design-md-sync.spec.ts`, `test/product-app/desktop-static-surface-scale.spec.ts`, `test/product-app/desktop-copy-voice.spec.ts`, `test/product-app/desktop-orphan-classes.spec.ts`.

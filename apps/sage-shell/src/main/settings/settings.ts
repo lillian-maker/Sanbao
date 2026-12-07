@@ -12,6 +12,7 @@ import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
 import { join } from 'node:path'
 
 import {
+  readAccessibilitySettingsValues,
   readGeneralSettingsValues,
   readNotificationSettingsValues,
   readOnboardingSettingsValues,
@@ -72,6 +73,7 @@ export function createSettings(deps: SettingsStoreDeps): SettingsStore {
       usage: readUsageThresholdValues(null),
       onboarding: readOnboardingSettingsValues(null),
       notifications: readNotificationSettingsValues(null),
+      accessibility: readAccessibilitySettingsValues(null),
     }
     const absent: SettingsSnapshot = { families: defaults, savedAt: null, readState: 'absent', code: null }
     const unreadable = (code: string): SettingsSnapshot => ({ families: defaults, savedAt: null, readState: 'unreadable', code })
@@ -102,6 +104,7 @@ export function createSettings(deps: SettingsStoreDeps): SettingsStore {
           // S069: a document written before the notification family existed reads as the Figma
           // defaults — in-app on, push/email off, DND off — which is the truth for that install.
           notifications: readNotificationSettingsValues(families?.notifications),
+          accessibility: readAccessibilitySettingsValues(families?.accessibility),
         },
         savedAt: record.savedAt,
         readState: 'read',
@@ -143,6 +146,9 @@ export function createSettings(deps: SettingsStoreDeps): SettingsStore {
         notifications: request.family === 'notifications'
           ? readNotificationSettingsValues({ ...current.families.notifications, ...request.patch })
           : current.families.notifications,
+        accessibility: request.family === 'accessibility'
+          ? readAccessibilitySettingsValues({ ...current.families.accessibility, ...request.patch })
+          : current.families.accessibility,
       }
       const savedAt = deps.now()
       try {

@@ -7,9 +7,12 @@ import {
   SAGE_DENSITY_TOKEN_NAMES,
   SAGE_DENSITY_TOKENS,
   SAGE_STYLE_NAMES,
+  SAGE_TEXT_SCALE_TOKEN_NAMES,
+  SAGE_TEXT_SCALE_TOKENS,
   SAGE_THEME_TOKEN_NAMES,
   SAGE_THEME_TOKENS,
   renderSageDensityTokenCss,
+  renderSageTextScaleTokenCss,
   renderSageThemeTokenCss,
   resolveSageStyleTokens,
   type SageDensityTokens,
@@ -200,11 +203,14 @@ describe('the Sage semantic theme token owner (UI-TOKEN-01)', () => {
     const consumers = `${desktopStyles}\n${desktopStylesOverhaul}\n${desktopStylesUi}\n${desktopStylesStaticSurface}\n${desktopStylesCraft}\n${desktopStylesWorkspace}\n${desktopStylesMcp}\n${desktopStylesSession}\n${desktopStylesSessionEditorial}`
     const declaredTheme = new Set<string>(SAGE_THEME_TOKEN_NAMES)
     const declaredDensity = new Set<string>(SAGE_DENSITY_TOKEN_NAMES)
-    const usedTheme = [...consumers.matchAll(/var\(--sage-(?!density-)([a-z-]+)\)/gu)].map((match) => match[1]!)
+    const declaredTextScale = new Set<string>(SAGE_TEXT_SCALE_TOKEN_NAMES)
+    const usedTheme = [...consumers.matchAll(/var\(--sage-(?!density-|fs-)([a-z-]+)\)/gu)].map((match) => match[1]!)
     const usedDensity = [...consumers.matchAll(/var\(--sage-density-([a-z-]+)\)/gu)].map((match) => match[1]!)
+    const usedTextScale = [...consumers.matchAll(/var\(--sage-fs-([a-z-]+)\)/gu)].map((match) => match[1]!)
 
     expect(desktopDocument).toContain('renderSageThemeTokenCss()')
     expect(desktopDocument).toContain('renderSageDensityTokenCss()')
+    expect(desktopDocument).toContain('renderSageTextScaleTokenCss()')
     expect(desktopStyles).toContain('SAGE_DESKTOP_OVERHAUL_CSS')
     expect(desktopStyles).toContain('SAGE_DESKTOP_UI_CSS')
     expect(consumers).not.toMatch(/#[0-9a-f]{3,8}(?![0-9a-z_-])/iu)
@@ -215,6 +221,8 @@ describe('the Sage semantic theme token owner (UI-TOKEN-01)', () => {
     expect(consumers).not.toMatch(/--(?:sb|sanbao)-/u)
     expect([...new Set(usedTheme)].filter((name) => !declaredTheme.has(name))).toEqual([])
     expect([...new Set(usedDensity)].filter((name) => !declaredDensity.has(name))).toEqual([])
+    expect([...new Set(usedTextScale)].filter((name) => !declaredTextScale.has(name))).toEqual([])
+    expect(new Set(usedTextScale).size).toBe(SAGE_TEXT_SCALE_TOKEN_NAMES.length)
   })
 })
 
@@ -277,5 +285,39 @@ describe('the Sage semantic density token owner (RUNTIME-03B)', () => {
     const themeCss = renderSageThemeTokenCss()
     expect(themeCss).not.toContain('data-sage-density')
     expect(themeCss).not.toContain('--sage-density-')
+  })
+})
+
+describe('the Sage Dynamic Type text-scale token owner (ADR-0636)', () => {
+  it('owns the exact 7-tier semantic font scale monotonically increasing across standard, large and x-large', () => {
+    expect(SAGE_TEXT_SCALE_TOKEN_NAMES).toEqual(['xs', 'sm', 'body-sm', 'body', 'section', 'page', 'display'])
+    expect(SAGE_TEXT_SCALE_TOKENS.standard).toEqual({
+      xs: '11px', sm: '12px', 'body-sm': '13px', body: '14px', section: '16px', page: '20px', display: '28px',
+    })
+    for (const scale of ['standard', 'large', 'x-large'] as const) {
+      const tokens = SAGE_TEXT_SCALE_TOKENS[scale]
+      expect(Object.isFrozen(tokens)).toBe(true)
+      const values = SAGE_TEXT_SCALE_TOKEN_NAMES.map((name) => Number.parseFloat(tokens[name]))
+      for (let i = 1; i < values.length; i += 1) {
+        expect(values[i]!, `${scale} monotonic`).toBeGreaterThan(values[i - 1]!)
+      }
+    }
+    for (const name of SAGE_TEXT_SCALE_TOKEN_NAMES) {
+      const std = Number.parseFloat(SAGE_TEXT_SCALE_TOKENS.standard[name])
+      const lg = Number.parseFloat(SAGE_TEXT_SCALE_TOKENS.large[name])
+      const xl = Number.parseFloat(SAGE_TEXT_SCALE_TOKENS['x-large'][name])
+      expect(lg, `${name} large > standard`).toBeGreaterThan(std)
+      expect(xl, `${name} x-large > large`).toBeGreaterThan(lg)
+    }
+  })
+
+  it('renders explicit :root[data-sage-text-scale] blocks with honest standard default', () => {
+    const css = renderSageTextScaleTokenCss()
+    expect(css).toContain(':root,\n:root[data-sage-text-scale="standard"]')
+    expect(css).toContain(':root[data-sage-text-scale="large"]')
+    expect(css).toContain(':root[data-sage-text-scale="x-large"]')
+    expect(css).toContain('--sage-fs-body: 14px;')
+    expect(css).toContain('--sage-fs-body: 16px;')
+    expect(css).toContain('--sage-fs-body: 18px;')
   })
 })

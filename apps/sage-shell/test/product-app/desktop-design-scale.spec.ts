@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { SAGE_TEXT_SCALE_TOKEN_NAMES, SAGE_TEXT_SCALE_TOKENS } from '../../src/product/theme-tokens.js'
 
 /** DESIGN.md: type sits on 11 / 12 / 13 / 14 / 16 / 20 / 28 px and corners on 6 / 10 / 14 / 999 px.
  *  A literal off the scale is how 19 font sizes and 13 radii accumulated before 2026-11-16.
@@ -50,6 +51,22 @@ describe('desktop design scale (DESIGN.md)', () => {
       if (radius > ceiling.radius) over.push(`${name}: ${String(radius)} off-scale radii > ${String(ceiling.radius)}`)
     }
     expect(over, 'use a value from the DESIGN.md scale').toEqual([])
+  })
+
+  it('keeps Dynamic Type var(--sage-fs-*) references strictly within the 7-tier baseline scale (ADR-0636)', () => {
+    const standardValues = new Set(
+      SAGE_TEXT_SCALE_TOKEN_NAMES.map((name) => Number.parseFloat(SAGE_TEXT_SCALE_TOKENS.standard[name])),
+    )
+    expect(standardValues).toEqual(FONT_SCALE)
+    const allowed = new Set<string>(SAGE_TEXT_SCALE_TOKEN_NAMES)
+    const unknown: string[] = []
+    for (const name of SHEETS) {
+      const source = readFileSync(join(desktopDir, name), 'utf8')
+      for (const match of source.matchAll(/var\(--sage-fs-([a-z-]+)\)/gu)) {
+        if (!allowed.has(match[1]!)) unknown.push(`${name}: --sage-fs-${match[1]!}`)
+      }
+    }
+    expect(unknown).toEqual([])
   })
 
   it('keeps the appearance style cards responsive at narrow windows', () => {

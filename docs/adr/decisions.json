@@ -25102,6 +25102,38 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0636",
+      "title": "ADR-0636 · Sage 桌面端 UI/UX 工艺升级 Wave 2：7 级 Dynamic Type 动态字号、200% 缩放页头修复与顶栏滚动隔离",
+      "status": "accepted（2026-12-07）",
+      "date": "2026-12-07",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "在 sage.settings.v1 新增第六个封闭族 accessibility（textScale: standard | large | x-large），由主进程冷启动 HTML 注入并在 AppearancePane 表单外挂载三档 SegmentedControl 实时预览、持久化与拒绝回滚。",
+          "constraints": [
+            "不得修改 DevicePreferences 9 键 schema 或新增 /.sage/* 路由（EXPECTED_ROUTES 维持 99）",
+            "不得引入 localStorage，不得增加 DesktopPage 挂载期额外网络请求"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "在唯一令牌所有者 theme-tokens.ts 定义 7 级 Dynamic Type 语义令牌 --sage-fs-{xs,sm,body-sm,body,section,page,display}，并在 styles-craft.ts 全量消费及为 large/x-large 解锁无单位行高与 height:auto 控件防裁切。",
+          "constraints": [
+            "standard 档位必须与 DESIGN.md 锁定基准 11/12/13/14/16/20/28px 1:1 等价",
+            "所有 var(--sage-fs-*) 引用必须受 theme-tokens.spec.ts 与 desktop-design-scale.spec.ts 双重守卫"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "修复 @media (max-width: 700px) 下 .sg-page-header-text 的 flex-basis:260px 竖向留白缺陷，并为非首页 .shell-topline 建立粘性磨砂分隔与 .experts-page/.partition-page 单容器弹性滚动。",
+          "constraints": [
+            "不得破坏首页 .home-page:has(.welcome-content.sg-home) 的开放画布与绝对定位顶栏",
+            "磨砂顶栏必须在 prefers-reduced-transparency:reduce 与 prefers-contrast:more 下回退为不透明画布底"
+          ]
+        }
+      ]
     }
   ]
 }

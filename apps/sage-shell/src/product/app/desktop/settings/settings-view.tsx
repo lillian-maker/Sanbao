@@ -4,7 +4,7 @@ import { RecentRefusalsSection } from './recent-refusals-section.js'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
 import { resolveSageStyleTokens } from '../../../theme-tokens.js'
-import { resolveEffectiveDensity } from '../../../../appservice/contracts.js'
+import { SAGE_TEXT_SCALES, resolveEffectiveDensity, type SageTextScale } from '../../../../appservice/contracts.js'
 import { ExpertPortrait } from '../ui/expert-avatar.js'
 import { Icon } from '../ui/icons.js'
 import { ChoiceChip } from '../ui/field-controls.js'
@@ -35,7 +35,7 @@ import {
 } from './settings-observed.js'
 import { ModelsPane } from './settings-models-pane.js'
 import { MemoryPane } from './settings-memory-pane.js'
-import { hydrateSessionWindowBagFromGeneral } from '../session/session-window-bag.js'
+import { hydrateSessionWindowBagFromGeneral, readSessionWindowBag, writeSessionWindowBag } from '../session/session-window-bag.js'
 import { ToolsCatalogPane } from './settings-tools-pane.js'
 import type { DesktopToolsCatalog } from './tools-catalog-parser.js'
 import { SETTINGS_FOLDED_GROUPS, SETTINGS_NAV_GROUPS, filterSettingsPanes, type SettingsNavPaneId } from './settings-nav-schema.js'
@@ -140,6 +140,29 @@ const APPEARANCE_DENSITY_OPTIONS = [
   { value: 'compact', label: '紧凑' },
 ] as const
 
+const APPEARANCE_TEXT_SCALE_OPTIONS = [
+  { value: 'standard', label: '标准' },
+  { value: 'large', label: '大号' },
+  { value: 'x-large', label: '超大号' },
+] as const
+
+function isSageTextScale(value: unknown): value is SageTextScale {
+  return typeof value === 'string' && (SAGE_TEXT_SCALES as readonly string[]).includes(value)
+}
+
+function readInitialTextScale(settingsSnap: ReturnType<SettingsController['snapshot']> | undefined): SageTextScale {
+  if (settingsSnap?.read.kind === 'read') {
+    const raw = (settingsSnap.read.value.accessibility as { readonly textScale?: unknown } | undefined)?.textScale
+    if (isSageTextScale(raw)) return raw
+  }
+  if (typeof document !== 'undefined') {
+    const attr = document.documentElement.getAttribute('data-sage-text-scale')
+    if (isSageTextScale(attr)) return attr
+  }
+  const bag = readSessionWindowBag().textScale
+  return isSageTextScale(bag) ? bag : 'standard'
+}
+
 const ADVANCED_PREFERENCE_KEYS = DEVICE_PREFERENCE_KEYS.filter(
   (key) => key !== 'theme' && key !== 'density' && key !== 'style',
 )
@@ -187,15 +210,50 @@ function AppearancePane({ controller: suppliedController, leaves, settings }: {
   const [snapshot, setSnapshot] = useState(() => controller.snapshot())
   const [draft, setDraft] = useState<DevicePreferenceValues | null>(() => draftFrom(controller.snapshot()))
   const [settingsSnap, setSettingsSnap] = useState(() => settings?.snapshot())
+  const [textScale, setTextScale] = useState<SageTextScale>(() => readInitialTextScale(settings?.snapshot()))
+  const [textScaleNote, setTextScaleNote] = useState<string>('')
   useEffect(() => {
     if (settings === undefined) return
     const unsub = settings.subscribe((next) => {
       setSettingsSnap(next)
-      if (next.read.kind === 'read') hydrateSessionWindowBagFromGeneral(next.read.value.general)
+      if (next.read.kind === 'read') {
+        hydrateSessionWindowBagFromGeneral(next.read.value.general)
+        const scale = (next.read.value.accessibility as { readonly textScale?: unknown } | undefined)?.textScale
+        if (isSageTextScale(scale)) {
+          setTextScale(scale)
+          if (typeof document !== 'undefined') document.documentElement.setAttribute('data-sage-text-scale', scale)
+          writeSessionWindowBag({ textScale: scale })
+        }
+      }
     })
     void settings.refresh()
     return unsub
   }, [settings])
+  const handleTextScaleChange = (next: SageTextScale): void => {
+    const previous = textScale
+    setTextScale(next)
+    if (typeof document !== 'undefined') document.documentElement.setAttribute('data-sage-text-scale', next)
+    writeSessionWindowBag({ textScale: next })
+    if (settings?.saveAccessibility === undefined) {
+      setTextScaleNote('已按当前窗口预览；连接设置服务后会自动持久保存。')
+      return
+    }
+    setTextScaleNote('正在保存字号偏好…')
+    void settings.saveAccessibility({ textScale: next }).then((res) => {
+      if (res.outcome === 'saved' && res.read.kind === 'read') {
+        setTextScaleNote('字号已保存并立即生效。')
+      } else {
+        const rawRestored = res.read.kind === 'read'
+          ? (res.read.value.accessibility as { readonly textScale?: unknown } | undefined)?.textScale
+          : undefined
+        const restored = isSageTextScale(rawRestored) ? rawRestored : previous
+        setTextScale(restored)
+        if (typeof document !== 'undefined') document.documentElement.setAttribute('data-sage-text-scale', restored)
+        writeSessionWindowBag({ textScale: restored })
+        setTextScaleNote('字号保存未成功，已恢复之前的字号设置。')
+      }
+    })
+  }
   // Acceptance finding (2026-10-11): an authoritative read that lands WHILE the user is editing
   // (the mount refresh can resolve mid-interaction) must never discard the unsaved draft. The
   // draft is only re-adopted from a snapshot while it is clean; a submit re-arms the adoption so
@@ -369,6 +427,25 @@ function AppearancePane({ controller: suppliedController, leaves, settings }: {
       <summary>风格说明</summary>
       <p className="settings-observed-note">上方五种预置风格（商务 · 稳重、新锐 · 电光、时尚 · 编辑、舒适 · 易读、极简 · 专注）实时预览并保存，明暗由「外观模式」独立控制，其余参数组合继续独立可调。</p>
     </details>
+    <section className="settings-observed-group" aria-label="文字大小与动态字号">
+      <div className="settings-observed-row">
+        <span className="settings-row-text">
+          <strong>文字大小</strong>
+          <small>
+            {textScaleNote !== ''
+              ? textScaleNote
+              : '按 7 级动态字号阶梯同步缩放正文、标题与控件，保留行高呼吸感与不裁切布局。'}
+          </small>
+        </span>
+        <SegmentedControl
+          options={APPEARANCE_TEXT_SCALE_OPTIONS}
+          value={textScale}
+          disabled={settingsSnap?.saving === true}
+          onChange={handleTextScaleChange}
+          label="文字大小"
+        />
+      </div>
+    </section>
     {settings !== undefined
       ? <section className="settings-observed-group" aria-label="下一步建议">
         <div className="settings-observed-row">
