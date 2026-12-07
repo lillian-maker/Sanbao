@@ -2,18 +2,22 @@ import { dialog } from 'electron'
 
 import type { SagePaths } from '../../profile/paths.js'
 import { canonicalProtectedRoots } from './source-admission.js'
-import { pickImportSource, pickSkillSource } from './source-pick.js'
+import { pickImportSourceAsync, pickSkillSource } from './source-pick.js'
 
 /** BR-65: main-owned source picks — the native dialog runs here so the picked
  *  path is main-issued; admission + token issuance live in source-pick.ts. */
 export function createSourcePickWiring(paths: SagePaths) {
   return {
     importSourcePick: async () => {
-      const picked = await dialog.showOpenDialog({ properties: ['openFile'], title: '选择要导入的文档' })
+      const picked = await dialog.showOpenDialog({
+        properties: ['openFile'],
+        title: '选择要导入的文档',
+        filters: [{ name: '知识文档', extensions: ['md', 'txt', 'csv', 'json', 'yaml', 'yml', 'pdf', 'docx', 'xlsx'] }],
+      })
       const filePath = picked.canceled ? undefined : picked.filePaths[0]
       if (filePath === undefined) return { state: 'cancelled' as const }
       try {
-        return pickImportSource(canonicalProtectedRoots(paths.root), filePath)
+        return await pickImportSourceAsync(canonicalProtectedRoots(paths.root), filePath)
       } catch {
         return { state: 'refused' as const, code: 'pick-failed' }
       }

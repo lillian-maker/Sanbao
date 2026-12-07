@@ -29,10 +29,10 @@ source: human+ai
 | BC-04 | Wave A | 补齐知识召回 MCP 打包清单并与电商/记忆总开关解耦 | P0 | done | 无 |
 | BC-05 | Wave A | 修复预会话选知识库竞态、相关性召回与库级引用开关 | P0 | done | BC-04 |
 | BC-06 | Wave A | 修复 Kickoff 异常中断会话清理并校准 3 处 ADR 索引漂移 | P0 | done | 无 |
-| BC-07 | Wave B | 接入纯 JS PDF/DOCX/XLSX 多格式解析器与二进制守卫 | P1 | pending | BC-04 |
-| BC-08 | Wave B | 升级结构感知 Markdown 分块（标题路径 + 表格/代码块保护） | P1 | pending | BC-07 |
-| BC-09 | Wave B | 升级 recall.sqlite Schema v4 向量 Hybrid RAG 与 Repo Wiki 索引 | P1 | pending | BC-05, BC-08 |
-| BC-10 | Wave B | 升级全局搜索 ⌘K 为统一后端检索（全文本 KB/Wiki/自定义专家/收件） | P1 | pending | BC-09 |
+| BC-07 | Wave B | 接入纯 JS PDF/DOCX/XLSX 多格式解析器与二进制守卫 | P1 | done | BC-04 |
+| BC-08 | Wave B | 升级结构感知 Markdown 分块（标题路径 + 表格/代码块保护） | P1 | done | BC-07 |
+| BC-09 | Wave B | 升级 recall.sqlite Schema v4 向量 Hybrid RAG 与 Repo Wiki 索引 | P1 | done | BC-05, BC-08 |
+| BC-10 | Wave B | 升级全局搜索 ⌘K 为统一后端检索（全文本 KB/Wiki/自定义专家/收件） | P1 | done | BC-09 |
 | BC-11 | Wave C | 受控网页浏览迁移至 Electron WebContentsView 隔离分区 | P1 | pending | Wave A–B |
 | BC-12 | Wave C | 接通本机参考费用估算器点亮 SessionEstimatePanel（收口 ADR-0600/0601） | P1 | pending | Wave A–B |
 | BC-13 | Wave C | 飞书 WSClient 出站长连接接入、草稿审发回复与唤醒档位持久化 | P1 | pending | BC-01 |

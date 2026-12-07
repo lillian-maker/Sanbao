@@ -27,6 +27,27 @@ export type DesktopSearchSessions =
   | { readonly state: 'unavailable'; readonly code: string }
   | { readonly state: 'failed'; readonly code: string }
 
+export interface DesktopSearchKnowledgeHit {
+  readonly id: string
+  readonly kind: 'knowledge' | 'wiki'
+  readonly title: string
+  readonly snippet: string
+  readonly baseId: string
+}
+
+export interface DesktopSearchExpertHit {
+  readonly id: string
+  readonly title: string
+  readonly subtitle: string
+}
+
+export interface DesktopSearchInboxHit {
+  readonly id: string
+  readonly title: string
+  readonly subtitle: string
+  readonly matterRef?: string | null
+}
+
 /** The three honest local ends: a validated read, a determinate refusal (with the service's own
  *  code, or a fixed one for an unrecognised shape), or an indeterminate transport failure. */
 export type DesktopSearchOutcome =
@@ -35,6 +56,9 @@ export type DesktopSearchOutcome =
       readonly query: string
       readonly matters: readonly DesktopSearchMatterHit[]
       readonly sessions: DesktopSearchSessions
+      readonly knowledgeHits?: readonly DesktopSearchKnowledgeHit[]
+      readonly expertHits?: readonly DesktopSearchExpertHit[]
+      readonly inboxHits?: readonly DesktopSearchInboxHit[]
     }
   | { readonly kind: 'refused'; readonly code: string }
   | { readonly kind: 'unknown' }
@@ -89,6 +113,37 @@ function parseSessions(value: unknown): DesktopSearchSessions | null {
   return null
 }
 
+function parseKnowledgeHits(value: unknown): readonly DesktopSearchKnowledgeHit[] | undefined | null {
+  if (value === undefined) return undefined
+  if (!Array.isArray(value)) return null
+  const out: DesktopSearchKnowledgeHit[] = []
+  for (const item of value) {
+    if (!isRecord(item) || !nonEmpty(item.id) || (item.kind !== 'knowledge' && item.kind !== 'wiki')
+      || typeof item.title !== 'string' || typeof item.snippet !== 'string' || typeof item.baseId !== 'string') return null
+    out.push({ id: item.id, kind: item.kind, title: item.title, snippet: item.snippet, baseId: item.baseId })
+  }
+  return out
+}
+
+function parseTaggedHits<T extends { readonly id: string; readonly title: string; readonly subtitle: string }>(
+  value: unknown,
+  withMatterRef = false,
+): readonly T[] | undefined | null {
+  if (value === undefined) return undefined
+  if (!Array.isArray(value)) return null
+  const out: T[] = []
+  for (const item of value) {
+    if (!isRecord(item) || !nonEmpty(item.id) || typeof item.title !== 'string' || typeof item.subtitle !== 'string') return null
+    const base = { id: item.id, title: item.title, subtitle: item.subtitle }
+    if (withMatterRef && typeof item.matterRef === 'string') {
+      out.push({ ...base, matterRef: item.matterRef } as unknown as T)
+    } else {
+      out.push(base as unknown as T)
+    }
+  }
+  return out
+}
+
 /** Validate the response field by field against the two outcome states; any deviation resolves to
  *  a fixed honest refusal instead of being displayed as a read. */
 export function classifySearchOutcome(input: unknown): DesktopSearchOutcome {
@@ -112,7 +167,21 @@ export function classifySearchOutcome(input: unknown): DesktopSearchOutcome {
   }
   const sessions = parseSessions(input.sessions)
   if (sessions === null) return { kind: 'refused', code: UNRECOGNISED }
-  return { kind: 'read', query: input.query, matters, sessions }
+  const knowledgeHits = parseKnowledgeHits(input.knowledgeHits)
+  const expertHits = parseTaggedHits<DesktopSearchExpertHit>(input.expertHits)
+  const inboxHits = parseTaggedHits<DesktopSearchInboxHit>(input.inboxHits, true)
+  if (knowledgeHits === null || expertHits === null || inboxHits === null) {
+    return { kind: 'refused', code: UNRECOGNISED }
+  }
+  return {
+    kind: 'read',
+    query: input.query,
+    matters,
+    sessions,
+    ...(knowledgeHits === undefined ? {} : { knowledgeHits }),
+    ...(expertHits === undefined ? {} : { expertHits }),
+    ...(inboxHits === undefined ? {} : { inboxHits }),
+  }
 }
 
 /** POST one bounded query to the search route. A locally invalid query is refused before any

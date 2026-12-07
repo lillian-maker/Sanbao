@@ -72,23 +72,26 @@ export type SourceTokenVerify =
   | { readonly state: 'verified'; readonly files: readonly { readonly path: string, readonly content: string }[] }
   | { readonly state: 'refused'; readonly code: SourceTokenRefusal }
 
+export type SourceTokenBytesVerify =
+  | { readonly state: 'verified'; readonly files: readonly { readonly path: string, readonly bytes: Buffer }[] }
+  | { readonly state: 'refused'; readonly code: SourceTokenRefusal }
+
 /**
- * Re-verify a presented token: lookup, expiry, kind, then re-read every bound
- * file and compare the fingerprint recorded at pick time. Single-use — a
+ * Re-verify a presented token and return raw verified Buffers. Single-use — a
  * verified or refused token is consumed so a nonce cannot be replayed.
  */
-export function verifySourceToken(
+export function verifySourceTokenBytes(
   token: string,
   expectedKind: SourceTokenKind,
   protectedRoots: readonly string[],
   now: number = Date.now(),
-): SourceTokenVerify {
+): SourceTokenBytesVerify {
   const record = issued.get(token)
   if (record === undefined) return { state: 'refused', code: 'source-token-unknown' }
   issued.delete(token)
   if (record.expiresAt <= now) return { state: 'refused', code: 'source-token-expired' }
   if (record.kind !== expectedKind) return { state: 'refused', code: 'source-token-kind' }
-  const files: { path: string, content: string }[] = []
+  const files: { path: string, bytes: Buffer }[] = []
   for (const entry of record.entries) {
     let canonical: string
     try {
@@ -118,7 +121,25 @@ export function verifySourceToken(
     if (createHash('sha256').update(bytes).digest('hex') !== entry.sha256) {
       return { state: 'refused', code: 'source-drifted' }
     }
-    files.push({ path: entry.rel, content: bytes.toString('utf8') })
+    files.push({ path: entry.rel, bytes })
   }
   return { state: 'verified', files }
+}
+
+/**
+ * Re-verify a presented token: lookup, expiry, kind, then re-read every bound
+ * file and compare the fingerprint recorded at pick time.
+ */
+export function verifySourceToken(
+  token: string,
+  expectedKind: SourceTokenKind,
+  protectedRoots: readonly string[],
+  now: number = Date.now(),
+): SourceTokenVerify {
+  const verified = verifySourceTokenBytes(token, expectedKind, protectedRoots, now)
+  if (verified.state === 'refused') return verified
+  return {
+    state: 'verified',
+    files: verified.files.map((file) => ({ path: file.path, content: file.bytes.toString('utf8') })),
+  }
 }

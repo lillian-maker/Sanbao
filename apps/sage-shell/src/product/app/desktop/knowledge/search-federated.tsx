@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
 import type { DesktopArtifacts, DesktopMatterList, DesktopReadoutKnowledge } from '../client/client.js'
 import { presetSkillCatalog } from '../extensions/preset-skills.js'
+import type { DesktopSearchOutcome } from './search.js'
 
 export type SearchFilter =
   | 'all'
@@ -34,6 +35,7 @@ export interface FederatedHit {
   readonly title: string
   readonly subtitle: string
   readonly category: Exclude<SearchFilter, 'all' | 'matter' | 'session' | 'page'>
+  readonly matterRef?: string | null
 }
 
 export interface FederatedSearchInputs {
@@ -124,6 +126,55 @@ export function computeFederatedHits(query: string, inputs: FederatedSearchInput
           }))
 
   return { knowledge, experts, skills, artifacts, inbox }
+}
+
+function dedupeHits(base: readonly FederatedHit[], extra: readonly FederatedHit[]): readonly FederatedHit[] {
+  if (extra.length === 0) return base
+  const seen = new Set(base.map((item) => item.id))
+  const merged = [...base]
+  for (const item of extra) {
+    if (seen.has(item.id)) continue
+    seen.add(item.id)
+    merged.push(item)
+  }
+  return merged
+}
+
+export function mergeFederatedBackendHits(
+  localHits: ReturnType<typeof computeFederatedHits>,
+  outcome: DesktopSearchOutcome | undefined,
+): ReturnType<typeof computeFederatedHits> {
+  if (outcome === undefined || outcome.kind !== 'read') return localHits
+  const backendKnowledge: readonly FederatedHit[] = (outcome.knowledgeHits ?? []).map((k) => ({
+    id: k.id,
+    title: k.kind === 'wiki' ? `[Wiki] ${k.title}` : k.title,
+    subtitle: k.snippet,
+    category: 'knowledge',
+  }))
+  const backendExperts: readonly FederatedHit[] = (outcome.expertHits ?? []).map((e) => ({
+    id: e.id,
+    title: e.title,
+    subtitle: e.subtitle,
+    category: 'expert',
+  }))
+  const backendInbox: readonly FederatedHit[] = (outcome.inboxHits ?? []).map((m) => ({
+    id: m.id,
+    title: m.title,
+    subtitle: m.subtitle,
+    category: 'inbox',
+    ...(m.matterRef === undefined ? {} : { matterRef: m.matterRef }),
+  }))
+
+  return {
+    ...localHits,
+    knowledge: localHits.knowledge === 'unavailable'
+      ? (backendKnowledge.length > 0 ? backendKnowledge : 'unavailable')
+      : dedupeHits(localHits.knowledge, backendKnowledge),
+    experts: dedupeHits(localHits.experts, backendExperts),
+    inbox: localHits.inbox === 'unavailable'
+      ? (backendInbox.length > 0 ? backendInbox : 'unavailable')
+      : dedupeHits(localHits.inbox, backendInbox),
+  }
 }
 
 export function FederatedSectionView({

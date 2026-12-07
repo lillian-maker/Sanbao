@@ -1,6 +1,7 @@
 import { canonicalProtectedRoots } from './source/source-admission.js'
-import { verifySourceToken } from './source/source-token-store.js'
-import type { CollaborationWriteRequest, ExpertDirectoryWriteRequest, GraphWriteRequest, BillingWriteRequest, InboxChannelWriteRequest, KnowledgeBaseCreateRequest, MemoryWriteRequest, RepoWikiGenerateOutcome, RepoWikiGenerateRequest, RepoWikiProjectSummary, ReviewWriteRequest, WorkspaceListStatus, WorkspaceRuleWriteRequest } from '../appservice/contracts.js'
+import { verifySourceToken, verifySourceTokenBytes } from './source/source-token-store.js'
+import { parseDocumentBuffer } from './knowledge/document-parser.js'
+import { MAX_KNOWLEDGE_IMPORT_CHARS, type CollaborationWriteRequest, type ExpertDirectoryWriteRequest, type GraphWriteRequest, type BillingWriteRequest, type InboxChannelWriteRequest, type KnowledgeBaseCreateRequest, type MemoryWriteRequest, type RepoWikiGenerateOutcome, type RepoWikiGenerateRequest, type RepoWikiProjectSummary, type ReviewWriteRequest, type WorkspaceListStatus, type WorkspaceRuleWriteRequest } from '../appservice/contracts.js'
 import { MARKET_SKILL_INSTALL_PAYLOADS } from '../product/market-install-payloads.js'
 import { EXPERT_REGISTRY } from '../product/expert-registry.generated.js'
 import { addDiscussion, addIssue, addProject, addWorkItem, moveDiscussion, moveIssue, moveProject } from '../persistence/collaboration-store.js'
@@ -138,19 +139,28 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
           }
         })()
       }
-      // BR-65: document-import must carry a main-issued source token; main re-reads
-      // the bound file, compares the pick-time fingerprint and uses its own text —
-      // the renderer's `text` echo is never the content authority.
+      // BR-65 + BC-07: document-import must carry a main-issued source token; main re-reads
+      // raw bytes, verifies fingerprint, and runs parseDocumentBuffer (never renderer echo).
       if (request.kind === 'document-import') {
-        const verified = verifySourceToken(request.sourceToken, 'document-import', protectedRoots)
-        if (verified.state === 'refused') {
-          return { state: 'unavailable' as const, reason: verified.code }
-        }
-        const admittedText = verified.files[0]?.content
-        if (admittedText === undefined) {
-          return { state: 'unavailable' as const, reason: 'source-token-unknown' as const }
-        }
-        return createKnowledgeBase(paths.root, { ...request, text: admittedText })
+        const importRequest = request
+        return (async () => {
+          const verified = verifySourceTokenBytes(importRequest.sourceToken, 'document-import', protectedRoots)
+          if (verified.state === 'refused') {
+            return { state: 'unavailable' as const, reason: verified.code }
+          }
+          const rawBytes = verified.files[0]?.bytes
+          if (rawBytes === undefined) {
+            return { state: 'unavailable' as const, reason: 'source-token-unknown' as const }
+          }
+          const parsed = await parseDocumentBuffer(importRequest.fileName, rawBytes)
+          if (!parsed.ok) {
+            return { state: 'unavailable' as const, reason: parsed.code }
+          }
+          if (parsed.text.length > MAX_KNOWLEDGE_IMPORT_CHARS) {
+            return { state: 'unavailable' as const, reason: 'source-too-large' as const }
+          }
+          return createKnowledgeBase(paths.root, { ...importRequest, text: parsed.text })
+        })()
       }
       if (request.kind === 'expert-binding-set') {
         return setExpertKnowledgeBinding(paths.root, request)

@@ -72,6 +72,8 @@ const REASON_FAMILIES: readonly { readonly match: RegExp, readonly cause: string
   { match: /not-found|absent|missing|no-such|unreadable|unknown-(?:matter|workspace|item|ref)/u, cause: '找不到对应内容，可能已经删掉' },
   { match: /already|busy|running|in-progress|locked/u, cause: '上一项操作还在执行，请稍后再试' },
   { match: /token-limit-exceeded/u, cause: '已达到本机 token 上限，本次后台执行已停止' },
+  { match: /source-unsupported-binary/u, cause: '暂不支持该二进制文件格式，请导入 PDF、DOCX、XLSX 或 UTF-8 纯文本文档' },
+  { match: /document-parse-failed/u, cause: '文档内容解析失败，请确认文件未损坏且未加密后重试' },
   { match: /limit|exceed|quota|too-many/u, cause: '已经达到数量上限，请精简后再试' },
   { match: /invalid|grammar|too-long|too-large|empty|malformed|unsupported|unparseable/u, cause: '填写内容不符合格式要求，请检查后再试' },
   { match: /mgt-advisory-only-unattended-forbidden/u, cause: '管理层专家仅用于顾问会话，不能用于自动执行或后台流程' },

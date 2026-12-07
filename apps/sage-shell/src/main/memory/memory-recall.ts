@@ -18,6 +18,12 @@ import { dirname, join } from 'node:path'
 import { DatabaseSync, type StatementSync } from 'node:sqlite'
 
 import { MEMORY_CATEGORY_LABELS } from '../../appservice/contracts.js'
+import {
+  cosineSimilarity,
+  packFloat32,
+  reciprocalRankFusion,
+  unpackFloat32,
+} from '../knowledge/embedding-client.js'
 import { readGraphEntitiesOnly } from '../knowledge/graph-store.js'
 import {
   knowledgeBasesIndexPath,
@@ -26,21 +32,31 @@ import {
   readKnowledgeEntries,
   registerKnowledgeCitationDeltaPort,
 } from '../knowledge/knowledge-store.js'
+import { createRepoWikiStore, repoWikiIndexPath } from '../knowledge/repo-wiki-store.js'
 import { memoryItemsPath, readMemoryStore } from './memory-store.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
 
 export const RECALL_TOP_K = 5
 export const RECALL_BODY_LIMIT = 160
 const RECALL_TERM_LIMIT = 12
-const INDEX_SCHEMA_VERSION = '3'
+export const RECALL_INDEX_SCHEMA_VERSION = '4'
+const INDEX_SCHEMA_VERSION = RECALL_INDEX_SCHEMA_VERSION
 const MAX_CACHED_HANDLES = 16
 
 export interface MemoryRecallHit {
-  readonly kind: 'memory' | 'knowledge'
+  readonly kind: 'memory' | 'knowledge' | 'wiki'
   readonly ref: string
   readonly label: string
   readonly body: string
   readonly at: string
+}
+
+export interface UnifiedRecallSearchHit {
+  readonly id: string
+  readonly kind: 'knowledge' | 'wiki'
+  readonly title: string
+  readonly snippet: string
+  readonly baseId: string
 }
 
 export type MemoryRecallRead =
@@ -55,6 +71,11 @@ export interface RecallOptions {
   /** BC-04: decouple personal memory recall from local knowledge-base RAG when recallEnabled=false. */
   readonly includeMemory?: boolean
   readonly includeKnowledge?: boolean
+}
+
+export interface RecallHybridOptions extends RecallOptions {
+  readonly embedQuery?: (query: string) => Promise<readonly number[] | null>
+  readonly embedModel?: string
 }
 
 export function recallIndexPath(root: string): string {
@@ -76,6 +97,7 @@ interface CachedRecallHandle {
   readonly stmtSetMeta: StatementSync
   readonly stmtQueryGlobal: StatementSync
   readonly stmtQueryScoped: StatementSync
+  readonly stmtQueryUnified: StatementSync
   readonly stmtIncCite: StatementSync
   readonly stmtReadCitesByBase: StatementSync
   readonly stmtClearCitesByBase: StatementSync
@@ -88,6 +110,9 @@ interface CachedRecallHandle {
   readonly stmtUpsertDoc: StatementSync
   readonly stmtDeleteDoc: StatementSync
   readonly stmtCountDocs: StatementSync
+  readonly stmtUpsertVector: StatementSync
+  readonly stmtDeleteVector: StatementSync
+  readonly stmtReadVectors: StatementSync
 }
 
 const handleCache = new Map<string, CachedRecallHandle>()
@@ -166,7 +191,7 @@ function statPart(filePath: string): string {
 interface CorpusSourceDescriptor {
   readonly sourceKey: string
   readonly statSig: string
-  readonly kind: 'memory' | 'graph' | 'kb'
+  readonly kind: 'memory' | 'graph' | 'kb' | 'wiki'
   readonly base?: {
     readonly baseId: string
     readonly name: string
@@ -190,6 +215,7 @@ function computeCorpusSnapshot(root: string, options?: { readonly includeMemory?
   const idxPath = knowledgeBasesIndexPath(root)
   const idxPart = includeKnowledge ? statPart(idxPath) : 'disabled'
   const graphPart = includeKnowledge ? statPart(join(root, DATA_FILES.knowledgeGraphEntities)) : 'disabled'
+  const wikiPart = includeKnowledge ? statPart(repoWikiIndexPath(root)) : 'disabled'
 
   let cached = basesStatCache.get(root)
   if (includeKnowledge && (cached === undefined || cached.indexStat !== idxPart)) {
@@ -230,8 +256,11 @@ function computeCorpusSnapshot(root: string, options?: { readonly includeMemory?
 
   const sources: CorpusSourceDescriptor[] = []
   if (includeMemory) sources.push({ sourceKey: 'memory', statSig: memPart, kind: 'memory' })
-  if (includeKnowledge) sources.push({ sourceKey: 'graph', statSig: graphPart, kind: 'graph' })
-  let sig = `${includeMemory ? 'm1' : 'm0'}:${includeKnowledge ? 'k1' : 'k0'}|${memPart}|${idxPart}|${graphPart}`
+  if (includeKnowledge) {
+    sources.push({ sourceKey: 'graph', statSig: graphPart, kind: 'graph' })
+    sources.push({ sourceKey: 'wiki', statSig: wikiPart, kind: 'wiki' })
+  }
+  let sig = `${includeMemory ? 'm1' : 'm0'}:${includeKnowledge ? 'k1' : 'k0'}|${memPart}|${idxPart}|${graphPart}|${wikiPart}`
   if (includeKnowledge && cached !== undefined) {
     for (const base of cached.bases) {
       const nbPart = statPart(base.notebookPath)
@@ -281,6 +310,45 @@ function collectSourceRows(root: string, source: CorpusSourceDescriptor): Recall
           scopeKey: 'global',
           baseId: '',
         })
+      }
+    }
+    return rows
+  }
+  if (source.kind === 'wiki') {
+    const wikiRead = createRepoWikiStore(root).read()
+    if (wikiRead.state === 'read') {
+      for (const project of wikiRead.projects) {
+        if (project.status !== 'generated' || project.workspaceId.trim() === '') continue
+        const scopeKey = `ws:${project.workspaceId}`
+        for (const page of project.pages) {
+          const body = (page.summary.trim() !== '' ? page.summary : page.body.slice(0, 400)).trim()
+          if (body === '') continue
+          rows.push({
+            kind: 'wiki',
+            ref: `wiki:${project.workspaceId}:page:${page.id}`,
+            label: `Wiki·${project.title}·${page.title}`,
+            body,
+            at: project.updatedAt,
+            tokens: recallTerms(`${project.title} ${page.title} ${page.summary} ${page.body}`).join(' '),
+            scopeKey,
+            baseId: project.workspaceId,
+          })
+        }
+        for (const card of project.cards) {
+          const files = card.sampleFiles.slice(0, 5).join(', ')
+          const body = files === '' ? card.summary : `${card.summary} (${files})`
+          if (body.trim() === '') continue
+          rows.push({
+            kind: 'wiki',
+            ref: `wiki:${project.workspaceId}:card:${card.modulePath}`,
+            label: `Wiki·${project.title}·${card.modulePath}`,
+            body,
+            at: project.updatedAt,
+            tokens: recallTerms(`${project.title} ${card.modulePath} ${card.summary} ${card.sampleFiles.join(' ')}`).join(' '),
+            scopeKey,
+            baseId: project.workspaceId,
+          })
+        }
       }
     }
     return rows
@@ -351,6 +419,13 @@ const SCHEMA = [
     delta INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (base_id, entry_id)
   )`,
+  `CREATE TABLE IF NOT EXISTS recall_vectors (
+    doc_key TEXT PRIMARY KEY,
+    model TEXT NOT NULL,
+    dims INTEGER NOT NULL,
+    vec BLOB NOT NULL,
+    content_hash TEXT NOT NULL
+  )`,
 ]
 
 const runSql = (db: DatabaseSync, sql: string): void => { db.exec(sql) }
@@ -385,8 +460,9 @@ function openAndCacheHandle(root: string, file: string): CachedRecallHandle | nu
         queryCache: new Map(),
         stmtGetMeta,
         stmtSetMeta: db.prepare('INSERT OR REPLACE INTO recall_meta (k, v) VALUES (?, ?)'),
-        stmtQueryGlobal: db.prepare('SELECT kind, ref, label, body, at, base_id FROM recall WHERE tokens MATCH ? AND scope_key = ? ORDER BY rank LIMIT ?'),
-        stmtQueryScoped: db.prepare('SELECT kind, ref, label, body, at, base_id FROM recall WHERE tokens MATCH ? AND (scope_key = ? OR scope_key = ?) ORDER BY rank LIMIT ?'),
+        stmtQueryGlobal: db.prepare('SELECT kind, ref, label, body, at, base_id, scope_key FROM recall WHERE tokens MATCH ? AND scope_key = ? ORDER BY rank LIMIT ?'),
+        stmtQueryScoped: db.prepare('SELECT kind, ref, label, body, at, base_id, scope_key FROM recall WHERE tokens MATCH ? AND (scope_key = ? OR scope_key = ?) ORDER BY rank LIMIT ?'),
+        stmtQueryUnified: db.prepare("SELECT kind, ref, label, body, at, base_id, scope_key FROM recall WHERE tokens MATCH ? AND kind IN ('knowledge', 'wiki') ORDER BY rank LIMIT ?"),
         stmtIncCite: db.prepare('INSERT INTO recall_citations (base_id, entry_id, delta) VALUES (?, ?, 1) ON CONFLICT(base_id, entry_id) DO UPDATE SET delta = delta + 1'),
         stmtReadCitesByBase: db.prepare('SELECT entry_id, delta FROM recall_citations WHERE base_id = ?'),
         stmtClearCitesByBase: db.prepare('DELETE FROM recall_citations WHERE base_id = ?'),
@@ -399,6 +475,9 @@ function openAndCacheHandle(root: string, file: string): CachedRecallHandle | nu
         stmtUpsertDoc: db.prepare('INSERT OR REPLACE INTO recall_docs (doc_key, source_key, content_hash, fts_rowid) VALUES (?, ?, ?, ?)'),
         stmtDeleteDoc: db.prepare('DELETE FROM recall_docs WHERE doc_key = ?'),
         stmtCountDocs: db.prepare('SELECT COUNT(*) AS n FROM recall_docs'),
+        stmtUpsertVector: db.prepare('INSERT OR REPLACE INTO recall_vectors (doc_key, model, dims, vec, content_hash) VALUES (?, ?, ?, ?, ?)'),
+        stmtDeleteVector: db.prepare('DELETE FROM recall_vectors WHERE doc_key = ?'),
+        stmtReadVectors: db.prepare('SELECT v.doc_key, v.model, v.dims, v.vec, v.content_hash, d.content_hash AS doc_hash, r.kind, r.ref, r.label, r.body, r.at, r.scope_key, r.base_id FROM recall_vectors v INNER JOIN recall_docs d ON d.doc_key = v.doc_key INNER JOIN recall r ON r.rowid = d.fts_rowid'),
       }
       handleCache.set(root, handle)
       return handle
@@ -502,6 +581,7 @@ function syncIncremental(root: string, handle: CachedRecallHandle, snapshot: Cor
       for (const doc of existingDocs) {
         handle.stmtDeleteFts.run(doc.fts_rowid)
         handle.stmtDeleteDoc.run(doc.doc_key)
+        handle.stmtDeleteVector.run(doc.doc_key)
         mutated = true
       }
       handle.stmtDeleteSource.run(sourceKey)
@@ -522,6 +602,7 @@ function syncIncremental(root: string, handle: CachedRecallHandle, snapshot: Cor
         if (prev !== undefined && prev.contentHash === contentHash) continue
         if (prev !== undefined) {
           handle.stmtDeleteFts.run(prev.ftsRowid)
+          handle.stmtDeleteVector.run(docKey)
         }
         const inserted = handle.stmtInsertFts.run(
           row.tokens,
@@ -540,6 +621,7 @@ function syncIncremental(root: string, handle: CachedRecallHandle, snapshot: Cor
         if (!seenKeys.has(docKey)) {
           handle.stmtDeleteFts.run(prev.ftsRowid)
           handle.stmtDeleteDoc.run(docKey)
+          handle.stmtDeleteVector.run(docKey)
           mutated = true
         }
       }
@@ -560,13 +642,29 @@ function syncIncremental(root: string, handle: CachedRecallHandle, snapshot: Cor
   }
 }
 
-export function recallMemory(root: string, query: string, limit = RECALL_TOP_K, options?: RecallOptions): MemoryRecallRead {
-  const includeMemory = options?.includeMemory !== false
-  const includeKnowledge = options?.includeKnowledge !== false
-  if (!includeMemory && !includeKnowledge) return { state: 'ok', hits: [] }
-  const terms = recallTerms(query)
-  if (terms.length === 0) return { state: 'ok', hits: [] }
+function buildFtsMatch(terms: readonly string[]): string {
+  const ascii = terms.filter((term) => /^[a-z0-9]/u.test(term))
+  const cjk = terms.filter((term) => !/^[a-z0-9]/u.test(term))
+  return [...ascii.slice(0, 4), ...cjk].slice(0, RECALL_TERM_LIMIT)
+    .map((term) => `"${term.replaceAll('"', '""')}"`).join(' OR ')
+}
 
+function normalizeRecallKind(raw: unknown): MemoryRecallHit['kind'] {
+  if (raw === 'knowledge') return 'knowledge'
+  if (raw === 'wiki') return 'wiki'
+  return 'memory'
+}
+
+function isKindAllowed(kind: MemoryRecallHit['kind'], includeMemory: boolean, includeKnowledge: boolean): boolean {
+  if (kind === 'memory') return includeMemory
+  return includeKnowledge
+}
+
+function ensureSyncedRecallHandle(
+  root: string,
+  includeMemory: boolean,
+  includeKnowledge: boolean,
+): { readonly state: 'ok'; readonly handle: CachedRecallHandle | null; readonly statSig: string } | { readonly state: 'unavailable' } {
   const indexFile = recallIndexPath(root)
   const snapshot = computeCorpusSnapshot(root, { includeMemory, includeKnowledge })
   const statSig = snapshot.statSig
@@ -587,7 +685,7 @@ export function recallMemory(root: string, query: string, limit = RECALL_TOP_K, 
           const totalDocs = syncIncremental(root, handle, snapshot)
           if (totalDocs === 0) {
             forgetRecallIndex(root)
-            return { state: 'ok', hits: [] }
+            return { state: 'ok', handle: null, statSig }
           }
         }
       } catch {
@@ -601,7 +699,7 @@ export function recallMemory(root: string, query: string, limit = RECALL_TOP_K, 
     const hasAnySourceData = snapshot.sources.some((s) => s.statSig !== 'absent' && !s.statSig.endsWith('\u001fabsent'))
     if (!hasAnySourceData) {
       forgetRecallIndex(root)
-      return { state: 'ok', hits: [] }
+      return { state: 'ok', handle: null, statSig }
     }
     handle = openAndCacheHandle(root, indexFile)
     if (handle === null) return { state: 'unavailable' }
@@ -609,27 +707,50 @@ export function recallMemory(root: string, query: string, limit = RECALL_TOP_K, 
       const totalDocs = syncIncremental(root, handle, snapshot)
       if (totalDocs === 0) {
         forgetRecallIndex(root)
-        return { state: 'ok', hits: [] }
+        return { state: 'ok', handle: null, statSig }
       }
     } catch {
       closeCachedHandle(root)
       return { state: 'unavailable' }
     }
   }
+  return { state: 'ok', handle, statSig }
+}
+
+function incrementCitations(handle: CachedRecallHandle, citedEntries: readonly { readonly baseId: string; readonly entryId: string }[]): void {
+  if (citedEntries.length === 0) return
+  runSql(handle.db, 'BEGIN')
+  try {
+    for (const entry of citedEntries) {
+      handle.stmtIncCite.run(entry.baseId, entry.entryId)
+    }
+    runSql(handle.db, 'COMMIT')
+  } catch {
+    try { runSql(handle.db, 'ROLLBACK') } catch { /* ignore */ }
+  }
+}
+
+export function recallMemory(root: string, query: string, limit = RECALL_TOP_K, options?: RecallOptions): MemoryRecallRead {
+  const includeMemory = options?.includeMemory !== false
+  const includeKnowledge = options?.includeKnowledge !== false
+  if (!includeMemory && !includeKnowledge) return { state: 'ok', hits: [] }
+  const terms = recallTerms(query)
+  if (terms.length === 0) return { state: 'ok', hits: [] }
+
+  const synced = ensureSyncedRecallHandle(root, includeMemory, includeKnowledge)
+  if (synced.state === 'unavailable') return { state: 'unavailable' }
+  if (synced.handle === null) return { state: 'ok', hits: [] }
+  const handle = synced.handle
 
   try {
     const wsRef = typeof options?.activeWorkspaceRef === 'string' && options.activeWorkspaceRef.trim() !== ''
       ? `ws:${options.activeWorkspaceRef.trim()}`
       : null
-    const cacheKey = `${statSig}\0${wsRef ?? ''}\0${includeMemory ? '1' : '0'}${includeKnowledge ? '1' : '0'}\0${String(limit)}\0${query}`
+    const cacheKey = `${synced.statSig}\0${wsRef ?? ''}\0${includeMemory ? '1' : '0'}${includeKnowledge ? '1' : '0'}\0${String(limit)}\0${query}`
     let cachedResult = handle.queryCache.get(cacheKey)
 
     if (cachedResult === undefined) {
-      const ascii = terms.filter((term) => /^[a-z0-9]/u.test(term))
-      const cjk = terms.filter((term) => !/^[a-z0-9]/u.test(term))
-      const match = [...ascii.slice(0, 4), ...cjk].slice(0, RECALL_TERM_LIMIT)
-        .map((term) => `"${term.replaceAll('"', '""')}"`).join(' OR ')
-
+      const match = buildFtsMatch(terms)
       const rawRows = (wsRef === null
         ? handle.stmtQueryGlobal.all(match, 'global', limit * 2)
         : handle.stmtQueryScoped.all(match, 'global', wsRef, limit * 2)) as Array<Record<string, unknown>>
@@ -640,9 +761,8 @@ export function recallMemory(root: string, query: string, limit = RECALL_TOP_K, 
       for (const row of rawRows) {
         const ref = String(row.ref)
         if (seenRefs.has(ref)) continue
-        const kind = row.kind === 'knowledge' ? 'knowledge' as const : 'memory' as const
-        if (!includeMemory && kind === 'memory') continue
-        if (!includeKnowledge && kind === 'knowledge') continue
+        const kind = normalizeRecallKind(row.kind)
+        if (!isKindAllowed(kind, includeMemory, includeKnowledge)) continue
         seenRefs.add(ref)
         const baseId = typeof row.base_id === 'string' ? row.base_id : ''
         if (kind === 'knowledge' && baseId !== '') {
@@ -665,22 +785,171 @@ export function recallMemory(root: string, query: string, limit = RECALL_TOP_K, 
       handle.queryCache.set(cacheKey, cachedResult)
     }
 
-    if (cachedResult.citedEntries.length > 0 && options?.skipCitationIncrement !== true) {
-      runSql(handle.db, 'BEGIN')
-      try {
-        for (const entry of cachedResult.citedEntries) {
-          handle.stmtIncCite.run(entry.baseId, entry.entryId)
-        }
-        runSql(handle.db, 'COMMIT')
-      } catch {
-        try { runSql(handle.db, 'ROLLBACK') } catch { /* ignore */ }
-      }
+    if (options?.skipCitationIncrement !== true) {
+      incrementCitations(handle, cachedResult.citedEntries)
     }
 
     return { state: 'ok', hits: cachedResult.hits }
   } catch {
     closeCachedHandle(root)
     return { state: 'unavailable' }
+  }
+}
+
+export function upsertRecallVectors(
+  root: string,
+  entries: readonly { readonly docKey: string; readonly model: string; readonly vec: readonly number[]; readonly contentHash: string }[],
+): boolean {
+  if (entries.length === 0) return true
+  const synced = ensureSyncedRecallHandle(root, true, true)
+  if (synced.state === 'unavailable' || synced.handle === null) return false
+  const handle = synced.handle
+  try {
+    runSql(handle.db, 'BEGIN IMMEDIATE')
+    for (const entry of entries) {
+      if (entry.vec.length === 0) continue
+      const packed = packFloat32(entry.vec)
+      handle.stmtUpsertVector.run(entry.docKey, entry.model, entry.vec.length, packed, entry.contentHash)
+    }
+    runSql(handle.db, 'COMMIT')
+    return true
+  } catch {
+    try { runSql(handle.db, 'ROLLBACK') } catch { /* ignore */ }
+    return false
+  }
+}
+
+export async function recallHybrid(
+  root: string,
+  query: string,
+  limit = RECALL_TOP_K,
+  options?: RecallHybridOptions,
+): Promise<MemoryRecallRead> {
+  const includeMemory = options?.includeMemory !== false
+  const includeKnowledge = options?.includeKnowledge !== false
+  if (!includeMemory && !includeKnowledge) return { state: 'ok', hits: [] }
+
+  const synced = ensureSyncedRecallHandle(root, includeMemory, includeKnowledge)
+  if (synced.state === 'unavailable') return { state: 'unavailable' }
+  if (synced.handle === null) return { state: 'ok', hits: [] }
+  const handle = synced.handle
+
+  const wsRef = typeof options?.activeWorkspaceRef === 'string' && options.activeWorkspaceRef.trim() !== ''
+    ? `ws:${options.activeWorkspaceRef.trim()}`
+    : null
+
+  const byDocKey = new Map<string, { readonly hit: MemoryRecallHit; readonly baseId: string }>()
+  const bm25Keys: string[] = []
+  const terms = recallTerms(query)
+  if (terms.length > 0) {
+    try {
+      const match = buildFtsMatch(terms)
+      const rawRows = (wsRef === null
+        ? handle.stmtQueryGlobal.all(match, 'global', limit * 4)
+        : handle.stmtQueryScoped.all(match, 'global', wsRef, limit * 4)) as Array<Record<string, unknown>>
+      for (const row of rawRows) {
+        const kind = normalizeRecallKind(row.kind)
+        if (!isKindAllowed(kind, includeMemory, includeKnowledge)) continue
+        const scopeKey = String(row.scope_key)
+        const ref = String(row.ref)
+        const docKey = `${scopeKey}\u001f${kind}\u001f${ref}`
+        if (!byDocKey.has(docKey)) {
+          byDocKey.set(docKey, {
+            hit: { kind, ref, label: String(row.label), body: String(row.body), at: String(row.at) },
+            baseId: typeof row.base_id === 'string' ? row.base_id : '',
+          })
+          bm25Keys.push(docKey)
+        }
+      }
+    } catch {
+      closeCachedHandle(root)
+      return { state: 'unavailable' }
+    }
+  }
+
+  let vectorKeys: string[] = []
+  if (typeof options?.embedQuery === 'function') {
+    const rawVec = await options.embedQuery(query).catch(() => null)
+    if (Array.isArray(rawVec) && rawVec.length > 0) {
+      const qVec = new Float32Array(rawVec)
+      const scored: Array<{ readonly docKey: string; readonly score: number }> = []
+      const rows = handle.stmtReadVectors.all() as Array<Record<string, unknown>>
+      for (const row of rows) {
+        if (options.embedModel !== undefined && row.model !== options.embedModel) continue
+        const scopeKey = String(row.scope_key)
+        if (scopeKey !== 'global' && (wsRef === null || scopeKey !== wsRef)) continue
+        const kind = normalizeRecallKind(row.kind)
+        if (!isKindAllowed(kind, includeMemory, includeKnowledge)) continue
+        const rawBlob = row.vec
+        if (!(rawBlob instanceof Uint8Array)) continue
+        const score = cosineSimilarity(qVec, unpackFloat32(rawBlob))
+        if (score <= 0) continue
+        const docKey = String(row.doc_key)
+        if (!byDocKey.has(docKey)) {
+          byDocKey.set(docKey, {
+            hit: { kind, ref: String(row.ref), label: String(row.label), body: String(row.body), at: String(row.at) },
+            baseId: typeof row.base_id === 'string' ? row.base_id : '',
+          })
+        }
+        scored.push({ docKey, score })
+      }
+      scored.sort((a, b) => b.score - a.score)
+      vectorKeys = scored.slice(0, limit * 4).map((item) => item.docKey)
+    }
+  }
+
+  const fusedKeys = vectorKeys.length > 0
+    ? reciprocalRankFusion([bm25Keys, vectorKeys], 60).map((entry) => entry.id)
+    : bm25Keys
+
+  const hits: MemoryRecallHit[] = []
+  const cited: Array<{ readonly baseId: string; readonly entryId: string }> = []
+  const seenRefs = new Set<string>()
+  for (const docKey of fusedKeys) {
+    const record = byDocKey.get(docKey)
+    if (record === undefined || seenRefs.has(record.hit.ref)) continue
+    seenRefs.add(record.hit.ref)
+    hits.push(record.hit)
+    if (record.hit.kind === 'knowledge' && record.baseId !== '') {
+      cited.push({ baseId: record.baseId, entryId: record.hit.ref })
+    }
+    if (hits.length >= limit) break
+  }
+
+  if (options?.skipCitationIncrement !== true) {
+    incrementCitations(handle, cited)
+  }
+  return { state: 'ok', hits }
+}
+
+export function searchRecallUnified(root: string, query: string, limit: number = 15): readonly UnifiedRecallSearchHit[] {
+  const terms = recallTerms(query)
+  if (terms.length === 0) return []
+  const synced = ensureSyncedRecallHandle(root, false, true)
+  if (synced.state === 'unavailable' || synced.handle === null) return []
+  try {
+    const match = buildFtsMatch(terms)
+    const rawRows = synced.handle.stmtQueryUnified.all(match, limit * 2) as Array<Record<string, unknown>>
+    const hits: UnifiedRecallSearchHit[] = []
+    const seen = new Set<string>()
+    for (const row of rawRows) {
+      const ref = String(row.ref)
+      if (seen.has(ref)) continue
+      seen.add(ref)
+      const kind = row.kind === 'wiki' ? 'wiki' as const : 'knowledge' as const
+      const body = String(row.body).replace(/\s+/gu, ' ').trim()
+      hits.push({
+        id: ref,
+        kind,
+        title: String(row.label),
+        snippet: body.length <= 180 ? body : `${body.slice(0, 180)}…`,
+        baseId: typeof row.base_id === 'string' ? row.base_id : '',
+      })
+      if (hits.length >= limit) break
+    }
+    return hits
+  } catch {
+    return []
   }
 }
 

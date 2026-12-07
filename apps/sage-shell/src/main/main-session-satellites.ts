@@ -32,6 +32,9 @@ import { createPlanMode } from './session/plan-mode.js'
 import type { createPendingInputs } from './session/pending-inputs.js'
 import { classifyPlugins } from './settings/sage-readout.js'
 import { createSearch } from './settings/search.js'
+import { readExpertDirectory } from './extensions/expert-directory-store.js'
+import { readInboxMessages } from './inbox/inbox-message-store.js'
+import { searchRecallUnified } from './memory/memory-recall.js'
 import type { SessionAttachmentInput, SessionChannel } from './session/session-channel.js'
 import { createSideChats } from './session/side-chats.js'
 import { createTerminal } from './shell/terminal.js'
@@ -360,6 +363,15 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
         })
       }
       return facts
+    },
+    recallKnowledge: (query, limit) => searchRecallUnified(paths.root, query, limit),
+    customExperts: () => {
+      const read = readExpertDirectory(paths.root)
+      return read.state === 'read' ? read.experts : []
+    },
+    inboxMessages: () => {
+      const read = readInboxMessages(paths.root)
+      return read.state === 'read' ? read.messages : []
     },
   })
   const searchWiring = {

@@ -147,7 +147,7 @@ export function KnowledgeDocumentDetail({
           {!baseCitationEnabled
             ? '所属知识库已暂停对话引用；开启知识库总开关后本资料即可生效。'
             : entryEnabled
-              ? '发送消息时，Sage 会按工作区权限与语义相关性自动检索本资料。'
+              ? '发送消息时，Sage 会按工作区权限与混合语义检索自动召回本资料。'
               : '已关闭对话引用：发送消息时不会自动检索或注入本资料。'}
         </small>
       </span>

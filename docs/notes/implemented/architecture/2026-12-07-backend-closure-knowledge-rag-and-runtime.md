@@ -37,5 +37,13 @@ source: human+ai
 
 ## Verification
 
-- **Phase 0**：完成规格、票据、ADR-0633、决策 Note 与 3 处 ADR 漂移修正，并实跑 `node scripts/gates/adr-agent-records.mjs --write`（633 篇 ADR 同步校验）与文档链接检查。
-- **Wave A & Wave B**：将在代码实施与单测/构建/快速门禁实跑结束后追加逐项真实命令结果。
+- **Phase 0**：完成规格、票据、ADR-0633、决策 Note 与 3 处 ADR 漂移修正，实跑 `node scripts/gates/adr-agent-records.mjs --write`（633 篇 ADR 同步校验）与文档链接检查。
+- **Wave A（`BC-01`–`BC-06`，本地提交 `0df8b99`）**：
+  - 构建：`pnpm --dir apps/sage-shell build` 通过（`desktop-bundle.js` = `2,293,997` 字节 <= `3,600,000` 字节；桌面端修改文件均 `< 800` 行）。
+  - 单测：`pnpm --dir apps/sage-shell test` 跑过 16 套件 201 项及复跑 5 套件（`wave7`、`wave-m1`、`e2e11`、`wave-a-p0-closure`、`wave-a-ui`）18/18 通过；`node packaging-sage/tests/run-contract-tests.mjs` 15/15 纯契约通过。
+  - 门禁：`node scripts/gate.mjs --scope sage --mode quick` 62/62 通过（`objects: expected=935, discovered=935, checked=935, skipped=0, failed=0`）。
+- **Wave B（`BC-07`–`BC-10`）**：
+  - 依赖与零原生约束：安装 `unpdf@2.2.3`、`mammoth@1.13.1`、`fflate@0.8.3`（零 `.node` 文件），`sage-packaging-contracts.mjs` 与 `sage-shell-pin.mjs` 均退出 0。
+  - 构建与行数：`pnpm --dir apps/sage-shell build` 通过（`desktop-bundle.js` = `2,296,095` 字节 <= `3,600,000` 字节；`monitor-and-search-pages.tsx` 790 行 `< 800` 行）。
+  - 单测：`pnpm --dir apps/sage-shell test` 运行 12 套件（含 `wave-b-knowledge-hybrid-rag.spec.ts`）117/117 通过。
+  - 门禁：`node scripts/gate.mjs --scope sage --mode quick` 62/62 通过（`objects: expected=937, discovered=937, checked=937, skipped=0, failed=0`）。

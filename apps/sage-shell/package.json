@@ -53,8 +53,11 @@
   "dependencies": {
     "@deepseek-ai/cordis-plugin-group": "1.1.0",
     "@deepseek-ai/cordis-plugin-loader": "1.1.0",
+    "fflate": "^0.8.3",
     "hast-util-to-text": "^4.0.3",
     "highlight.js": "11.11.2",
-    "unist-util-visit": "^5.2.0"
+    "mammoth": "^1.13.1",
+    "unist-util-visit": "^5.2.0",
+    "unpdf": "^2.2.3"
   }
 }

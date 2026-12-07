@@ -1,7 +1,8 @@
 import { basename } from 'node:path'
 
 import { MAX_KNOWLEDGE_IMPORT_CHARS, type ImportSourcePickOutcome, type SkillSourcePickOutcome } from '../../appservice/contracts.js'
-import { admitSourceFile } from './source-admission.js'
+import { parseDocumentBuffer } from '../knowledge/document-parser.js'
+import { admitSourceBytes, admitSourceFile } from './source-admission.js'
 import { issueSourceToken } from './source-token-store.js'
 import { scanSkillBundleDir } from '../extensions/skill-bundle-scan.js'
 
@@ -28,6 +29,27 @@ export function pickImportSource(
     mtimeMs: admitted.mtimeMs,
   }])
   return { state: 'picked', fileName: basename(admitted.canonicalPath), text: admitted.text, token }
+}
+
+/** BC-07: Async document picker supporting .pdf / .docx / .xlsx / UTF-8 text while keeping byte-level SHA-256 binding. */
+export async function pickImportSourceAsync(
+  protectedRoots: readonly string[],
+  absolutePath: string,
+): Promise<ImportSourcePickOutcome> {
+  const admitted = admitSourceBytes(protectedRoots, absolutePath)
+  if (admitted.state === 'refused') return { state: 'refused', code: admitted.code }
+  const fileName = basename(admitted.canonicalPath)
+  const parsed = await parseDocumentBuffer(fileName, admitted.bytes)
+  if (!parsed.ok) return { state: 'refused', code: parsed.code }
+  if (parsed.text.length > MAX_KNOWLEDGE_IMPORT_CHARS) return { state: 'refused', code: 'source-too-large' }
+  const token = issueSourceToken('document-import', [{
+    rel: '',
+    canonicalPath: admitted.canonicalPath,
+    sha256: admitted.sha256,
+    size: admitted.size,
+    mtimeMs: admitted.mtimeMs,
+  }])
+  return { state: 'picked', fileName, text: parsed.text, token }
 }
 
 export function pickSkillSource(

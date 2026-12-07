@@ -3656,8 +3656,37 @@ export type SearchSessionsSection =
   | { readonly state: 'unavailable', readonly code: string }
   | { readonly state: 'failed', readonly code: string }
 
+export interface SearchKnowledgeHit {
+  readonly id: string
+  readonly kind: 'knowledge' | 'wiki'
+  readonly title: string
+  readonly snippet: string
+  readonly baseId: string
+}
+
+export interface SearchExpertHit {
+  readonly id: string
+  readonly title: string
+  readonly subtitle: string
+}
+
+export interface SearchInboxHit {
+  readonly id: string
+  readonly title: string
+  readonly subtitle: string
+  readonly matterRef?: string | null
+}
+
 export type SearchOutcome =
-  | { readonly state: 'read', readonly query: string, readonly matters: readonly SearchMatterHit[], readonly sessions: SearchSessionsSection }
+  | {
+    readonly state: 'read'
+    readonly query: string
+    readonly matters: readonly SearchMatterHit[]
+    readonly sessions: SearchSessionsSection
+    readonly knowledgeHits?: readonly SearchKnowledgeHit[]
+    readonly expertHits?: readonly SearchExpertHit[]
+    readonly inboxHits?: readonly SearchInboxHit[]
+  }
   | { readonly state: 'refused', readonly code: string }
 
 /** Ticket 024 (FW-019, US-102~106): one side chat — a child session forked from the matter's main

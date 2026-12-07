@@ -13,7 +13,14 @@
  * - **Nothing here writes**: no session creation, no prompt, no follow, no page read — the hits are
  *   text a surface may show; opening a session is never this act (US-088).
  */
-import type { SearchMatterHit, SearchOutcome, SearchSessionsSection } from '../../appservice/contracts.js'
+import type {
+  SearchExpertHit,
+  SearchInboxHit,
+  SearchKnowledgeHit,
+  SearchMatterHit,
+  SearchOutcome,
+  SearchSessionsSection,
+} from '../../appservice/contracts.js'
 import { isRecord } from '../../base/record.js'
 import { asBridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
 
@@ -30,6 +37,68 @@ export interface SearchDeps {
   readonly callBridge: BridgeCaller
   /** The local records one query may match: converted-draft facts, newest first. */
   readonly listMatterFacts: () => readonly MatterSearchFact[]
+  /** BC-10: unified backend search over full-text KB chunks & Repo Wiki, custom experts, and inbox messages. */
+  readonly recallKnowledge?: (query: string, limit: number) => readonly SearchKnowledgeHit[]
+  readonly customExperts?: () => readonly { readonly expertId: string; readonly name: string; readonly role: string; readonly duty?: string }[]
+  readonly inboxMessages?: () => readonly {
+    readonly messageId: string
+    readonly senderName: string
+    readonly text: string
+    readonly channelType: string
+    readonly matterRef?: string | null
+  }[]
+}
+
+function matchCustomExperts(
+  experts: readonly { readonly expertId: string; readonly name: string; readonly role: string; readonly duty?: string }[],
+  query: string,
+): readonly SearchExpertHit[] {
+  const needle = query.toLowerCase()
+  const hits: SearchExpertHit[] = []
+  for (const expert of experts) {
+    const title = expert.role ? `${expert.name} · ${expert.role}` : expert.name
+    const subtitle = expert.duty?.trim() || expert.role || '自建专家'
+    if (
+      expert.name.toLowerCase().includes(needle)
+      || expert.role.toLowerCase().includes(needle)
+      || (expert.duty ?? '').toLowerCase().includes(needle)
+    ) {
+      hits.push({ id: expert.expertId, title, subtitle })
+      if (hits.length >= 10) break
+    }
+  }
+  return hits
+}
+
+function matchInboxMessages(
+  messages: readonly {
+    readonly messageId: string
+    readonly senderName: string
+    readonly text: string
+    readonly channelType: string
+    readonly matterRef?: string | null
+  }[],
+  query: string,
+): readonly SearchInboxHit[] {
+  const needle = query.toLowerCase()
+  const hits: SearchInboxHit[] = []
+  for (const msg of messages) {
+    if (
+      msg.senderName.toLowerCase().includes(needle)
+      || msg.text.toLowerCase().includes(needle)
+      || msg.channelType.toLowerCase().includes(needle)
+    ) {
+      const compact = msg.text.replace(/\s+/gu, ' ').trim()
+      hits.push({
+        id: msg.messageId,
+        title: `${msg.senderName}：${compact.slice(0, 64)}`,
+        subtitle: `${msg.channelType} 收件消息`,
+        ...(msg.matterRef ? { matterRef: msg.matterRef } : {}),
+      })
+      if (hits.length >= 10) break
+    }
+  }
+  return hits
 }
 
 /** Matter hits: case-insensitive substring over the titled fields, one hit per matter, capped. */
@@ -98,7 +167,18 @@ export function createSearch(deps: SearchDeps): Searcher {
         sessions = { state: 'failed', code }
       }
       // Matters never depend on the session side: with the engine missing, local matching still answers.
-      return { state: 'read', query: trimmed, matters: matchMatters(deps.listMatterFacts(), trimmed), sessions }
+      const knowledgeHits = deps.recallKnowledge ? deps.recallKnowledge(trimmed, 15) : []
+      const expertHits = deps.customExperts ? matchCustomExperts(deps.customExperts(), trimmed) : []
+      const inboxHits = deps.inboxMessages ? matchInboxMessages(deps.inboxMessages(), trimmed) : []
+      return {
+        state: 'read',
+        query: trimmed,
+        matters: matchMatters(deps.listMatterFacts(), trimmed),
+        sessions,
+        ...(knowledgeHits.length > 0 ? { knowledgeHits } : {}),
+        ...(expertHits.length > 0 ? { expertHits } : {}),
+        ...(inboxHits.length > 0 ? { inboxHits } : {}),
+      }
     },
   }
 }

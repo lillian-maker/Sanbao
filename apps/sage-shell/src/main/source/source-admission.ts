@@ -31,9 +31,22 @@ export type SourceAdmission =
   }
   | { readonly state: 'refused'; readonly code: SourceAdmissionRefusal }
 
+export type SourceBytesAdmission =
+  | {
+    readonly state: 'admitted'
+    readonly canonicalPath: string
+    readonly bytes: Buffer
+    /** BR-65 token binding: digest/stat fingerprint of exactly the bytes main read. */
+    readonly sha256: string
+    readonly size: number
+    readonly mtimeMs: number
+  }
+  | { readonly state: 'refused'; readonly code: SourceAdmissionRefusal }
+
 /** Read bound: comfortably above the wire caps (300K import chars / 64K skill file
  *  chars) while keeping a hostile huge file from being fully buffered. */
 const MAX_SOURCE_BYTES = 4 * 1024 * 1024
+const MAX_DOCUMENT_SOURCE_BYTES = 10 * 1024 * 1024
 
 function isInsideRoot(canonical: string, root: string): boolean {
   return canonical === root || canonical.startsWith(root.endsWith(sep) ? root : root + sep)
@@ -45,7 +58,11 @@ export function canonicalProtectedRoots(root: string): string[] {
   try { return [realpathSync(root)] } catch { return [resolve(root)] }
 }
 
-export function admitSourceFile(protectedRoots: readonly string[], absolutePath: string): SourceAdmission {
+export function admitSourceBytes(
+  protectedRoots: readonly string[],
+  absolutePath: string,
+  maxBytes: number = MAX_DOCUMENT_SOURCE_BYTES,
+): SourceBytesAdmission {
   if (typeof absolutePath !== 'string' || !isAbsolute(absolutePath) || absolutePath.length > 4096) {
     return { state: 'refused', code: 'source-path-invalid' }
   }
@@ -65,7 +82,7 @@ export function admitSourceFile(protectedRoots: readonly string[], absolutePath:
     return { state: 'refused', code: 'source-unreadable' }
   }
   if (!stats.isFile()) return { state: 'refused', code: 'source-not-file' }
-  if (stats.size > MAX_SOURCE_BYTES) return { state: 'refused', code: 'source-too-large' }
+  if (stats.size > maxBytes) return { state: 'refused', code: 'source-too-large' }
   let bytes: Buffer
   try {
     bytes = readFileSync(canonical)
@@ -75,10 +92,23 @@ export function admitSourceFile(protectedRoots: readonly string[], absolutePath:
   return {
     state: 'admitted',
     canonicalPath: canonical,
-    text: bytes.toString('utf8'),
+    bytes,
     sha256: createHash('sha256').update(bytes).digest('hex'),
     size: bytes.length,
     mtimeMs: stats.mtimeMs,
+  }
+}
+
+export function admitSourceFile(protectedRoots: readonly string[], absolutePath: string): SourceAdmission {
+  const bytesAdmitted = admitSourceBytes(protectedRoots, absolutePath, MAX_SOURCE_BYTES)
+  if (bytesAdmitted.state === 'refused') return bytesAdmitted
+  return {
+    state: 'admitted',
+    canonicalPath: bytesAdmitted.canonicalPath,
+    text: bytesAdmitted.bytes.toString('utf8'),
+    sha256: bytesAdmitted.sha256,
+    size: bytesAdmitted.size,
+    mtimeMs: bytesAdmitted.mtimeMs,
   }
 }
 

@@ -32,7 +32,7 @@ export function SearchOverlay({ onClose, ...search }: { readonly onClose: () => 
     <SearchPage {...search} onClose={onClose} />
   </Modal>
 }
-import { SEARCH_FILTERS, computeFederatedHits, FederatedSectionView, type FederatedSearchInputs, type SearchFilter } from './search-federated.js'
+import { SEARCH_FILTERS, computeFederatedHits, FederatedSectionView, mergeFederatedBackendHits, type FederatedSearchInputs, type SearchFilter } from './search-federated.js'
 import { readCommandRecents, recordCommandPick } from '../composer/command-recents.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 /** BR-65: a picked skill bundle is a main-issued token plus display metadata —
@@ -594,7 +594,7 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter, federated, on
   }
   const matterCount = readOutcome === null ? null : readOutcome.matters.length
   const sessionCount = readOutcome !== null && readOutcome.sessions.state === 'available' ? readOutcome.sessions.items.length : null
-  const fedHits = computeFederatedHits(query, federated ?? {})
+  const fedHits = mergeFederatedBackendHits(computeFederatedHits(query, federated ?? {}), readOutcome ?? undefined)
   const [commandRecents] = useState<readonly string[]>(() => readCommandRecents())
   const pageHits = rankCommands(query, COMMAND_CANDIDATES, { recent: commandRecents })
   const countArr = (v: readonly unknown[] | 'unavailable'): number | null => v === 'unavailable' ? null : (query.trim() === '' ? null : v.length)
@@ -741,7 +741,7 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter, federated, on
     {filter === 'expert' && <FederatedSectionView label="专家" hits={fedHits.experts} onActivate={(hit) => { if (federated?.onOpenExpert !== undefined) federated.onOpenExpert(hit.id); else navigate('专家') }} />}
     {filter === 'skill' && <FederatedSectionView label="技能" hits={fedHits.skills} onActivate={() => navigate('扩展')} />}
     {filter === 'artifact' && <FederatedSectionView label="成果" hits={fedHits.artifacts} onRetry={federated?.onRetrySource} onActivate={(hit) => { if (federated?.onOpenArtifact !== undefined) federated.onOpenArtifact(hit.id); else navigate('成果') }} />}
-    {filter === 'inbox' && <FederatedSectionView label="收件" hits={fedHits.inbox} onRetry={federated?.onRetrySource} onActivate={(hit) => { if (onOpenMatter !== undefined) onOpenMatter(hit.id); else navigate('收件') }} />}
+    {filter === 'inbox' && <FederatedSectionView label="收件" hits={fedHits.inbox} onRetry={federated?.onRetrySource} onActivate={(hit) => { if (hit.matterRef && onOpenMatter !== undefined) onOpenMatter(hit.matterRef); else if (!hit.id.startsWith('MSG-') && onOpenMatter !== undefined) onOpenMatter(hit.id); else navigate('收件') }} />}
     {filter === 'all' && query.trim() !== '' && <div className="search-federated-all" aria-label="跨分类综合命中">
       {pageHits.length > 0 ? <section className="search-section" aria-label="快捷页面">
         <h2>页面直达</h2>
@@ -756,7 +756,7 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter, federated, on
       {Array.isArray(fedHits.knowledge) && fedHits.knowledge.length > 0 ? <FederatedSectionView label="资料" hits={fedHits.knowledge} onRetry={federated?.onRetrySource} onActivate={(hit) => { if (federated?.onOpenKnowledgeBase !== undefined) federated.onOpenKnowledgeBase(hit.id); else navigate('知识中心') }} /> : null}
       {Array.isArray(fedHits.artifacts) && fedHits.artifacts.length > 0 ? <FederatedSectionView label="成果" hits={fedHits.artifacts} onRetry={federated?.onRetrySource} onActivate={(hit) => { if (federated?.onOpenArtifact !== undefined) federated.onOpenArtifact(hit.id); else navigate('成果') }} /> : null}
       {Array.isArray(fedHits.skills) && fedHits.skills.length > 0 ? <FederatedSectionView label="技能" hits={fedHits.skills} onActivate={() => navigate('扩展')} /> : null}
-      {Array.isArray(fedHits.inbox) && fedHits.inbox.length > 0 ? <FederatedSectionView label="收件" hits={fedHits.inbox} onRetry={federated?.onRetrySource} onActivate={(hit) => { if (onOpenMatter !== undefined) onOpenMatter(hit.id); else navigate('收件') }} /> : null}
+      {Array.isArray(fedHits.inbox) && fedHits.inbox.length > 0 ? <FederatedSectionView label="收件" hits={fedHits.inbox} onRetry={federated?.onRetrySource} onActivate={(hit) => { if (hit.matterRef && onOpenMatter !== undefined) onOpenMatter(hit.matterRef); else if (!hit.id.startsWith('MSG-') && onOpenMatter !== undefined) onOpenMatter(hit.id); else navigate('收件') }} /> : null}
     </div>}
     {isBackendTab && outcome !== undefined && <div ref={resultsRef} onKeyDown={event => {
       if (event.nativeEvent.isComposing || composing.current || event.keyCode === 229) return

@@ -248,6 +248,7 @@ export type KnowledgeBaseCreate =
       | 'source-admission-required' | 'source-path-invalid' | 'source-protected-root'
       | 'source-unreadable' | 'source-not-file' | 'source-too-large' | 'catalog-ref-unknown'
       | 'source-token-unknown' | 'source-token-expired' | 'source-token-kind' | 'source-drifted'
+      | 'source-unsupported-binary' | 'document-parse-failed' | 'source-empty'
   }
 
 /**
