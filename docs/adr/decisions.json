@@ -24982,6 +24982,46 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0633",
+      "title": "ADR-0633 · 全页面后端闭环、知识中心 Hybrid RAG v4 与底座兼容四波次演进路线",
+      "status": "accepted（2026-12-07）",
+      "date": "2026-12-07",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "通过四波次（Wave A-D，BC-01..22）闭合桌面端全部前后端半接线能力，保持 vendor/dsh-desktop、deepseek-harness 只读 pin 与 EXPECTED_ROUTES=99 兼容。",
+          "constraints": [
+            "不使用 BR-NN 票号以免冲突 BR-01..78 台账",
+            "不修改只读基座源码与直接放宽 frame-src 'none'"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "Wave A（BC-01..06）以零新依赖修复收件草稿 HTTP 400、工作区目录下钻、Webhook endpointUrl、knowledge-recall-mcp.js 打包与开关解耦、预会话 KB 竞态/相关性/引用开关与 Kickoff 取消，并校准 ADR-0140/0625/0630 文档漂移。",
+          "constraints": [
+            "createFileCandidates 默认维持仅返回 file 不破坏既有单测",
+            "关闭个人记忆时不泄露 memory 条目亦不瘫痪知识库召回"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "Wave B（BC-07..10）引入零原生绑定纯 JS 解析器（unpdf/mammoth/fflate OOXML）与结构感知分块，在现有 node:sqlite recall.sqlite 升级 Schema v4（Float32 BLOB + Cosine + FTS5 BM25 RRF + Repo Wiki）并统一 POST /.sage/search 多源检索。",
+          "constraints": [
+            "维持 BR-65 主进程原始字节指纹校验",
+            "严禁引入原生 .node 扩展与本地重模型；无 Embedding 端点时平滑降级为 FTS5"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "Wave C（BC-11..17）与 Wave D（BC-18..22）按规格分步推进 WebContentsView、本机估算器、飞书 WSClient、MCP OAuth 2.1 PKCE、Cron 调度、写回撤销、LLM 提炼及安全/云端/长线轨道。",
+          "constraints": [
+            "所有新持久化文件必须登记于 DATA_FILES",
+            "每波次完成后须通过构建、定向单测与 sage gate 验收后方可本地提交"
+          ]
+        }
+      ]
     }
   ]
 }
