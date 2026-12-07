@@ -11,6 +11,9 @@
  */
 import { createHash, randomUUID } from 'node:crypto'
 import type { SageActionIntentV2 } from './command-contracts.js'
+import type { ActionCostEstimate } from '../base/action-cost-estimate.js'
+export type { ActionCostEstimate } from '../base/action-cost-estimate.js'
+export { parseActionCostEstimate } from '../base/action-cost-estimate.js'
 
 /** The facts a card asserts beyond the intent itself; main re-reads them at consume time. */
 export interface ActionConfirmationFacts {
@@ -47,8 +50,8 @@ export interface ActionConfirmationCard {
   readonly resources: readonly ActionConfirmationResource[]
   /** 前提：what the card checked; a change here after prepare makes the confirmation stale. */
   readonly prerequisites: readonly ActionConfirmationPrerequisite[]
-  /** 可得的费用影响预估：no estimator exists in this release — the card says so, it does not guess. */
-  readonly costEstimate: { readonly state: 'unavailable', readonly note: 'estimate-unavailable' }
+  /** 可得的费用影响预估：explicit unavailable when unpriced/unwired, or deterministic local reference range. */
+  readonly costEstimate: ActionCostEstimate
   /** US-127: confirming buys the dispatch its necessary condition, not the external effect. */
   readonly effect: 'not-yet-happened'
 }
@@ -88,7 +91,11 @@ function canonicalIntent(intent: SageActionIntentV2): string {
   return JSON.stringify([intent.matterId, intent.revisionId, intent.actionType, intent.actionScope, payload])
 }
 
-export function createActionConfirmationStore(deps: { readonly now: () => string, readonly nextId?: () => string }): ActionConfirmationStore {
+export function createActionConfirmationStore(deps: {
+  readonly now: () => string
+  readonly nextId?: () => string
+  readonly estimateCost?: (intent: SageActionIntentV2, facts: ActionConfirmationFacts) => ActionCostEstimate
+}): ActionConfirmationStore {
   const records = new Map<string, ConfirmationRecord>()
   const nextId = deps.nextId ?? randomUUID
   const fingerprintOf = (intent: SageActionIntentV2, facts: ActionConfirmationFacts): string =>
@@ -103,6 +110,9 @@ export function createActionConfirmationStore(deps: { readonly now: () => string
         if (oldest !== undefined) records.delete(oldest)
       }
       records.set(confirmationId, { fingerprint: fingerprintOf(intent, facts), state: 'open' })
+      const costEstimate: ActionCostEstimate = deps.estimateCost !== undefined
+        ? deps.estimateCost(intent, facts)
+        : { state: 'unavailable', note: 'estimate-unavailable' }
       return {
         confirmationId,
         preparedAt: deps.now(),
@@ -120,7 +130,7 @@ export function createActionConfirmationStore(deps: { readonly now: () => string
           note: facts.environmentRead === 'unknown' ? 'environment-unreadable'
             : facts.environmentRef === null ? 'no-environment-chosen' : 'environment-chosen',
         }],
-        costEstimate: { state: 'unavailable', note: 'estimate-unavailable' },
+        costEstimate,
         effect: 'not-yet-happened',
       }
     },

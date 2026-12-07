@@ -47,7 +47,15 @@ export type DesktopFileReferenceOutcome =
   | { readonly kind: 'unknown' }
 
 export type DesktopFileUseOutcome =
-  | { readonly kind: 'live'; readonly reference: DesktopFileReference; readonly text: string | null }
+  | {
+      readonly kind: 'live'
+      readonly reference: DesktopFileReference
+      readonly text: string | null
+      readonly offset?: number
+      readonly limit?: number
+      readonly lines?: number
+      readonly eof?: boolean
+    }
   | { readonly kind: 'stale'; readonly reference: DesktopFileReference; readonly code: string }
   | { readonly kind: 'refused'; readonly code: string }
   | { readonly kind: 'unknown' }
@@ -111,13 +119,20 @@ export async function createDesktopFileReference(
 }
 
 /** Read one reference's current text. `stale` carries no text on purpose — see the note above. */
-export async function useDesktopFileReference(referenceId: string): Promise<DesktopFileUseOutcome> {
+export async function useDesktopFileReference(
+  referenceId: string,
+  range?: { readonly offset?: number; readonly limit?: number },
+): Promise<DesktopFileUseOutcome> {
   if (referenceId === '') return { kind: 'refused', code: 'invalid-file-request' }
   try {
     const response = await fetch('/.sage/workspace/files/use', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ referenceId }),
+      body: JSON.stringify({
+        referenceId,
+        ...(range?.offset === undefined ? {} : { offset: range.offset }),
+        ...(range?.limit === undefined ? {} : { limit: range.limit }),
+      }),
       cache: 'no-store',
       signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
     })
@@ -132,7 +147,15 @@ export async function useDesktopFileReference(referenceId: string): Promise<Desk
       if (reference === null) return { kind: 'refused', code: 'file-reference-unavailable' }
       const text = result.text === null || result.text === undefined ? null : (typeof result.text === 'string' ? result.text : undefined)
       if (text === undefined) return { kind: 'refused', code: 'file-reference-unavailable' }
-      return { kind: 'live', reference, text }
+      return {
+        kind: 'live',
+        reference,
+        text,
+        ...(typeof result.offset === 'number' ? { offset: result.offset } : {}),
+        ...(typeof result.limit === 'number' ? { limit: result.limit } : {}),
+        ...(typeof result.lines === 'number' ? { lines: result.lines } : {}),
+        ...(typeof result.eof === 'boolean' ? { eof: result.eof } : {}),
+      }
     }
     if (result.state === 'stale') {
       const reference = parseFileReference(result.reference)

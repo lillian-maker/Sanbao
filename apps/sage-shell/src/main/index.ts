@@ -3,7 +3,7 @@ import { createSessionAttemptAdjudication, createSessionSatellitesWiring } from 
 /** Sage Electron shell: custom protocol, one window, host child lifecycle. */
 
 import { existsSync, readFileSync } from 'node:fs'
-import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readQoderDomainStoreCounts } from './commerce/commerce-session-bridge.js'
+import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readQoderDomainStoreCounts, undoGovernedEditDraftWriteback } from './commerce/commerce-session-bridge.js'
 import { createProjectionReadPolicy, type ProjectionReadPolicy } from './authority/projection-read-policy.js'
 import { readdir, realpath, readFile, stat, access, mkdir } from 'node:fs/promises'
 import { constants as fsConstants } from 'node:fs'
@@ -58,7 +58,7 @@ import { readInboxChannels } from './inbox/inbox-channel-store.js'
 import { mutateInboxMessages, readInboxMessages } from './inbox/inbox-message-store.js'
 import type { InboxCredentialPresence } from './inbox/inbox-poller.js'
 import { createInboxWiring } from './main-inbox-wiring.js'
-import { createActionConfirmationStore } from '../appservice/action-confirmations.js'
+import { createActionConfirmationStore } from '../appservice/action-confirmations.js'; import { createLocalCostEstimator } from './commerce/cost-estimator.js'
 import { createEditDrafts } from './session/edit-drafts.js'
 import { createMatterAdmin } from './matter/matter-admin.js'
 import { shapeRunMonitor } from './observability/run-monitor.js'
@@ -427,7 +427,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     const goal = clipNoticeText(event.goal)
     sessionUxWiring.recordAttentionTurnEnd(event.matterRef, event.endKind)
     if (event.endKind === 'completed') {
-      memoryWiring.memoryDistillOnTurnComplete({ matterRef: event.matterRef, goal: event.goal })
+      void memoryWiring.memoryDistillOnTurnCompleteAsync({ matterRef: event.matterRef, goal: event.goal, readReply: async () => { const s = await sessionChannel.read({ matterRef: event.matterRef }); return s.state === 'read' ? s.reply.text : null } }, (ep, pl) => host.bridgeCall(ep, pl)).catch(() => undefined)
       notificationDelivery.deliver({ category: 'taskDone', kind: 'task', title: '回复已完成', body: goal === '' ? '会话回合已完成' : goal })
       return
     }
@@ -762,7 +762,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     artifactWindowClose: () => artifactPreview.closeWindow(),
     artifactFullscreen: (request: { readonly on: boolean }) => artifactPreview.setExpanded(request.on),
   }
-  const artifactVersionPorts = createArtifactVersions((artifactId) => artifacts.recordFor(artifactId))
+  const artifactVersionPorts = createArtifactVersions((artifactId) => artifacts.recordFor(artifactId), () => artifacts.listAllCards?.() ?? [])
   // R12 / NA-06: the bundle is built per request and paths stay scrubbed; opening crash-dumps dir delegates to shell.openPath.
   const diagnosticsWiring = createDiagnosticsWiring({ appVersion: () => app.getVersion(), platform: process.platform, readSnapshot: () => host.readSnapshot(), paths, openPath: (dir) => shell.openPath(dir) })
   const toolResults = createToolResults({
@@ -943,7 +943,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   })
 
   const actionConfirmations = {
-    store: createActionConfirmationStore({ now: () => new Date().toISOString() }),
+    store: createActionConfirmationStore({ now: () => new Date().toISOString(), estimateCost: createLocalCostEstimator(paths.root) }),
     facts: (intent: SageActionIntentV2) => {
       const chosen = matterLinks.defaultOf(intent.matterId)
       return chosen.state === 'read'
@@ -1039,7 +1039,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     nextId: () => randomUUID(),
     references: fileReferences.list,
     confirmations: actionConfirmations,
-    executeWriteback: (req) => executeGovernedEditDraftWriteback(paths, req),
+    executeWriteback: (req, meta) => executeGovernedEditDraftWriteback(paths, req, meta),
+    undoWriteback: (req) => undoGovernedEditDraftWriteback(paths, req),
   })
   const editDraftWiring = {
     editDrafts: editDrafts.list,

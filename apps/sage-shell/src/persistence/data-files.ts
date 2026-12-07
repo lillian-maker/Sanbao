@@ -187,6 +187,7 @@ export const SHARED_ROOT_FILE_WRITERS = Object.freeze({
  */
 export const DYNAMIC_OR_NON_DATA_ROOT_WRITERS = Object.freeze({
   draftRecordsById: 'main/matter/draft-store.ts',
+  editDraftBackupsById: 'main/session/edit-draft-backups.ts',
   pendingInputsByMatter: 'main/session/pending-inputs.ts',
   knowledgeNotebooksByBaseId: 'main/knowledge/knowledge-store.ts',
   electronBootHealthLog: 'main/shell/safe-mode.ts',

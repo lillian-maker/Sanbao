@@ -2,7 +2,12 @@ import { useEffect, useState, type ReactNode } from 'react'
 
 import { EditDraftsSection } from '../composer/edit-drafts-view.js'
 import { createDesktopEditDraft, type DesktopEditDraftSlot } from '../composer/edit-drafts.js'
-import { createDesktopFileReference, listDesktopFileCandidates, type DesktopFileCandidate } from '../composer/files.js'
+import {
+  createDesktopFileReference,
+  listDesktopFileCandidates,
+  useDesktopFileReference,
+  type DesktopFileCandidate,
+} from '../composer/files.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { Icon } from '../ui/icons.js'
 import { explainRefusal } from '../ui/reason-copy.js'
@@ -28,6 +33,22 @@ function stripTrailingSlash(path: string): string {
   return path.endsWith('/') ? path.slice(0, -1) : path
 }
 
+const PREVIEW_PAGE_LINES = 200
+
+interface FilePreviewState {
+  readonly name: string
+  readonly path: string
+  readonly referenceId: string
+  readonly version: string
+  readonly offset: number
+  readonly limit: number
+  readonly text: string | null
+  readonly lines: number
+  readonly eof: boolean
+  readonly loading: boolean
+  readonly error: string | null
+}
+
 function isDirectoryEntry(entry: DesktopFileCandidate): boolean {
   return entry.name.endsWith('/') || entry.path.endsWith('/')
 }
@@ -49,6 +70,87 @@ export function WorkspaceFilesTab({
   const [navNotice, setNavNotice] = useState<{ readonly code: string; readonly text: string } | null>(null)
   const [draftActionBusy, setDraftActionBusy] = useState<string | null>(null)
   const [draftActionNote, setDraftActionNote] = useState<string | null>(null)
+  const [preview, setPreview] = useState<FilePreviewState | null>(null)
+
+  const loadPreviewPage = async (referenceId: string, name: string, path: string, version: string, offset: number): Promise<void> => {
+    setPreview((prev) => ({
+      name,
+      path,
+      referenceId,
+      version,
+      offset,
+      limit: PREVIEW_PAGE_LINES,
+      text: prev?.referenceId === referenceId ? prev.text : null,
+      lines: 0,
+      eof: false,
+      loading: true,
+      error: null,
+    }))
+    const used = await useDesktopFileReference(referenceId, { offset, limit: PREVIEW_PAGE_LINES })
+    if (used.kind === 'live') {
+      const text = used.text ?? ''
+      const lineCount = used.lines ?? (text === '' ? 0 : text.split('\n').length)
+      setPreview({
+        name,
+        path,
+        referenceId,
+        version: used.reference.version,
+        offset: used.offset ?? offset,
+        limit: used.limit ?? PREVIEW_PAGE_LINES,
+        text,
+        lines: lineCount,
+        eof: used.eof ?? lineCount < PREVIEW_PAGE_LINES,
+        loading: false,
+        error: null,
+      })
+      return
+    }
+    if (used.kind === 'stale') {
+      setPreview({
+        name,
+        path,
+        referenceId,
+        version: used.reference.version,
+        offset,
+        limit: PREVIEW_PAGE_LINES,
+        text: null,
+        lines: 0,
+        eof: false,
+        loading: false,
+        error: explainRefusal('原文件已发生变化，已清空旧预览', used.code),
+      })
+      return
+    }
+    setPreview({
+      name,
+      path,
+      referenceId,
+      version,
+      offset,
+      limit: PREVIEW_PAGE_LINES,
+      text: null,
+      lines: 0,
+      eof: false,
+      loading: false,
+      error: used.kind === 'unknown' ? '读取预览超时，请重试。' : explainRefusal('读取预览未成功', used.code),
+    })
+  }
+
+  const openFilePreview = async (entry: DesktopFileCandidate): Promise<void> => {
+    if (draftActionBusy !== null) return
+    setDraftActionBusy(`preview:${entry.path}`)
+    setDraftActionNote(null)
+    try {
+      const refRes = await createDesktopFileReference(workspaceRoot, entry.path)
+      if (refRes.kind !== 'created') {
+        setDraftActionNote(refRes.kind === 'unknown' ? '读取文件引用超时，请重试。' : explainRefusal('无法预览该文件', refRes.code))
+        return
+      }
+      await loadPreviewPage(refRes.reference.referenceId, entry.name, entry.path, refRes.reference.version, 1)
+    } finally {
+      setDraftActionBusy(null)
+    }
+  }
 
   const openFileForDraft = async (entry: DesktopFileCandidate): Promise<void> => {
     if (draftActionBusy !== null) return
@@ -182,16 +284,27 @@ export function WorkspaceFilesTab({
                       <span>{entry.name}</span>
                     </button>
                   ) : (
-                    <button
-                      type="button"
-                      className="text-button"
-                      aria-label={`为 ${entry.name} 创建修改草稿`}
-                      disabled={draftActionBusy !== null}
-                      onClick={() => { void openFileForDraft(entry) }}
-                    >
-                      <Icon name="file" size={14} />
-                      <span>{entry.name}</span>
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        className="text-button"
+                        aria-label={`为 ${entry.name} 创建修改草稿`}
+                        disabled={draftActionBusy !== null}
+                        onClick={() => { void openFileForDraft(entry) }}
+                      >
+                        <Icon name="file" size={14} />
+                        <span>{entry.name}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="text-button"
+                        aria-label={`只读预览 ${entry.name}`}
+                        disabled={draftActionBusy !== null}
+                        onClick={() => { void openFilePreview(entry) }}
+                      >
+                        预览
+                      </button>
+                    </>
                   )}
                   <span className="page-note">{dir ? '文件夹' : matterSelected ? '点击创建草稿' : '只读文件'}</span>
                 </li>
@@ -200,6 +313,40 @@ export function WorkspaceFilesTab({
           </ul>
         )}
         {draftActionNote === null ? null : <p className="workspace-note" role="status">{draftActionNote}</p>}
+
+        {preview === null ? null : (
+          <section className="ws-file-preview" aria-label="文件只读预览">
+            <div className="sage-chat-card-head">
+              <strong>{preview.path} · 版本 <code>{preview.version.slice(0, 12)}</code></strong>
+              <span className="page-note">
+                {preview.lines > 0
+                  ? `第 ${String(preview.offset)}–${String(preview.offset + preview.lines - 1)} 行`
+                  : '只读分页'}
+              </span>
+            </div>
+            {preview.error !== null
+              ? <p className="workspace-note" role="alert">{preview.error}</p>
+              : preview.loading && preview.text === null
+                ? <p className="workspace-note" role="status">正在分页读取文件内容…</p>
+                : <pre className="edit-draft-diff-body">{(preview.text ?? '').split('\n').map((line, i) => `${String(preview.offset + i).padStart(4, ' ')} | ${line}`).join('\n')}</pre>}
+            <div className="control-actions">
+              <button type="button" className="text-button" aria-label="文件预览上一页"
+                disabled={preview.loading || preview.offset <= 1}
+                onClick={() => { void loadPreviewPage(preview.referenceId, preview.name, preview.path, preview.version, Math.max(1, preview.offset - PREVIEW_PAGE_LINES)) }}>
+                上一页
+              </button>
+              <button type="button" className="text-button" aria-label="文件预览下一页"
+                disabled={preview.loading || preview.eof || preview.error !== null}
+                onClick={() => { void loadPreviewPage(preview.referenceId, preview.name, preview.path, preview.version, preview.offset + PREVIEW_PAGE_LINES) }}>
+                下一页
+              </button>
+              <button type="button" className="text-button" aria-label="关闭文件预览"
+                onClick={() => setPreview(null)}>
+                关闭预览
+              </button>
+            </div>
+          </section>
+        )}
 
         {!truncated ? null : (
           <p className="page-note" role="status">文件较多，当前仅展示前一段列表，可点击子目录继续浏览。</p>

@@ -9,7 +9,11 @@ import {
   type DesktopPlanStepCard,
 } from './plans.js'
 import type { DesktopPlans } from './session.js'
-import { SessionEstimatePanel } from './session-estimate-panel.js'
+import {
+  SessionEstimatePanel,
+  type EstimatePanelData,
+  type EstimatePanelState,
+} from './session-estimate-panel.js'
 
 const STEP_READINESS_LABEL: Readonly<Record<'ready' | 'not-ready' | 'unknown', { readonly text: string; readonly tone: 'success' | 'warning' | 'brand' }>> = {
   ready: { text: '已就绪', tone: 'success' },
@@ -29,6 +33,9 @@ export function SessionPlanCard({ plans, onPlansChanged }: {
     readonly stepNo: number
     readonly card: DesktopPlanStepCard
   } | null>(null)
+  const [estimateStateOverride, setEstimateStateOverride] = useState<EstimatePanelState | null>(null)
+  const [wasRejected, setWasRejected] = useState(false)
+  const [scopeOverride, setScopeOverride] = useState<string | null>(null)
 
   if (plans === undefined || plans === null) return null
   if (plans.state === 'unavailable') {
@@ -68,11 +75,19 @@ export function SessionPlanCard({ plans, onPlansChanged }: {
     try {
       const outcome = await prepareDesktopPlanStep(planId, stepNo)
       if (outcome.kind === 'prepared') {
+        const sameStep = prepared !== null && prepared.planId === planId && prepared.stepNo === stepNo
+        if (!sameStep) {
+          setWasRejected(false)
+          setScopeOverride(null)
+        }
+        setEstimateStateOverride(null)
         setPrepared({ planId, planTitle, stepNo, card: outcome.card })
         setNote(`第 ${String(stepNo)} 步确认卡已就绪，请核对前置条件。`)
       } else if (outcome.kind === 'refused') {
+        setEstimateStateOverride(null)
         setNote(explainRefusal('准备确认卡未受理', outcome.code))
       } else {
+        setEstimateStateOverride(null)
         setNote('准备确认卡超时，请刷新后重试。')
       }
     } finally {
@@ -99,6 +114,27 @@ export function SessionPlanCard({ plans, onPlansChanged }: {
     } finally {
       setBusyKey(null)
     }
+  }
+
+  const baseEstimateState: EstimatePanelState = prepared === null
+    ? 'unavailable'
+    : prepared.card.costEstimate.state === 'estimated'
+      ? (wasRejected ? 'rejected-estimated' : 'estimated')
+      : 'unavailable'
+  const effectiveEstimateState: EstimatePanelState = estimateStateOverride ?? baseEstimateState
+  const preparedEstimate: EstimatePanelData | null = prepared === null
+    ? null
+    : {
+        state: effectiveEstimateState,
+        scopeSummary: scopeOverride ?? `${prepared.planTitle} · 第 ${String(prepared.stepNo)} 步`,
+        estimatedUsageLabel: prepared.card.costEstimate.state === 'estimated' ? prepared.card.costEstimate.label : null,
+        code: prepared.card.costEstimate.note,
+      }
+
+  const refreshPreparedEstimate = async (): Promise<void> => {
+    if (prepared === null) return
+    setEstimateStateOverride('checking')
+    await prepareStep(prepared.planId, prepared.planTitle, prepared.stepNo)
   }
 
   return <section className="sage-chat-card-l2 sage-plan-card" data-tone="brand" aria-label="行动方案">
@@ -145,15 +181,29 @@ export function SessionPlanCard({ plans, onPlansChanged }: {
           : null}
       </div>
     ))}
-    {prepared !== null
+    {prepared !== null && preparedEstimate !== null
       ? <div className="sage-plan-confirm">
         <SessionEstimatePanel
-          estimate={{
-            state: prepared.card.costEstimate.state === 'unavailable' ? 'unavailable' : 'pending-estimate',
-            scopeSummary: `${prepared.planTitle} · 第 ${String(prepared.stepNo)} 步`,
-            code: prepared.card.costEstimate.note,
-          }}
+          estimate={preparedEstimate}
           busy={busyKey !== null}
+          onRequestEstimate={() => { void refreshPreparedEstimate() }}
+          onRetryEstimate={() => { void refreshPreparedEstimate() }}
+          onApproveEstimate={() => {
+            setEstimateStateOverride('approved')
+            void executePrepared()
+          }}
+          onRejectEstimate={() => {
+            setWasRejected(true)
+            setEstimateStateOverride('rejected-pending-estimate')
+          }}
+          onEditScope={(nextScope) => {
+            if (effectiveEstimateState === 'unavailable') {
+              setEstimateStateOverride('unavailable-editing-scope')
+              return
+            }
+            setScopeOverride(nextScope)
+            void refreshPreparedEstimate()
+          }}
         />
         <div className="sage-plan-actions">
           <button type="button" className="text-button"

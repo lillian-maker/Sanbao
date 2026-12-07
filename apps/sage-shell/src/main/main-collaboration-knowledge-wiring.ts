@@ -10,7 +10,9 @@ import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../product/experts/expe
 import { readExtensionsUserLayer, removeExtensionsCategoryEntry, writeExtensionsCategoryLayer } from './extensions/extensions.js'
 import { readExpertDirectory, mutateExpertDirectory } from './extensions/expert-directory-store.js'
 import { mutateMemoryStore, readMemoryStore } from './memory/memory-store.js'
-import { distillTurnMemoryCandidates, readMemoryCandidates } from './memory/memory-candidates.js'
+import { createBridgeDistillInvoker, distillTurnMemoryCandidates, distillTurnMemoryCandidatesAsync, readMemoryCandidates } from './memory/memory-candidates.js'
+import { join } from 'node:path'
+import type { BridgeCaller } from './runtime/bridge-answer.js'
 import { mutateReviewStore, readReviewStore } from './matter/review-store.js'
 import { mutateGraphStore, readKnowledgeGraphProjection } from './knowledge/graph-store.js'
 import { mutateInboxChannels, readInboxChannels } from './inbox/inbox-channel-store.js'
@@ -288,6 +290,23 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
     },
     memoryDistillOnTurnComplete: (event: { readonly matterRef: string; readonly goal: string; readonly reply?: string | null }) => {
       distillTurnMemoryCandidates(paths.root, { matterRef: event.matterRef, goalText: event.goal, assistantReply: event.reply ?? null })
+    },
+    memoryDistillOnTurnCompleteAsync: async (
+      event: { readonly matterRef: string; readonly goal: string; readonly reply?: string | null; readonly readReply?: () => Promise<string | null> },
+      callBridge?: BridgeCaller,
+    ) => {
+      let assistantReply = event.reply ?? null
+      if (assistantReply === null && typeof event.readReply === 'function') {
+        assistantReply = await event.readReply().catch(() => null)
+      }
+      const invokeModel = callBridge === undefined
+        ? undefined
+        : createBridgeDistillInvoker({ callBridge, scratchDir: join(paths.root, 'scratch', 'memory-distill') })
+      return distillTurnMemoryCandidatesAsync(
+        paths.root,
+        { matterRef: event.matterRef, goalText: event.goal, assistantReply },
+        invokeModel === undefined ? undefined : { invokeModel },
+      )
     },
     memoryStoreWrite: (request: MemoryWriteRequest) => {
       const outcome = mutateMemoryStore(paths.root, request)

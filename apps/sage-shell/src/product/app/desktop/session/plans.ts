@@ -1,6 +1,7 @@
+import { nonEmpty } from '../../../../base/non-empty.js'
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
-import { nonEmpty } from '../../../../base/non-empty.js'
+import { parseActionCostEstimate, type ActionCostEstimate } from '../../../../base/action-cost-estimate.js'
 
 /**
  * The plan deliverable family: `POST /.sage/plans` with three write acts — create / accept /
@@ -73,7 +74,7 @@ export interface DesktopPlanStepCard {
     readonly state: 'met' | 'unknown'
     readonly note: 'environment-chosen' | 'no-environment-chosen'
   }[]
-  readonly costEstimate: { readonly state: 'unavailable', readonly note: 'estimate-unavailable' }
+  readonly costEstimate: ActionCostEstimate
   readonly effect: 'not-yet-happened'
 }
 
@@ -155,8 +156,8 @@ function parseCard(value: unknown): DesktopPlanStepCard | null {
     prerequisites.push({ name: 'execution-environment', state: prerequisiteState, note: prerequisiteNote })
   }
 
-  const cost = value.costEstimate
-  if (!isRecord(cost) || cost.state !== 'unavailable' || cost.note !== 'estimate-unavailable') return null
+  const costEstimate = parseActionCostEstimate(value.costEstimate)
+  if (costEstimate === null) return null
   if (value.effect !== 'not-yet-happened') return null
 
   return {
@@ -166,7 +167,7 @@ function parseCard(value: unknown): DesktopPlanStepCard | null {
     action: { type: actionType, scope: actionScope },
     resources,
     prerequisites,
-    costEstimate: { state: 'unavailable', note: 'estimate-unavailable' },
+    costEstimate,
     effect: 'not-yet-happened',
   }
 }

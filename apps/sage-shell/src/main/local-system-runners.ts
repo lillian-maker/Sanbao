@@ -14,7 +14,9 @@ import type {
   AcceptanceDecisionRequest,
   ApprovalGrantRevokeOutcome,
   ApprovalGrantRevokeRequest,
+  ArtifactAllListResult,
   ArtifactDiff,
+  ArtifactExportResult,
   ArtifactVersionList,
   AttachmentThumbnail,
   AttentionSummaryView,
@@ -35,7 +37,7 @@ import type {
   WorkspaceRuleWriteOutcome,
   WorkspaceRuleWriteRequest,
 } from '../appservice/contracts.js'
-import { isArtifactDiff, isArtifactVersionList } from './matter/artifact-versions.js'
+import { isArtifactAllListResult, isArtifactDiff, isArtifactExportResult, isArtifactVersionList } from './matter/artifact-versions.js'
 import { isDiagnosticBundle } from './settings/diagnostics-bundle.js'
 import type { FramePolicyState } from './shell/frame-policy.js'
 import type { McpRouteWriteRequest, PluginInstallRouteRequest } from '../appservice/contracts.js'
@@ -62,12 +64,14 @@ export interface LocalSystemRunnerOptions {
   /** CUX-15: cross-matter attention summary read behind device-local admission. */
   readonly attentionRead?: () => Promise<AttentionSummaryView | undefined> | AttentionSummaryView | undefined
   readonly pickWorkspace?: () => Promise<WorkspacePickOutcome>
-  readonly artifactVersions?: (request: { readonly artifactId: string }) => ArtifactVersionList | undefined
+  readonly artifactVersions?: (request: { readonly artifactId?: string }) => ArtifactVersionList | undefined
   readonly artifactDiff?: (request: {
     readonly artifactId: string
     readonly fromVersion: string
     readonly toVersion: string
   }) => ArtifactDiff | undefined
+  readonly artifactExport?: (request: { readonly artifactId: string }) => ArtifactExportResult | undefined
+  readonly artifactListAll?: () => ArtifactAllListResult | undefined
   /** T7: one run-local attachment's thumbnail read (sealed image bytes or the named refusal). */
   readonly attachmentsThumbnail?: (request: { readonly itemId: string }) => Promise<AttachmentThumbnail | undefined> | AttachmentThumbnail | undefined
   /** Figma workspace-rules domain (帧 17): device-local ledger keyed by workspaceRef. */
@@ -785,9 +789,46 @@ export function createAttachmentThumbnailRunner(options: LocalSystemRunnerOption
 
 /** R13: the artifact version list. Read-only over the artifact store's own record; an unknown
  *  artifact answers the named unavailable, never an empty history. */
-export function createArtifactVersionsRunner(options: LocalSystemRunnerOptions): (request: { readonly artifactId: string }) => Promise<Response> {
+export function createArtifactVersionsRunner(options: LocalSystemRunnerOptions): (request: {
+  readonly artifactId?: string
+  readonly scope?: 'all'
+  readonly download?: boolean
+}) => Promise<Response> {
   return async (request) => {
     const correlation = options.callerBinding?.correlation ?? randomUUID()
+    if (request.scope === 'all') {
+      const result = await admitLocalSystemRead<ArtifactAllListResult>({
+        correlation,
+        unavailableCode: 'artifact-versions-unavailable',
+        validatesReadValue: isArtifactAllListResult,
+        ports: {
+          ...createLocalSystemBasePorts(options),
+          read: async () => {
+            const list = options.artifactListAll?.()
+            if (list === undefined) return { state: 'unavailable' as const }
+            return { state: 'allowed' as const, value: list }
+          },
+        },
+      })
+      return localSystemReply(result)
+    }
+    if (request.download === true && request.artifactId !== undefined) {
+      const targetId = request.artifactId
+      const result = await admitLocalSystemRead<ArtifactExportResult>({
+        correlation,
+        unavailableCode: 'artifact-versions-unavailable',
+        validatesReadValue: isArtifactExportResult,
+        ports: {
+          ...createLocalSystemBasePorts(options),
+          read: async () => {
+            const exported = options.artifactExport?.({ artifactId: targetId })
+            if (exported === undefined) return { state: 'unavailable' as const }
+            return { state: 'allowed' as const, value: exported }
+          },
+        },
+      })
+      return localSystemReply(result)
+    }
     const result = await admitLocalSystemRead<ArtifactVersionList>({
       correlation,
       unavailableCode: 'artifact-versions-unavailable',

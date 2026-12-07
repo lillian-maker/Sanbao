@@ -109,7 +109,7 @@ export function createFileCandidates(callBridge: BridgeCaller) {
 export interface FileReferenceStore {
   readonly list: () => readonly FileReferenceRecord[]
   readonly create: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly path: string }) => Promise<FileReferenceOutcome>
-  readonly use: (request: { readonly referenceId: string }) => Promise<FileReferenceUse>
+  readonly use: (request: { readonly referenceId: string, readonly offset?: number, readonly limit?: number }) => Promise<FileReferenceUse>
 }
 
 /** In-process reference records: this run only, and the surface says so. */
@@ -188,7 +188,10 @@ export function createFileReferences(callBridge: BridgeCaller, options: {
         // surface can say what changed, but not a byte of the changed file.
         return { state: 'stale', code: 'source-changed', reference: stale, text: null }
       }
-      const answer = await callBridgeAnswer(callBridge, 'workspaceFiles/read', [{ workspaceRoot: reference.workspaceRoot, path: reference.path, range: { offset: 1, limit: 200 } }])
+      const requestedRange = request.offset !== undefined || request.limit !== undefined
+      const offset = request.offset ?? 1
+      const limit = request.limit ?? 200
+      const answer = await callBridgeAnswer(callBridge, 'workspaceFiles/read', [{ workspaceRoot: reference.workspaceRoot, path: reference.path, range: { offset, limit } }])
       if (!answer.ok) {
         const stale = { ...reference, lastUse: 'stale' as const }
         references[index] = stale
@@ -211,7 +214,14 @@ export function createFileReferences(callBridge: BridgeCaller, options: {
         references[index] = reference
         return { state: 'unknown', code: 'persistence-unavailable', reference: null, text: null }
       }
-      return { state: 'live', code: null, reference: used, text }
+      if (!requestedRange) return { state: 'live', code: null, reference: used, text }
+      const rawLines = (answer.result as { lines?: unknown }).lines
+      const rawEof = (answer.result as { eof?: unknown }).eof
+      const lines = typeof rawLines === 'number' && Number.isSafeInteger(rawLines) && rawLines >= 0
+        ? rawLines
+        : (text === '' ? 0 : text.split('\n').length)
+      const eof = typeof rawEof === 'boolean' ? rawEof : lines < limit
+      return { state: 'live', code: null, reference: used, text, offset, limit, lines, eof }
     },
   }
 }

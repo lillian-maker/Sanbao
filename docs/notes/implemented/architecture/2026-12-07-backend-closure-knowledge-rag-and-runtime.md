@@ -15,7 +15,7 @@ source: human+ai
 - 决策：[ADR-0633](../../../adr/ADR-0633.md)（accepted，D1–D4）。
 - 规格：[后端闭环与知识中心 RAG 规格](../../../specs/2026-12-07-backend-closure-knowledge-rag-and-runtime-spec.md)。
 - 票据：[后端闭环与知识中心 RAG 票据](../../../plans/2026-12-07-backend-closure-knowledge-rag-tickets.md)。
-- 状态：Phase 0 建档完成后依次推进 Wave A（`BC-01`–`BC-06`）与 Wave B（`BC-07`–`BC-10`），随后归档验证证据并交接 Wave C 实施计划。
+- 状态：Phase 0、Wave A（`BC-01`–`BC-06`）、Wave B（`BC-07`–`BC-10`）与 Wave C1（`BC-12`、`BC-16`、`BC-17`）已完成并入库；Wave C2（`BC-11`、`BC-13`–`BC-15`）待执行。
 
 ## Problem
 
@@ -42,8 +42,12 @@ source: human+ai
   - 构建：`pnpm --dir apps/sage-shell build` 通过（`desktop-bundle.js` = `2,293,997` 字节 <= `3,600,000` 字节；桌面端修改文件均 `< 800` 行）。
   - 单测：`pnpm --dir apps/sage-shell test` 跑过 16 套件 201 项及复跑 5 套件（`wave7`、`wave-m1`、`e2e11`、`wave-a-p0-closure`、`wave-a-ui`）18/18 通过；`node packaging-sage/tests/run-contract-tests.mjs` 15/15 纯契约通过。
   - 门禁：`node scripts/gate.mjs --scope sage --mode quick` 62/62 通过（`objects: expected=935, discovered=935, checked=935, skipped=0, failed=0`）。
-- **Wave B（`BC-07`–`BC-10`）**：
+- **Wave B（`BC-07`–`BC-10`，本地提交 `8bc77b8`）**：
   - 依赖与零原生约束：安装 `unpdf@2.2.3`、`mammoth@1.13.1`、`fflate@0.8.3`（零 `.node` 文件），`sage-packaging-contracts.mjs` 与 `sage-shell-pin.mjs` 均退出 0。
   - 构建与行数：`pnpm --dir apps/sage-shell build` 通过（`desktop-bundle.js` = `2,296,095` 字节 <= `3,600,000` 字节；`monitor-and-search-pages.tsx` 790 行 `< 800` 行）。
   - 单测：`pnpm --dir apps/sage-shell test` 运行 12 套件（含 `wave-b-knowledge-hybrid-rag.spec.ts`）117/117 通过。
   - 门禁：`node scripts/gate.mjs --scope sage --mode quick` 62/62 通过（`objects: expected=937, discovered=937, checked=937, skipped=0, failed=0`）。
+- **Wave C1（`BC-12`、`BC-16`、`BC-17`）**：
+  - 构建与行数：`pnpm --dir apps/sage-shell build` 通过（`desktop-bundle.js` = `2,307,213` 字节 <= `3,600,000` 字节；`main/index.ts` = `1,653` 行 `< 1,680` 行；桌面端 TSX 修改文件最大 `692` 行 `< 800` 行）。
+  - 单测：`pnpm --dir apps/sage-shell test test/wave-c1-estimator-workspace-chat.spec.ts test/product-app/wave-c1-ui.spec.tsx` `2 passed (2)` / `6 passed (6)`；`node --test scripts/gates/sage-route-authority.test.mjs` `72/72` 通过；`sage-shell-quality` 全量 Vitest 与 `test:electron` 全部通过。
+  - 门禁：`node scripts/gate.mjs --scope sage --mode quick` 62/62 通过（`objects: expected=940, discovered=940, checked=940, skipped=0, failed=0`；本次未覆盖 2 条仅 `full/strict`：`sage-release-worktree-clean`、`sage-idle-render`）。

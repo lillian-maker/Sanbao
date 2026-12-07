@@ -34,12 +34,12 @@ source: human+ai
 | BC-09 | Wave B | 升级 recall.sqlite Schema v4 向量 Hybrid RAG 与 Repo Wiki 索引 | P1 | done | BC-05, BC-08 |
 | BC-10 | Wave B | 升级全局搜索 ⌘K 为统一后端检索（全文本 KB/Wiki/自定义专家/收件） | P1 | done | BC-09 |
 | BC-11 | Wave C | 受控网页浏览迁移至 Electron WebContentsView 隔离分区 | P1 | pending | Wave A–B |
-| BC-12 | Wave C | 接通本机参考费用估算器点亮 SessionEstimatePanel（收口 ADR-0600/0601） | P1 | pending | Wave A–B |
+| BC-12 | Wave C | 接通本机参考费用估算器点亮 SessionEstimatePanel（收口 ADR-0600/0601） | P1 | done | Wave A–B |
 | BC-13 | Wave C | 飞书 WSClient 出站长连接接入、草稿审发回复与唤醒档位持久化 | P1 | pending | BC-01 |
 | BC-14 | Wave C | MCP 连接器 OAuth 2.1 + PKCE 与 RFC 8707 授权闭环 | P1 | pending | Wave A–B |
 | BC-15 | Wave C | 统一 Cron/日/周自动化调度与用户授权唤醒策略 | P1 | pending | BC-03 |
-| BC-16 | Wave C | 工作区独立文件只读预览器与原子写回一键撤销快照栈 | P1 | pending | BC-02 |
-| BC-17 | Wave C | 记忆 LLM 真提炼与衰减、Chat 重生成/直存 KB 与产物导出下载 | P1 | pending | BC-05, BC-09 |
+| BC-16 | Wave C | 工作区独立文件只读预览器与原子写回一键撤销快照栈 | P1 | done | BC-02 |
+| BC-17 | Wave C | 记忆 LLM 真提炼与衰减、Chat 重生成/直存 KB 与产物导出下载 | P1 | done | BC-05, BC-09 |
 | BC-18 | Wave D | 完成 ADR-0543 单数据根归属 O01–O22 全链验收并解锁 BR-06..46 | P2 | blocked | 独立安全批 |
 | BC-19 | Wave D | 对接生产云端网关（auth.oidc-cloud / billing.* / notifications.email） | P2 | blocked | 云端上线 |
 | BC-20 | Wave D | 接入 macOS 公证链自动更新器（app.auto-updater / Squirrel.Mac） | P2 | pending | Wave C |

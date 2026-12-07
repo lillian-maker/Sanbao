@@ -4,7 +4,8 @@ import type { McpToolClass } from '../base/mcp-tool-classifier.js'
 import type { SageViewState } from '../product/contracts.js'
 import type { SageMatterViewState } from '../product/view-state.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
-import type { ActionConfirmationCard } from './action-confirmations.js'
+import type { ActionConfirmationCard, ActionCostEstimate } from './action-confirmations.js'
+export type { ActionCostEstimate } from './action-confirmations.js'
 import type {
   ProjectionReadAdmissionResult,
   ProjectionReadIntent,
@@ -298,7 +299,16 @@ export type FileReferenceOutcome =
   | { readonly state: 'refused', readonly code: string, readonly reference: null }
 
 export type FileReferenceUse =
-  | { readonly state: 'live', readonly code: null, readonly reference: FileReferenceRecord, readonly text: string | null }
+  | {
+      readonly state: 'live'
+      readonly code: null
+      readonly reference: FileReferenceRecord
+      readonly text: string | null
+      readonly offset?: number
+      readonly limit?: number
+      readonly lines?: number
+      readonly eof?: boolean
+    }
   | { readonly state: 'stale', readonly code: string, readonly reference: FileReferenceRecord, readonly text: null }
   | { readonly state: 'unknown', readonly code: string, readonly reference: null, readonly text: null }
 
@@ -343,6 +353,7 @@ export type EditDraftWritebackState =
   | { readonly state: 'refused', readonly code: string }
   | { readonly state: 'unknown', readonly code: string }
   | { readonly state: 'written', readonly receiptRef: string }
+  | { readonly state: 'undone', readonly receiptRef: string }
 
 /** Ticket 027/US-143: what a confirmed writeback would change — line counts, no content. */
 export interface EditDraftImpact {
@@ -414,7 +425,7 @@ export interface EditDraftWritebackCard {
   readonly targetVersion: string
   readonly currentVersion: string | null
   readonly impact: EditDraftImpact
-  readonly costEstimate: { readonly state: 'unavailable', readonly note: 'estimate-unavailable' }
+  readonly costEstimate: ActionCostEstimate
   readonly effect: 'not-yet-happened'
 }
 
@@ -424,6 +435,7 @@ export type EditDraftPrepareWritebackOutcome =
 
 export type EditDraftWritebackOutcome =
   | { readonly state: 'written', readonly draftId: string, readonly receiptRef: string }
+  | { readonly state: 'undone', readonly draftId: string, readonly receiptRef: string }
   | { readonly state: 'not-ready', readonly draftId: string, readonly code: 'writeback-unavailable' }
   | { readonly state: 'refused', readonly draftId: string, readonly code: string }
   | { readonly state: 'unknown', readonly draftId: string, readonly code: string }
@@ -1699,6 +1711,30 @@ export interface ArtifactVersionRecord {
 export type ArtifactVersionList =
   | { readonly state: 'read'; readonly versions: readonly ArtifactVersionRecord[] }
   | { readonly state: 'unavailable'; readonly reason: 'artifact-unknown' | 'artifact-versions-unavailable' }
+
+export type ArtifactExportResult =
+  | {
+      readonly state: 'read'
+      readonly artifactId: string
+      readonly name: string
+      readonly mimeType: string
+      readonly encoding: 'utf8' | 'base64'
+      readonly content: string
+      readonly bytes: number
+    }
+  | {
+      readonly state: 'unavailable'
+      readonly reason:
+        | 'artifact-unknown'
+        | 'artifact-symlink-refused'
+        | 'artifact-too-large'
+        | 'artifact-content-unavailable'
+        | 'artifact-versions-unavailable'
+    }
+
+export type ArtifactAllListResult =
+  | { readonly state: 'read'; readonly cards: readonly (ArtifactCard & { readonly matterRef: string })[] }
+  | { readonly state: 'unavailable'; readonly reason: 'artifact-versions-unavailable' }
 
 /** R13: one diff hunk. */
 export interface ArtifactDiffHunk {
@@ -4305,7 +4341,11 @@ export interface ServiceProviders {
   readonly attentionRead: () => Promise<Response>
   /** R13: the artifact version history and the two-version diff, both over the one confirmed
    *  version the artifact store observed. */
-  readonly artifactVersions: (request: { readonly artifactId: string }) => Promise<Response>
+  readonly artifactVersions: (request: {
+    readonly artifactId?: string
+    readonly scope?: 'all'
+    readonly download?: boolean
+  }) => Promise<Response>
   readonly artifactDiff: (request: { readonly artifactId: string, readonly fromVersion: string, readonly toVersion: string }) => Promise<Response>
   /** QDR.P07: the collaboration write half (project / issue create + status move). The read half
    *  rides `/.sage/state`'s readout, same split as the knowledge family. */
@@ -4381,7 +4421,7 @@ export interface ServiceProviders {
   /** Ticket 013: create a reference from a candidate path — a stat, never a content read. */
   readonly createFileReference: (request: { readonly workspaceRoot: string, readonly path: string }) => Promise<Response>
   /** Ticket 013: use a reference — re-stat first, then (only if unchanged) read the content. */
-  readonly useFileReference: (request: { readonly referenceId: string }) => Promise<Response>
+  readonly useFileReference: (request: { readonly referenceId: string, readonly offset?: number, readonly limit?: number }) => Promise<Response>
   /** Ticket 002: the draft surface — one route per verb, none of them a matter action by itself.
    *  R7: a create may name the message it was forked from; the store persists it with the draft. */
   readonly createDraft: (request: { readonly rawInput: string, readonly forkSource?: ForkSource }) => Promise<Response>
@@ -4460,7 +4500,7 @@ export interface ServiceProviders {
   readonly updateEditDraft: (request: { readonly draftId: string, readonly proposedText: string }) => Promise<Response>
   readonly diffEditDraft: (request: { readonly draftId: string }) => Promise<Response>
   readonly prepareEditDraftWriteback: (request: { readonly draftId: string }) => Promise<Response>
-  readonly writebackEditDraft: (request: { readonly draftId: string, readonly confirmationId?: string }) => Promise<Response>
+  readonly writebackEditDraft: (request: { readonly draftId: string, readonly confirmationId?: string, readonly action?: 'undo' }) => Promise<Response>
   /** Ticket 029: matter administration — one archive, one restore, one batch, one rename. */
   readonly archiveMatter: (request: { readonly matterRef: string, readonly ground: 'completed' | 'stopped' }) => Promise<Response>
   readonly restoreMatter: (request: { readonly matterRef: string }) => Promise<Response>

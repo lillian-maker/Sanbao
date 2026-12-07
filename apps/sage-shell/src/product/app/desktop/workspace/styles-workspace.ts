@@ -42,6 +42,7 @@ export const SAGE_DESKTOP_WORKSPACE_CSS: string = [
   `.sage-desktop .ws-files-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); }`,
   `.sage-desktop .ws-files-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; border-top: 1px solid var(--sage-divider-hairline); font-size: 13px; }`,
   `.sage-desktop .ws-files-row:first-child { border-top: 0; }`,
+  `.sage-desktop .ws-file-preview { display: flex; flex-direction: column; gap: 12px; padding: 12px 16px; border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); min-width: 0; }`,
   `.sage-desktop .ws-appearance-picker { display: flex; flex-direction: column; gap: 12px; min-width: 0; }`,
   `.sage-desktop .ws-appearance-options { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }`,
   `.sage-desktop .ws-appearance-option { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 12px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); font-size: 13px; }`,

@@ -8,8 +8,9 @@
  *    expert preset matching, and commerce tool evaluation out of `main/index.ts`.
  */
 import { createHash, randomUUID } from 'node:crypto'
-import { renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { lstatSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { MAX_EDIT_DRAFT_BACKUP_BYTES, markEditDraftBackupRestored, readEditDraftBackup, writeEditDraftBackup } from '../session/edit-draft-backups.js'
 
 import { appendBoundedJsonArray0600, readJsonArrayWithCorruptBackup, readJsonObjectWithCorruptBackup, writeAtomicJson0600, type WriteResult } from '../../persistence/atomic-json-store.js'
 import { readExtensionsUserLayer } from '../extensions/extensions.js'
@@ -455,6 +456,7 @@ export async function executeGovernedEditDraftWriteback(
     readonly targetVersion: string
     readonly proposedText: string
   },
+  meta?: { readonly draftId?: string },
 ): Promise<{ readonly receiptRef: string } | { readonly denied: string }> {
   const guard = evaluateListingWritebackGuard(req.proposedText)
   if (guard.decision === 'forbidden') {
@@ -479,10 +481,30 @@ export async function executeGovernedEditDraftWriteback(
   const tmp = `${req.absolutePath}.${randomUUID()}.tmp`
   try {
     let fileMode = 0o600
+    let originalText: string | null = null
     try {
+      const lst = lstatSync(req.absolutePath)
+      if (lst.isSymbolicLink()) return { denied: 'writeback-symlink-refused' }
       const st = statSync(req.absolutePath)
       if ((st.mode & 0o777) !== 0) fileMode = st.mode & 0o777
+      originalText = readFileSync(req.absolutePath, 'utf8')
     } catch {}
+    const receiptRef = `wb-${randomUUID()}`
+    const draftId = meta?.draftId
+    if (draftId !== undefined && originalText !== null && Buffer.byteLength(originalText, 'utf8') <= MAX_EDIT_DRAFT_BACKUP_BYTES) {
+      const backupSaved = writeEditDraftBackup(paths.root, {
+        draftId,
+        matterRef: req.matterRef,
+        path: req.path,
+        absolutePath: req.absolutePath,
+        targetVersion: req.targetVersion,
+        receiptRef,
+        originalText,
+        originalMode: fileMode,
+        savedAt: new Date().toISOString(),
+      })
+      if (!backupSaved) return { denied: 'writeback-backup-failed' }
+    }
     writeFileSync(tmp, req.proposedText, { encoding: 'utf8', mode: fileMode, flag: 'wx' })
     renameSync(tmp, req.absolutePath)
     appendListingReworkLedger(paths, {
@@ -495,7 +517,51 @@ export async function executeGovernedEditDraftWriteback(
       ruleIds: guard.ruleIds,
       summary: guard.summary,
     })
-    return { receiptRef: `wb-${randomUUID()}` }
+    return { receiptRef }
+  } catch {
+    try { rmSync(tmp, { force: true }) } catch {}
+    return { denied: 'writeback-io-failed' }
+  }
+}
+
+export async function undoGovernedEditDraftWriteback(
+  paths: SagePaths,
+  req: {
+    readonly draftId: string
+    readonly matterRef: string
+    readonly path: string
+    readonly absolutePath: string
+  },
+): Promise<{ readonly receiptRef: string } | { readonly denied: string }> {
+  const backup = readEditDraftBackup(paths.root, req.draftId)
+  if (
+    backup === null
+    || backup.restoredAt !== null
+    || backup.matterRef !== req.matterRef
+    || backup.absolutePath !== req.absolutePath
+  ) {
+    return { denied: 'writeback-backup-unavailable' }
+  }
+  const tmp = `${req.absolutePath}.${randomUUID()}.tmp`
+  try {
+    try {
+      if (lstatSync(req.absolutePath).isSymbolicLink()) return { denied: 'writeback-symlink-refused' }
+    } catch {}
+    writeFileSync(tmp, backup.originalText, { encoding: 'utf8', mode: backup.originalMode, flag: 'wx' })
+    renameSync(tmp, req.absolutePath)
+    const now = new Date().toISOString()
+    markEditDraftBackupRestored(paths.root, req.draftId, now)
+    appendListingReworkLedger(paths, {
+      id: `rw-${randomUUID()}`,
+      at: now,
+      matterRef: req.matterRef,
+      path: req.path,
+      outcome: 'approved',
+      riskLevel: 'pass',
+      ruleIds: [],
+      summary: '原子写回一键撤销恢复',
+    })
+    return { receiptRef: `undo-${randomUUID()}` }
   } catch {
     try { rmSync(tmp, { force: true }) } catch {}
     return { denied: 'writeback-io-failed' }

@@ -100,7 +100,7 @@ export interface ServiceOptions {
   /** CUX-15: cross-matter attention summary; absent keeps the named attention denial. */
   readonly attentionRead?: () => Promise<Response>
   /** R13: the artifact version history and the two-version diff; absent keeps the named denial. */
-  readonly artifactVersions?: (request: { readonly artifactId: string }) => Promise<Response>
+  readonly artifactVersions?: (request: { readonly artifactId?: string, readonly scope?: 'all', readonly download?: boolean }) => Promise<Response>
   readonly artifactDiff?: (request: { readonly artifactId: string, readonly fromVersion: string, readonly toVersion: string }) => Promise<Response>
   /** T7: the attachment thumbnail read; absent keeps the named attachment-thumbnail denial. */
   readonly attachmentThumbnail?: (request: { readonly itemId: string }) => Promise<Response>
@@ -216,7 +216,7 @@ export interface ServiceOptions {
   /** Ticket 013: main-owned reference creation (a stat, never a content read); absent refuses. */
   readonly createFileReference?: (request: { readonly workspaceRoot: string, readonly path: string }) => Promise<FileReferenceOutcome>
   /** Ticket 013: main-owned reference use with the version recheck; absent refuses. */
-  readonly useFileReference?: (request: { readonly referenceId: string }) => Promise<FileReferenceUse>
+  readonly useFileReference?: (request: { readonly referenceId: string, readonly offset?: number, readonly limit?: number }) => Promise<FileReferenceUse>
   /** Ticket 013: the in-process reference records, read for the state projection. */
   readonly fileReferences?: () => readonly FileReferenceRecord[]
   /** ADR-0438 / B2: the plan quota read. Absent keeps the honest unavailable. */
@@ -362,7 +362,7 @@ export interface ServiceOptions {
   readonly editDraftUpdate?: (request: { readonly draftId: string, readonly proposedText: string, readonly caller?: DraftCallerScope }) => EditDraftUpdateOutcome
   readonly editDraftDiff?: (request: { readonly draftId: string, readonly caller?: DraftCallerScope }) => Promise<EditDraftDiffOutcome>
   readonly editDraftPrepareWriteback?: (request: { readonly draftId: string, readonly caller?: DraftCallerScope }) => Promise<EditDraftPrepareWritebackOutcome>
-  readonly editDraftWriteback?: (request: { readonly draftId: string, readonly confirmationId?: string, readonly caller?: DraftCallerScope }) => Promise<EditDraftWritebackOutcome>
+  readonly editDraftWriteback?: (request: { readonly draftId: string, readonly confirmationId?: string, readonly action?: 'undo', readonly caller?: DraftCallerScope }) => Promise<EditDraftWritebackOutcome>
   /** Ticket 028: the project grouping (create / assign / unassign); read via the same slot. */
   /** Ticket 029: matter administration — archive/restore/batch/rename (view via the same slot). */
   readonly matterAdmin?: () => MatterAdminStatus
@@ -2269,7 +2269,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         refuse: (code) => ({ state: 'refused', draftId: request.draftId, code }),
       })
     },
-    async writebackEditDraft(request: { readonly draftId: string, readonly confirmationId?: string }): Promise<Response> {
+    async writebackEditDraft(request: { readonly draftId: string, readonly confirmationId?: string, readonly action?: 'undo' }): Promise<Response> {
       const run = options.editDraftWriteback
       return runPrecheckedSessionCoreEffect<EditDraftWritebackOutcome>({
         options, operation: 'edit-drafts.writeback', candidate: { kind: 'active-session' }, payload: { draftId: request.draftId },

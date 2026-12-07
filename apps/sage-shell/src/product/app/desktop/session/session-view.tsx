@@ -604,6 +604,7 @@ export function DesktopSessionView({
           sideChatLocal={sideChatLocal}
           {...(sideChats !== null ? { onOpenSideChat: openSideChat } : {})}
           {...(onSuggest === undefined ? {} : { onSuggest })}
+          {...(lastUserPrompt !== null && onRetryTurn !== undefined ? { onRegenerate: () => { onRetryTurn(lastUserPrompt) } } : {})}
           {...(onOpenExternal === undefined ? {} : { onOpenExternal })}
           {...(onArtifactOpen === undefined ? {} : {
             onArtifactPreview: (id) => { setRailClosed(false); void onArtifactOpen(id) },

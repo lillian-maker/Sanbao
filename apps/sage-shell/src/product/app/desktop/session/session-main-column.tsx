@@ -153,6 +153,7 @@ export interface SessionMainColumnProps {
   readonly onOpenSideChat?: (opener?: HTMLElement) => void
   readonly sideChatLocal?: SideChatLocalController
   readonly onSuggest?: (text: string, forceAppend?: boolean) => void
+  readonly onRegenerate?: () => void
   readonly onOpenExternal?: (url: string) => void
   readonly onArtifactPreview?: (artifactRef: string) => void
   readonly onArtifactOpen?: (artifactRef: string) => void
@@ -217,6 +218,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     onOpenSideChat,
     sideChatLocal,
     onSuggest,
+    onRegenerate,
     onOpenExternal,
     onArtifactPreview,
     onArtifactOpen,
@@ -308,6 +310,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
           {...(onOpenSideChat === undefined ? {} : { onOpenSideChat })}
           {...(sideChatLocal === undefined ? {} : { sideChatLocal })}
           {...(onSuggest === undefined ? {} : { onSuggest })}
+          {...(onRegenerate === undefined ? {} : { onRegenerate })}
           menuOpen={replyMenuOpen}
           onMenuOpenChange={onReplyMenuOpenChange}
           note={replyNote}

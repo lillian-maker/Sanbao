@@ -71,6 +71,23 @@ export interface RecallOptions {
   /** BC-04: decouple personal memory recall from local knowledge-base RAG when recallEnabled=false. */
   readonly includeMemory?: boolean
   readonly includeKnowledge?: boolean
+  /** BC-17: override current epoch ms for deterministic time/citation decay ranking. */
+  readonly nowMs?: number
+}
+
+export function computeRecallDecayMultiplier(input: {
+  readonly kind: 'memory' | 'knowledge' | 'wiki'
+  readonly updatedAt: string
+  readonly citations?: number
+  readonly nowMs?: number
+}): number {
+  const ts = Date.parse(input.updatedAt)
+  const ageDays = Number.isNaN(ts) ? 0 : Math.max(0, ((input.nowMs ?? Date.now()) - ts) / 86_400_000)
+  const timeDecay = input.kind === 'memory'
+    ? 0.35 + 0.65 * Math.pow(0.5, ageDays / 30)
+    : 0.60 + 0.40 * Math.pow(0.5, ageDays / 90)
+  const citationBoost = Math.min(1.6, 1 + 0.15 * Math.log1p(Math.max(0, input.citations ?? 0)))
+  return timeDecay * citationBoost
 }
 
 export interface RecallHybridOptions extends RecallOptions {
@@ -99,6 +116,7 @@ interface CachedRecallHandle {
   readonly stmtQueryScoped: StatementSync
   readonly stmtQueryUnified: StatementSync
   readonly stmtIncCite: StatementSync
+  readonly stmtReadCiteByEntry: StatementSync
   readonly stmtReadCitesByBase: StatementSync
   readonly stmtClearCitesByBase: StatementSync
   readonly stmtListSources: StatementSync
@@ -464,6 +482,7 @@ function openAndCacheHandle(root: string, file: string): CachedRecallHandle | nu
         stmtQueryScoped: db.prepare('SELECT kind, ref, label, body, at, base_id, scope_key FROM recall WHERE tokens MATCH ? AND (scope_key = ? OR scope_key = ?) ORDER BY rank LIMIT ?'),
         stmtQueryUnified: db.prepare("SELECT kind, ref, label, body, at, base_id, scope_key FROM recall WHERE tokens MATCH ? AND kind IN ('knowledge', 'wiki') ORDER BY rank LIMIT ?"),
         stmtIncCite: db.prepare('INSERT INTO recall_citations (base_id, entry_id, delta) VALUES (?, ?, 1) ON CONFLICT(base_id, entry_id) DO UPDATE SET delta = delta + 1'),
+        stmtReadCiteByEntry: db.prepare('SELECT delta FROM recall_citations WHERE base_id = ? AND entry_id = ?'),
         stmtReadCitesByBase: db.prepare('SELECT entry_id, delta FROM recall_citations WHERE base_id = ?'),
         stmtClearCitesByBase: db.prepare('DELETE FROM recall_citations WHERE base_id = ?'),
         stmtListSources: db.prepare('SELECT source_key, stat_sig FROM recall_sources'),
@@ -725,8 +744,19 @@ function incrementCitations(handle: CachedRecallHandle, citedEntries: readonly {
       handle.stmtIncCite.run(entry.baseId, entry.entryId)
     }
     runSql(handle.db, 'COMMIT')
+    handle.queryCache.clear()
   } catch {
     try { runSql(handle.db, 'ROLLBACK') } catch { /* ignore */ }
+  }
+}
+
+function readEntryCitationDelta(handle: CachedRecallHandle, baseId: string, entryId: string): number {
+  if (baseId === '') return 0
+  try {
+    const row = handle.stmtReadCiteByEntry.get(baseId, entryId) as { delta?: number } | undefined
+    return typeof row?.delta === 'number' && row.delta > 0 ? row.delta : 0
+  } catch {
+    return 0
   }
 }
 
@@ -746,18 +776,24 @@ export function recallMemory(root: string, query: string, limit = RECALL_TOP_K, 
     const wsRef = typeof options?.activeWorkspaceRef === 'string' && options.activeWorkspaceRef.trim() !== ''
       ? `ws:${options.activeWorkspaceRef.trim()}`
       : null
-    const cacheKey = `${synced.statSig}\0${wsRef ?? ''}\0${includeMemory ? '1' : '0'}${includeKnowledge ? '1' : '0'}\0${String(limit)}\0${query}`
+    const nowTag = options?.nowMs === undefined ? '' : String(Math.floor(options.nowMs / 60_000))
+    const cacheKey = `${synced.statSig}\0${wsRef ?? ''}\0${includeMemory ? '1' : '0'}${includeKnowledge ? '1' : '0'}\0${String(limit)}\0${nowTag}\0${query}`
     let cachedResult = handle.queryCache.get(cacheKey)
 
     if (cachedResult === undefined) {
       const match = buildFtsMatch(terms)
+      const candidateLimit = Math.max(limit * 3, limit + 4)
       const rawRows = (wsRef === null
-        ? handle.stmtQueryGlobal.all(match, 'global', limit * 2)
-        : handle.stmtQueryScoped.all(match, 'global', wsRef, limit * 2)) as Array<Record<string, unknown>>
+        ? handle.stmtQueryGlobal.all(match, 'global', candidateLimit)
+        : handle.stmtQueryScoped.all(match, 'global', wsRef, candidateLimit)) as Array<Record<string, unknown>>
 
       const seenRefs = new Set<string>()
-      const hits: MemoryRecallHit[] = []
-      const citedEntries: { baseId: string; entryId: string }[] = []
+      const scored: Array<{
+        readonly hit: MemoryRecallHit
+        readonly baseId: string
+        readonly score: number
+        readonly idx: number
+      }> = []
       for (const row of rawRows) {
         const ref = String(row.ref)
         if (seenRefs.has(ref)) continue
@@ -765,18 +801,35 @@ export function recallMemory(root: string, query: string, limit = RECALL_TOP_K, 
         if (!isKindAllowed(kind, includeMemory, includeKnowledge)) continue
         seenRefs.add(ref)
         const baseId = typeof row.base_id === 'string' ? row.base_id : ''
-        if (kind === 'knowledge' && baseId !== '') {
-          citedEntries.push({ baseId, entryId: ref })
-        }
-        hits.push({
+        const at = String(row.at)
+        const citations = kind === 'knowledge' ? readEntryCitationDelta(handle, baseId, ref) : 0
+        const idx = scored.length
+        const baseScore = 1 / (60 + idx + 1)
+        const multiplier = computeRecallDecayMultiplier({
           kind,
-          ref,
-          label: String(row.label),
-          body: String(row.body),
-          at: String(row.at),
+          updatedAt: at,
+          citations,
+          ...(options?.nowMs === undefined ? {} : { nowMs: options.nowMs }),
         })
-        if (hits.length >= limit) break
+        scored.push({
+          hit: {
+            kind,
+            ref,
+            label: String(row.label),
+            body: String(row.body),
+            at,
+          },
+          baseId,
+          score: baseScore * multiplier,
+          idx,
+        })
       }
+      scored.sort((a, b) => (b.score - a.score) || (a.idx - b.idx))
+      const top = scored.slice(0, limit)
+      const hits = top.map((entry) => entry.hit)
+      const citedEntries = top
+        .filter((entry) => entry.hit.kind === 'knowledge' && entry.baseId !== '')
+        .map((entry) => ({ baseId: entry.baseId, entryId: entry.hit.ref }))
       cachedResult = { hits, citedEntries }
       if (handle.queryCache.size >= 64) {
         const oldest = handle.queryCache.keys().next().value
@@ -898,16 +951,33 @@ export async function recallHybrid(
     }
   }
 
-  const fusedKeys = vectorKeys.length > 0
-    ? reciprocalRankFusion([bm25Keys, vectorKeys], 60).map((entry) => entry.id)
-    : bm25Keys
+  const fusedPairs = vectorKeys.length > 0
+    ? reciprocalRankFusion([bm25Keys, vectorKeys], 60)
+    : bm25Keys.map((id, idx) => ({ id, score: 1 / (60 + idx + 1) }))
+
+  const weighted = fusedPairs
+    .map((entry, idx) => {
+      const record = byDocKey.get(entry.id)
+      if (record === undefined) return null
+      const citations = record.hit.kind === 'knowledge'
+        ? readEntryCitationDelta(handle, record.baseId, record.hit.ref)
+        : 0
+      const multiplier = computeRecallDecayMultiplier({
+        kind: record.hit.kind,
+        updatedAt: record.hit.at,
+        citations,
+        ...(options?.nowMs === undefined ? {} : { nowMs: options.nowMs }),
+      })
+      return { record, score: entry.score * multiplier, idx }
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null)
+    .sort((a, b) => (b.score - a.score) || (a.idx - b.idx))
 
   const hits: MemoryRecallHit[] = []
   const cited: Array<{ readonly baseId: string; readonly entryId: string }> = []
   const seenRefs = new Set<string>()
-  for (const docKey of fusedKeys) {
-    const record = byDocKey.get(docKey)
-    if (record === undefined || seenRefs.has(record.hit.ref)) continue
+  for (const { record } of weighted) {
+    if (seenRefs.has(record.hit.ref)) continue
     seenRefs.add(record.hit.ref)
     hits.push(record.hit)
     if (record.hit.kind === 'knowledge' && record.baseId !== '') {

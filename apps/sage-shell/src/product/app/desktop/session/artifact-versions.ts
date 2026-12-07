@@ -3,7 +3,12 @@
  *  as an empty history. The diff is an observation — it writes nothing back.
  *  Wire types come from appservice/contracts.ts — the renderer never re-declares them. */
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
-import type { ArtifactDiff, ArtifactVersionList } from '../../../../appservice/contracts.js'
+import type {
+  ArtifactAllListResult,
+  ArtifactDiff,
+  ArtifactExportResult,
+  ArtifactVersionList,
+} from '../../../../appservice/contracts.js'
 import { isRecord } from '../../../../base/record.js'
 
 async function getJson(url: string): Promise<unknown> {
@@ -36,6 +41,39 @@ export async function fetchArtifactDiff(artifactId: string, fromVersion: string,
   }
   if (body.state === 'read' && Array.isArray(body.hunks)) {
     return body as unknown as ArtifactDiff
+  }
+  return { state: 'unavailable', reason: 'artifact-versions-unavailable' }
+}
+
+export async function fetchAllDesktopArtifacts(): Promise<ArtifactAllListResult> {
+  const body = await getJson('/.sage/artifacts/versions?scope=all')
+  if (!isRecord(body)) return { state: 'unavailable', reason: 'artifact-versions-unavailable' }
+  if (body.state === 'unavailable' && typeof body.reason === 'string') {
+    return { state: 'unavailable', reason: 'artifact-versions-unavailable' }
+  }
+  if (body.state === 'read' && Array.isArray(body.cards)) {
+    return body as unknown as ArtifactAllListResult
+  }
+  return { state: 'unavailable', reason: 'artifact-versions-unavailable' }
+}
+
+export async function exportDesktopArtifact(artifactId: string): Promise<ArtifactExportResult> {
+  if (artifactId === '') return { state: 'unavailable', reason: 'artifact-unknown' }
+  const body = await getJson(`/.sage/artifacts/versions?artifactId=${encodeURIComponent(artifactId)}&download=1`)
+  if (!isRecord(body)) return { state: 'unavailable', reason: 'artifact-versions-unavailable' }
+  if (body.state === 'unavailable' && typeof body.reason === 'string') {
+    return body as unknown as ArtifactExportResult
+  }
+  if (
+    body.state === 'read'
+    && typeof body.artifactId === 'string'
+    && typeof body.name === 'string'
+    && typeof body.mimeType === 'string'
+    && (body.encoding === 'utf8' || body.encoding === 'base64')
+    && typeof body.content === 'string'
+    && typeof body.bytes === 'number'
+  ) {
+    return body as unknown as ArtifactExportResult
   }
   return { state: 'unavailable', reason: 'artifact-versions-unavailable' }
 }

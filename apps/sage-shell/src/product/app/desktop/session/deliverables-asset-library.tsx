@@ -4,7 +4,32 @@
  */
 import { useState, type ReactNode } from 'react'
 import { ArtifactVersionBrowser } from './artifact-version-browser.js'
+import { exportDesktopArtifact, fetchAllDesktopArtifacts } from './artifact-versions.js'
 import type { DesktopArtifactCard, DesktopArtifacts } from '../client/client.js'
+import { explainRefusal } from '../ui/reason-copy.js'
+
+type ScopedArtifactCard = DesktopArtifactCard & { readonly matterRef?: string }
+
+function triggerBrowserDownload(name: string, mimeType: string, encoding: 'utf8' | 'base64', content: string): boolean {
+  if (typeof document === 'undefined' || typeof Blob === 'undefined' || typeof URL.createObjectURL !== 'function') {
+    return false
+  }
+  let part: BlobPart = content
+  if (encoding === 'base64' && typeof atob === 'function') {
+    const raw = atob(content)
+    const bytes = new Uint8Array(new ArrayBuffer(raw.length))
+    for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i)
+    part = bytes
+  }
+  const blob = new Blob([part], { type: mimeType })
+  const href = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = href
+  link.download = name
+  link.click()
+  if (typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(href)
+  return true
+}
 
 export const DELIVERABLE_CATEGORIES = ['全部', '报告', '表格', '简报', '其他'] as const
 export type DeliverableCategory = (typeof DELIVERABLE_CATEGORIES)[number]
@@ -61,6 +86,10 @@ export function DeliverablesAssetLibrarySection({
   const [category, setCategory] = useState<DeliverableCategory>('全部')
   const [query, setQuery] = useState('')
   const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null)
+  const [scope, setScope] = useState<'current' | 'all'>('current')
+  const [allCards, setAllCards] = useState<readonly ScopedArtifactCard[] | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [actionNote, setActionNote] = useState<string | null>(null)
 
   if (artifacts === undefined) return null
   if (artifacts.state === 'unavailable') {
@@ -69,11 +98,44 @@ export function DeliverablesAssetLibrarySection({
     </section>
   }
 
-  const cards = artifacts.cards
-  if (cards.length === 0) return null
+  const cards: readonly ScopedArtifactCard[] = scope === 'all' && allCards !== null ? allCards : artifacts.cards
+  if (scope === 'current' && cards.length === 0) return null
+
+  const toggleAllScope = async (): Promise<void> => {
+    if (scope === 'all') {
+      setScope('current')
+      setActionNote(null)
+      return
+    }
+    setActionNote(null)
+    const result = await fetchAllDesktopArtifacts()
+    if (result.state !== 'read') {
+      setActionNote(explainRefusal('读取跨任务成果未完成', result.reason))
+      return
+    }
+    setAllCards(result.cards)
+    setScope('all')
+  }
+
+  const exportCard = async (card: ScopedArtifactCard): Promise<void> => {
+    if (busyId !== null) return
+    setBusyId(card.artifactId)
+    setActionNote(null)
+    try {
+      const result = await exportDesktopArtifact(card.artifactId)
+      if (result.state !== 'read') {
+        setActionNote(explainRefusal(`导出「${card.name}」未完成`, result.reason))
+        return
+      }
+      const downloaded = triggerBrowserDownload(result.name, result.mimeType, result.encoding, result.content)
+      setActionNote(downloaded ? `已导出「${result.name}」（${String(result.bytes)} B）。` : `已准备「${result.name}」导出内容（${String(result.bytes)} B）。`)
+    } finally {
+      setBusyId(null)
+    }
+  }
 
   const needle = query.trim().toLowerCase()
-  const filtered: readonly DesktopArtifactCard[] = cards.filter((card) => {
+  const filtered: readonly ScopedArtifactCard[] = cards.filter((card) => {
     const cat = classifyDeliverableCategory(card.kind, card.name)
     if (category !== '全部' && cat !== category) return false
     if (needle !== '' && !card.name.toLowerCase().includes(needle)) return false
@@ -94,9 +156,15 @@ export function DeliverablesAssetLibrarySection({
           </button>
         })}
       </div>
+      <button type="button" className="text-button" aria-label="切换跨任务成果"
+        aria-pressed={scope === 'all'}
+        onClick={() => { void toggleAllScope() }}>
+        {scope === 'all' ? '跨任务全部' : '当前任务'}
+      </button>
       <input aria-label="搜索成果资产" placeholder="搜索成果文件名…" value={query}
         onChange={(e) => setQuery(e.currentTarget.value)} />
     </div>
+    {actionNote === null ? null : <p className="page-note" role="status">{actionNote}</p>}
     {filtered.length === 0
       ? <p className="page-note" role="status">当前分类或搜索条件下没有匹配的成果文件。</p>
       : <ul className="workspace-list" aria-label="成果资产列表">
@@ -111,7 +179,9 @@ export function DeliverablesAssetLibrarySection({
                     {[
                       `类型：${cat}`,
                       card.bytes === null ? null : `${String(card.bytes)} B`,
-                      matterTitle != null && matterTitle !== '' ? `来源任务：${matterTitle}` : null,
+                      card.matterRef !== undefined && card.matterRef !== ''
+                        ? `所属任务：${card.matterRef}`
+                        : matterTitle != null && matterTitle !== '' ? `来源任务：${matterTitle}` : null,
                     ].filter((p): p is string => p !== null).join(' · ')}
                   </small>
                 </span>
@@ -128,6 +198,11 @@ export function DeliverablesAssetLibrarySection({
                   <button type="button" className="text-button" aria-label={`打开成果预览 ${card.name}`}
                     onClick={() => onOpenArtifact(card.artifactId)}>预览</button>
                 )}
+                <button type="button" className="text-button" aria-label={`导出成果 ${card.name}`}
+                  disabled={busyId !== null}
+                  onClick={() => { void exportCard(card) }}>
+                  {busyId === card.artifactId ? '导出中…' : '导出下载'}
+                </button>
                 <button type="button" className="text-button" aria-expanded={historyOpen}
                   aria-label={`版本历史 ${card.name}`}
                   onClick={() => setExpandedHistoryId(historyOpen ? null : card.artifactId)}>

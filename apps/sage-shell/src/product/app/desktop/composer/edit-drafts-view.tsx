@@ -4,6 +4,7 @@ import { sanitizeListingCompliance, scanListingCompliance } from '../../../comme
 import {
   prepareDesktopWriteback,
   readDesktopEditDraftDiff,
+  undoDesktopEditDraftWriteback,
   updateDesktopEditDraft,
   writebackDesktopEditDraft,
   type DesktopEditDraft,
@@ -115,9 +116,28 @@ export function EditDraftsSection({ slot, onChanged, matterSelected = true }: {
         setNote(explainRefusal('暂时写不回原文件', outcome.code, '原文件没有改动。'))
       } else if (outcome.kind === 'unknown') {
         setNote('写回超时了，请先刷新查看原文件是否已更新。')
-      } else {
+      } else if (outcome.kind === 'refused') {
         setCard(null)
         setNote(writebackRefusalNote(outcome.code))
+      }
+    } finally { setBusy(null) }
+  }
+
+  const undoWriteback = async (draft: DesktopEditDraft) => {
+    if (busy !== null) return
+    setBusy(`undo:${draft.draftId}`); setNote('')
+    try {
+      const outcome = await undoDesktopEditDraftWriteback(draft.draftId)
+      if (outcome.kind === 'undone') {
+        setCard(null)
+        setNote(`已撤销写回并恢复备份（记录 ${outcome.receiptRef}）。`)
+        onChanged?.()
+      } else if (outcome.kind === 'not-ready') {
+        setNote(explainRefusal('暂时无法撤销写回', outcome.code, '原文件保持当前状态。'))
+      } else if (outcome.kind === 'unknown') {
+        setNote('撤销写回超时了，请先刷新核对原文件状态。')
+      } else if (outcome.kind === 'refused') {
+        setNote(explainRefusal('撤销写回没成功', outcome.code, '原文件没有改动。'))
       }
     } finally { setBusy(null) }
   }
@@ -156,9 +176,19 @@ export function EditDraftsSection({ slot, onChanged, matterSelected = true }: {
               : draft.sourceState === 'not-readable' ? '源读不到'
                 : '源状态未核对'}</span>
           {draft.writeback.state === 'written'
-            ? <span className="edit-draft-writeback">已回写</span>
-            : draft.writeback.state === 'prepared' ? <span className="edit-draft-writeback">已备卡（未回写）</span>
-              : null}
+            ? <>
+                <span className="edit-draft-writeback">已回写</span>
+                <button type="button" className="text-button" aria-label={`撤销写回 ${draft.name}`}
+                  disabled={busy !== null}
+                  onClick={() => { void undoWriteback(draft) }}>
+                  {busy === `undo:${draft.draftId}` ? '撤销中…' : '撤销写回'}
+                </button>
+              </>
+            : draft.writeback.state === 'undone'
+              ? <span className="edit-draft-writeback">已撤销写回</span>
+              : draft.writeback.state === 'prepared'
+                ? <span className="edit-draft-writeback">已备卡（未回写）</span>
+                : null}
         </li>)}
       </ul>}
 
@@ -226,7 +256,7 @@ export function EditDraftsSection({ slot, onChanged, matterSelected = true }: {
         <p className="workspace-note">动作：改动共享文件（{card.action}）</p>
         <p className="workspace-note">准备时目标版本 <code>{card.targetVersion.slice(0, 12)}</code>{card.currentVersion === null ? '；当前版本读不到' : ` · 当前版本 ${card.currentVersion.slice(0, 12)}`}</p>
         <p className="workspace-note">影响：+{String(card.impact.addedLines ?? 0)} / −{String(card.impact.removedLines ?? 0)} 行</p>
-        <p className="workspace-note">费用影响：{card.costEstimate.state === 'unavailable' ? '无法预估' : card.costEstimate.note}</p>
+        <p className="workspace-note">费用影响：{card.costEstimate.state === 'estimated' ? card.costEstimate.label : '无法预估'}</p>
         {/* The card's own word: it exists, the write has not happened. And the port is unwired,
             so there is deliberately no confirm button — a button that can only answer
             `writeback-unavailable` would dress a missing action as a present one. */}

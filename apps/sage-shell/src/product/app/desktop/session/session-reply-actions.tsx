@@ -1,4 +1,7 @@
 import type { ReactNode } from 'react'
+import { isRecord } from '../../../../base/record.js'
+import { createDesktopKnowledgeBase } from '../client/client.js'
+import { postMemory } from '../settings/memory-directory.js'
 import { Icon } from '../ui/icons.js'
 import { SessionForkMenuItem } from './session-fork-menu-item.js'
 import { MessageFlagMenuItem } from './session-message-flag.js'
@@ -7,13 +10,38 @@ import type { SideChatLocalController } from './side-chat-local-state.js'
 import { createDesktopSideChat } from './side-chats.js'
 import { explainRefusal, recordRefusal } from '../ui/reason-copy.js'
 
+async function resolveDefaultKnowledgeBaseId(): Promise<string | null> {
+  try {
+    const res = await fetch('/.sage/state', { cache: 'no-store' })
+    if (res.ok) {
+      const state: unknown = await res.json().catch(() => null)
+      if (isRecord(state) && isRecord(state.knowledgeBases) && Array.isArray(state.knowledgeBases.bases)) {
+        const first = state.knowledgeBases.bases.find(
+          (item): item is { readonly baseId: string } => isRecord(item) && typeof item.baseId === 'string' && item.baseId !== '',
+        )
+        if (first !== undefined) return first.baseId
+      }
+    }
+  } catch {
+    // Fallback to creating a dedicated user knowledge base below.
+  }
+  const created = await createDesktopKnowledgeBase({ kind: 'base-create', name: '会话知识库', scope: 'user', workspaceRefs: [] })
+  return created.ok ? created.baseId : null
+}
+
+function summarizeNoteTitle(text: string, matterRef?: string): string {
+  const firstLine = text.split('\n').map((line) => line.replace(/^#+\s*/u, '').trim()).find((line) => line !== '') ?? ''
+  if (firstLine !== '') return firstLine.slice(0, 60)
+  return matterRef !== undefined && matterRef.trim() !== '' ? `任务结论 · ${matterRef.trim().slice(0, 20)}` : '会话结论'
+}
+
 /** W8-B: the settled reply's action row — copy / feedback / side-chat / more-menu — extracted
  *  so the flat transcript path and the turn-stream path render ONE implementation. Menu-open,
  *  note and feedback-request state stay with the view (the flag toggle writes the same note). */
 export function SessionReplyActions({
   text, matterRef, sessionId, forkTurn,
   flagControls, assistantTurn, assistantFlagged, onToggleAssistantFlag,
-  onSideChatChanged, onOpenSideChat, sideChatLocal, onSuggest,
+  onSideChatChanged, onOpenSideChat, sideChatLocal, onSuggest, onRegenerate, defaultKnowledgeBaseId,
   menuOpen, onMenuOpenChange, note, onNote, feedbackRequestId, onFeedbackRequestId,
 }: {
   readonly text: string
@@ -29,6 +57,8 @@ export function SessionReplyActions({
   readonly onOpenSideChat?: (opener?: HTMLElement) => void
   readonly sideChatLocal?: SideChatLocalController
   readonly onSuggest?: (text: string, forceAppend?: boolean) => void
+  readonly onRegenerate?: () => void
+  readonly defaultKnowledgeBaseId?: string | null
   readonly menuOpen: boolean
   readonly onMenuOpenChange: (open: boolean) => void
   readonly note: string
@@ -87,6 +117,11 @@ export function SessionReplyActions({
             }
           }).finally(() => { sideChatLocal?.update(state => ({ ...state, busyKey: null })) })
         }}><Icon name="fork" size={16} /></button>
+      {onRegenerate === undefined ? null : (
+        <button type="button" className="icon-button" aria-label="重新生成回复" onClick={onRegenerate}>
+          <Icon name="refresh" size={16} /><span className="icon-button-text">重新生成</span>
+        </button>
+      )}
       <div className="reply-more-wrap">
         <button type="button" className="icon-button" aria-label="更多回复操作"
           aria-expanded={menuOpen}
@@ -121,6 +156,38 @@ export function SessionReplyActions({
               if (onSuggest !== undefined) onSuggest(dreamCmd, true)
               onNote('已把这条回复带入知识卡整理草稿。')
             }}>存为知识卡</button>
+            <button type="button" role="menuitem" aria-label="写入知识库条目" onClick={() => {
+              onMenuOpenChange(false)
+              void (async () => {
+                const targetBaseId = defaultKnowledgeBaseId !== undefined && defaultKnowledgeBaseId !== null && defaultKnowledgeBaseId.trim() !== ''
+                  ? defaultKnowledgeBaseId.trim()
+                  : await resolveDefaultKnowledgeBaseId()
+                if (targetBaseId === null) {
+                  onNote(explainRefusal('写入知识库未完成', 'knowledge-store-unavailable'))
+                  return
+                }
+                const out = await createDesktopKnowledgeBase({
+                  kind: 'note-append',
+                  baseId: targetBaseId,
+                  title: summarizeNoteTitle(text, matterRef),
+                  content: text.trim().slice(0, 8000) || '会话回复记录',
+                })
+                onNote(out.ok ? '已写入知识库条目。' : explainRefusal('写入知识库未完成', out.code ?? 'knowledge-store-unavailable'))
+              })()
+            }}>写入知识库条目</button>
+            <button type="button" role="menuitem" aria-label="固定到个人记忆" onClick={() => {
+              onMenuOpenChange(false)
+              const content = text.replace(/\s+/gu, ' ').trim().slice(0, 480)
+              if (content === '') {
+                onNote('回复内容为空，未写入个人记忆。')
+                return
+              }
+              void postMemory({ action: 'item-create', category: 'lessons', content }).then((out) => {
+                onNote(out.state === 'saved' ? '已固定到个人记忆。' : explainRefusal('固定记忆未完成', out.code ?? 'memory-store-unavailable'))
+              }).catch(() => {
+                onNote('固定记忆请求失败，请稍后重试。')
+              })
+            }}>固定到个人记忆</button>
             {onOpenSideChat !== undefined
               ? <button type="button" role="menuitem" aria-label="打开侧聊" onClick={(event) => {
                 const opener = event.currentTarget.closest('.reply-more-wrap')?.querySelector<HTMLElement>('button[aria-label="更多回复操作"]')

@@ -1,3 +1,4 @@
+import { parseActionCostEstimate, type ActionCostEstimate } from '../../../../base/action-cost-estimate.js'
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
 import { identityRefusal } from '../client/client-request.js'
@@ -84,6 +85,7 @@ export type DesktopEditDraftWritebackState =
   | { readonly state: 'refused'; readonly code: string }
   | { readonly state: 'unknown'; readonly code: string }
   | { readonly state: 'written'; readonly receiptRef: string }
+  | { readonly state: 'undone'; readonly receiptRef: string }
 
 /** The controlled draft view. `path` is workspace-relative; the absolute path never crosses. */
 export interface DesktopEditDraft {
@@ -143,7 +145,7 @@ export interface DesktopWritebackCard {
   readonly targetVersion: string
   readonly currentVersion: string | null
   readonly impact: DesktopEditDraftImpact
-  readonly costEstimate: { readonly state: 'unavailable'; readonly note: 'estimate-unavailable' }
+  readonly costEstimate: ActionCostEstimate
   readonly effect: 'not-yet-happened'
 }
 
@@ -218,6 +220,9 @@ function parseWritebackState(value: unknown): DesktopEditDraftWritebackState | n
   }
   if (value.state === 'written') {
     return nonEmpty(value.receiptRef) ? { state: 'written', receiptRef: value.receiptRef } : null
+  }
+  if (value.state === 'undone') {
+    return nonEmpty(value.receiptRef) ? { state: 'undone', receiptRef: value.receiptRef } : null
   }
   return null
 }
@@ -298,8 +303,8 @@ function parseWritebackCard(value: unknown, draftId: string): DesktopWritebackCa
   if (currentVersion === undefined) return null
   const impact = parseImpact(value.impact)
   if (impact === null) return null
-  if (!isRecord(value.costEstimate) || value.costEstimate.state !== 'unavailable'
-    || value.costEstimate.note !== 'estimate-unavailable') return null
+  const costEstimate = parseActionCostEstimate(value.costEstimate)
+  if (costEstimate === null) return null
   if (value.effect !== 'not-yet-happened') return null
   return {
     confirmationId: value.confirmationId,
@@ -309,7 +314,7 @@ function parseWritebackCard(value: unknown, draftId: string): DesktopWritebackCa
     targetVersion: value.targetVersion,
     currentVersion,
     impact,
-    costEstimate: { state: 'unavailable', note: 'estimate-unavailable' },
+    costEstimate,
     effect: 'not-yet-happened',
   }
 }
@@ -510,32 +515,50 @@ export { parseEditDraftSlot }
 
 export type DesktopWritebackOutcome =
   | { readonly kind: 'written'; readonly draftId: string; readonly receiptRef: string }
+  | { readonly kind: 'undone'; readonly draftId: string; readonly receiptRef: string }
   | { readonly kind: 'not-ready'; readonly draftId: string; readonly code: string }
   | { readonly kind: 'refused'; readonly draftId?: string; readonly code: string }
   | { readonly kind: 'unknown'; readonly code?: string }
+
+function parseWritebackResponse(draftId: string, answer: { readonly ok: boolean; readonly status: number; readonly body: unknown }): DesktopWritebackOutcome {
+  const transportRefusal = TRANSPORT_REFUSALS[answer.status]
+  if (transportRefusal !== undefined) return { kind: 'refused', code: transportRefusal }
+  if (!answer.ok || !isRecord(answer.body)) return { kind: 'unknown' }
+  const b = answer.body
+  const idRef = identityRefusal(b)
+  if (idRef !== null) return { kind: 'refused', code: idRef }
+  if (b.state === 'written' && typeof b.receiptRef === 'string' && b.receiptRef !== '') {
+    return { kind: 'written', draftId, receiptRef: b.receiptRef }
+  }
+  if (b.state === 'undone' && typeof b.receiptRef === 'string' && b.receiptRef !== '') {
+    return { kind: 'undone', draftId, receiptRef: b.receiptRef }
+  }
+  if (b.state === 'not-ready') {
+    return { kind: 'not-ready', draftId, code: typeof b.code === 'string' ? b.code : 'writeback-unavailable' }
+  }
+  if (b.state === 'refused') {
+    return { kind: 'refused', draftId, code: typeof b.code === 'string' ? b.code : UNRECOGNISED }
+  }
+  return { kind: 'unknown', ...(typeof b.code === 'string' ? { code: b.code } : {}) }
+}
 
 export async function writebackDesktopEditDraft(draftId: string, confirmationId: string): Promise<DesktopWritebackOutcome> {
   if (!boundedRef(draftId) || !boundedRef(confirmationId)) return { kind: 'refused', code: 'invalid-edit-draft-request' }
   const body = JSON.stringify({ draftId, confirmationId })
   if (utf8Length(body) > MAX_ACTION_BYTES) return { kind: 'refused', code: 'request-too-large' }
   try {
-    const answer = await post(PATHS.writeback, body)
-    const transportRefusal = TRANSPORT_REFUSALS[answer.status]
-    if (transportRefusal !== undefined) return { kind: 'refused', code: transportRefusal }
-    if (!answer.ok || !isRecord(answer.body)) return { kind: 'unknown' }
-    const b = answer.body
-    const idRef = identityRefusal(b)
-    if (idRef !== null) return { kind: 'refused', code: idRef }
-    if (b.state === 'written' && typeof b.receiptRef === 'string' && b.receiptRef !== '') {
-      return { kind: 'written', draftId, receiptRef: b.receiptRef }
-    }
-    if (b.state === 'not-ready') {
-      return { kind: 'not-ready', draftId, code: typeof b.code === 'string' ? b.code : 'writeback-unavailable' }
-    }
-    if (b.state === 'refused') {
-      return { kind: 'refused', draftId, code: typeof b.code === 'string' ? b.code : UNRECOGNISED }
-    }
-    return { kind: 'unknown', ...(typeof b.code === 'string' ? { code: b.code } : {}) }
+    return parseWritebackResponse(draftId, await post(PATHS.writeback, body))
+  } catch {
+    return { kind: 'unknown' }
+  }
+}
+
+export async function undoDesktopEditDraftWriteback(draftId: string): Promise<DesktopWritebackOutcome> {
+  if (!boundedRef(draftId)) return { kind: 'refused', code: 'invalid-edit-draft-request' }
+  const body = JSON.stringify({ draftId, action: 'undo' })
+  if (utf8Length(body) > MAX_ACTION_BYTES) return { kind: 'refused', code: 'request-too-large' }
+  try {
+    return parseWritebackResponse(draftId, await post(PATHS.writeback, body))
   } catch {
     return { kind: 'unknown' }
   }

@@ -71,7 +71,13 @@ export interface EditDraftsDeps {
   /** The only write path. Production leaves it unwired (the base exposes reads and one opaque
    *  version token, no write verb), so a confirmed writeback answers not-ready there. Read at
    *  call time so the port's presence is a per-dispatch fact, never burned into the store. */
-  readonly executeWriteback?: (request: EditDraftWritebackRequest) => Promise<EditDraftWritebackAnswer>
+  readonly executeWriteback?: (request: EditDraftWritebackRequest, meta?: { readonly draftId?: string }) => Promise<EditDraftWritebackAnswer>
+  readonly undoWriteback?: (request: {
+    readonly draftId: string
+    readonly matterRef: string
+    readonly path: string
+    readonly absolutePath: string
+  }) => Promise<EditDraftWritebackAnswer>
 }
 
 /**
@@ -110,7 +116,7 @@ export interface EditDraftsStore {
   readonly update: (request: { readonly draftId: string, readonly proposedText: string, readonly caller?: DraftCallerScope }) => EditDraftUpdateOutcome
   readonly diff: (request: { readonly draftId: string, readonly caller?: DraftCallerScope }) => Promise<EditDraftDiffOutcome>
   readonly prepareWriteback: (request: { readonly draftId: string, readonly caller?: DraftCallerScope }) => Promise<EditDraftPrepareWritebackOutcome>
-  readonly writeback: (request: { readonly draftId: string, readonly confirmationId?: string, readonly caller?: DraftCallerScope }) => Promise<EditDraftWritebackOutcome>
+  readonly writeback: (request: { readonly draftId: string, readonly confirmationId?: string, readonly action?: 'undo', readonly caller?: DraftCallerScope }) => Promise<EditDraftWritebackOutcome>
 }
 
 interface EditDraftRecord {
@@ -460,7 +466,7 @@ export function createEditDrafts(callBridge: BridgeCaller, deps: EditDraftsDeps)
         targetVersion: record.basedVersion,
         currentVersion: stat.version,
         impact: impactOf(record),
-        costEstimate: { state: 'unavailable', note: 'estimate-unavailable' },
+        costEstimate: stored.costEstimate,
         effect: 'not-yet-happened',
       }
       record.confirmationId = stored.confirmationId
@@ -481,6 +487,35 @@ export function createEditDrafts(callBridge: BridgeCaller, deps: EditDraftsDeps)
         return { state: 'refused', draftId: request.draftId, code: 'draft-not-found' }
       }
       const record = records[index]!
+      if (request.action === 'undo') {
+        if (record.writeback.state !== 'written') {
+          return { state: 'refused', draftId: request.draftId, code: 'writeback-undo-not-written' }
+        }
+        const undo = deps.undoWriteback
+        if (undo === undefined) {
+          return { state: 'not-ready', draftId: request.draftId, code: 'writeback-unavailable' }
+        }
+        let undoAnswer: EditDraftWritebackAnswer | { readonly failed: true }
+        try {
+          undoAnswer = await undo({
+            draftId: record.draftId,
+            matterRef: record.matterRef,
+            path: record.path,
+            absolutePath: record.absolutePath,
+          })
+        } catch {
+          undoAnswer = { failed: true }
+        }
+        if ('receiptRef' in undoAnswer) {
+          record.writeback = { state: 'undone', receiptRef: undoAnswer.receiptRef }
+          persist()
+          return { state: 'undone', draftId: record.draftId, receiptRef: undoAnswer.receiptRef }
+        }
+        if ('denied' in undoAnswer) {
+          return { state: 'refused', draftId: request.draftId, code: undoAnswer.denied }
+        }
+        return { state: 'unknown', draftId: request.draftId, code: 'outcome' in undoAnswer ? undoAnswer.code : 'writeback-executor-failed' }
+      }
       const stat = await statOf(record.workspaceRoot, record.path)
       if (!stat.ok) {
         record.sourceState = 'not-readable'
@@ -517,7 +552,7 @@ export function createEditDrafts(callBridge: BridgeCaller, deps: EditDraftsDeps)
           absolutePath: record.absolutePath,
           targetVersion: record.basedVersion,
           proposedText: record.proposedText,
-        })
+        }, { draftId: record.draftId })
       } catch {
         // A throwing executor says nothing about what landed: unknown, never failed.
         answer = { failed: true }

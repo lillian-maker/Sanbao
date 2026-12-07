@@ -1230,11 +1230,18 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     // R13: device-local reads over the artifact store's one confirmed version per card. A missing
     // or over-long identifier is a grammar error; the store decides the named unavailable.
     if (request.method !== 'GET') return transportDenial(405, { allow: 'GET' })
+    if (url.pathname === SAGE_ARTIFACTS_VERSIONS_PATH && url.searchParams.get('scope') === 'all') {
+      return deps.providers.artifactVersions({ scope: 'all' })
+    }
     const artifactId = url.searchParams.get('artifactId')
     if (artifactId === null || artifactId === '' || artifactId.length > 256) {
       return serviceJson({ code: 'invalid-artifact-version-read', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
-    if (url.pathname === SAGE_ARTIFACTS_VERSIONS_PATH) return deps.providers.artifactVersions({ artifactId })
+    if (url.pathname === SAGE_ARTIFACTS_VERSIONS_PATH) {
+      return url.searchParams.get('download') === '1'
+        ? deps.providers.artifactVersions({ artifactId, download: true })
+        : deps.providers.artifactVersions({ artifactId })
+    }
     const fromVersion = url.searchParams.get('from')
     const toVersion = url.searchParams.get('to')
     if (fromVersion === null || fromVersion === '' || fromVersion.length > 256
@@ -1343,7 +1350,7 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
       )
     }
     if (url.pathname === SAGE_EDIT_DRAFTS_PREPARE_WRITEBACK_PATH) return deps.providers.prepareEditDraftWriteback(parsed as { draftId: string })
-    return deps.providers.writebackEditDraft(parsed as { draftId: string, confirmationId?: string })
+    return deps.providers.writebackEditDraft(parsed as { draftId: string, confirmationId?: string, action?: 'undo' })
   }
 
   if (url.pathname === SAGE_MATTER_ADMIN_PATH) {
@@ -1470,7 +1477,7 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
         () => serviceJson({ state: 'refused', code: 'file-reference-unavailable', reference: null }, 200),
       )
     }
-    const use = parsed as { referenceId: string }
+    const use = parsed as { referenceId: string, offset?: number, limit?: number }
     return runProjectionRead(
       deps,
       'workspace.files.use-reference',
@@ -3321,15 +3328,23 @@ function parseDraftRequest(body: string, pathname: string): unknown {
 }
 
 /** `{ workspaceRoot, path, includeDirectories? }` for candidates, `{ workspaceRoot, path }` for reference, `{ referenceId }` for use. */
-function parseFileRequest(body: string, use: boolean, allowIncludeDirs: boolean = false): { readonly workspaceRoot: string, readonly path: string, readonly includeDirectories?: boolean } | { readonly referenceId: string } | undefined {
+function parseFileRequest(body: string, use: boolean, allowIncludeDirs: boolean = false): { readonly workspaceRoot: string, readonly path: string, readonly includeDirectories?: boolean } | { readonly referenceId: string, readonly offset?: number, readonly limit?: number } | undefined {
   let value: unknown
   try { value = JSON.parse(body) } catch { return undefined }
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
   const record = value as Record<string, unknown>
   const bounded = (candidate: unknown, max: number): candidate is string => typeof candidate === 'string' && candidate !== '' && candidate.length <= max
   if (use) {
-    if (Object.keys(record).length !== 1 || !bounded(record.referenceId, 256)) return undefined
-    return { referenceId: record.referenceId }
+    const keys = Object.keys(record)
+    if (!keys.every((key) => ['referenceId', 'offset', 'limit'].includes(key))) return undefined
+    if (!bounded(record.referenceId, 256)) return undefined
+    if (record.offset !== undefined && (!Number.isSafeInteger(record.offset) || (record.offset as number) < 1 || (record.offset as number) > 1_000_000)) return undefined
+    if (record.limit !== undefined && (!Number.isSafeInteger(record.limit) || (record.limit as number) < 1 || (record.limit as number) > 400)) return undefined
+    return {
+      referenceId: record.referenceId,
+      ...(record.offset === undefined ? {} : { offset: record.offset as number }),
+      ...(record.limit === undefined ? {} : { limit: record.limit as number }),
+    }
   }
   const keys = Object.keys(record)
   if (!keys.includes('workspaceRoot') || !keys.includes('path')) return undefined
@@ -3451,6 +3466,9 @@ function parseEditDraftRequest(body: string, pathname: string): unknown {
   if (pathname.endsWith('/writeback')) {
     if (typeof record.draftId !== 'string' || record.draftId === '' || record.draftId.length > 256) return undefined
     if (keys.length === 1) return { draftId: record.draftId }
+    if (keys.length === 2 && keys.includes('action') && record.action === 'undo') {
+      return { draftId: record.draftId, action: 'undo' }
+    }
     if (keys.length === 2 && keys.includes('confirmationId')
       && typeof record.confirmationId === 'string' && record.confirmationId !== '' && record.confirmationId.length <= 256) {
       return { draftId: record.draftId, confirmationId: record.confirmationId }
