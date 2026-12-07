@@ -40,7 +40,7 @@ export interface SessionStreamBuffer {
   start(matterRef: string): void
   pushText(delta: string): void
   pushReasoning(delta: string, blockIndex: number): void
-  enterSettling(onTimeout?: () => void): boolean
+  enterSettling(onTimeout?: () => void, onStale?: (retained: SessionStreamBufferSnapshot) => void): boolean
   reconcileDurable(input: ReconcileDurableInput): void
   clear(nextPhase?: 'idle' | 'durable'): void
   dispose(): void
@@ -81,6 +81,7 @@ export function createSessionStreamBuffer(options: SessionStreamBufferOptions): 
   let rafId: number | null = null
   let settleTimerId: ReturnType<typeof setTimeout> | null = null
   let settleTimeoutCallback: (() => void) | undefined
+  let settleStaleCallback: ((retained: SessionStreamBufferSnapshot) => void) | undefined
   let disposed = false
 
   const emit = (next: SessionStreamBufferSnapshot) => {
@@ -101,6 +102,7 @@ export function createSessionStreamBuffer(options: SessionStreamBufferOptions): 
       settleTimerId = null
     }
     settleTimeoutCallback = undefined
+    settleStaleCallback = undefined
   }
 
   const mergePending = (nextPhaseOverride?: StreamRenderPhase): SessionStreamBufferSnapshot | null => {
@@ -194,10 +196,11 @@ export function createSessionStreamBuffer(options: SessionStreamBufferOptions): 
       scheduleFrame()
     },
 
-    enterSettling(onTimeout?: () => void): boolean {
+    enterSettling(onTimeout?: () => void, onStale?: (retained: SessionStreamBufferSnapshot) => void): boolean {
       if (disposed) return false
       if (current.phase === 'idle' || current.phase === 'durable') return false
       if (onTimeout !== undefined) settleTimeoutCallback = onTimeout
+      if (onStale !== undefined) settleStaleCallback = onStale
       if (current.phase === 'settling') return true
       cancelArmedFrame()
       const flushed = mergePending('settling') ?? { ...current, phase: 'settling' as const }
@@ -210,8 +213,14 @@ export function createSessionStreamBuffer(options: SessionStreamBufferOptions): 
       if (settleTimerId === null) {
         settleTimerId = setTimer(() => {
           const callback = settleTimeoutCallback
+          const staleCallback = settleStaleCallback
+          const retained = current
           settleTimerId = null
           settleTimeoutCallback = undefined
+          settleStaleCallback = undefined
+          if ((retained.text !== null && retained.text !== '') || retained.reasoning.length > 0) {
+            staleCallback?.(retained)
+          }
           clear('idle')
           callback?.()
         }, settlingTimeoutMs)

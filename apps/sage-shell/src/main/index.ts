@@ -86,7 +86,7 @@ import type { MatterLinkAdmissionPorts } from './matter/matter-link-admission.js
 import { classifyDiagnostics, classifyPlugins, classifyVisibility } from './settings/sage-readout.js'
 import { readWorkspaceList } from './workspace/workspace-list.js'
 import { resolveSageElectronPaths } from './runtime/runtime.js'
-import { activateSafeModeFallback, bindMainQuitLifecycle, bindMainWindowResilience, canOfferSafeMode, classifyQuitMatter, createDiagnosticsWiring, initMainObservability, prepareResilientHostRuntime, recordBootAttempt, refuseDuplicateRootLaunch, schedulePostBootV8Compaction, wrapStateResponseWithEtag, writeMainBootLog, type QuitActivity } from './main-boot-resilience.js'
+import { activateSafeModeFallback, bindMainQuitLifecycle, bindMainWindowGeometry, bindMainWindowResilience, canOfferSafeMode, classifyQuitMatter, createDiagnosticsWiring, initMainObservability, prepareResilientHostRuntime, recordBootAttempt, refuseDuplicateRootLaunch, schedulePostBootV8Compaction, wrapStateResponseWithEtag, writeMainBootLog, type QuitActivity } from './main-boot-resilience.js'
 import { routeSchemeRequest } from './route.js'
 import { FramePolicy } from './shell/frame-policy.js'
 import { verifySageServiceCaller } from './appservice-binding.js'
@@ -1508,6 +1508,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   })
 
   const window = createSageWindow(framePolicy)
+  bindMainWindowGeometry(window, paths)
   sageWindow = window
   sagePrimaryWindow = window
   await loadTrustedUrl(window, framePolicy, `${SCHEME}://app/index.html`)

@@ -40,6 +40,8 @@ import type { DesktopTerminalRead } from './terminal.js'
 import type { DesktopAttachmentStatus } from '../composer/attachments.js'
 import type { SessionStreamReasoningBlock } from './session-transport.js'
 import type { StreamRenderPhase } from './session-stream-buffer.js'
+import type { PendingSendEcho, SettlingStaleSnapshot } from './session-controller.js'
+import { consumeUiChromeRecoveryField, writeUiChromeRecoveryBag } from './session-window-bag.js'
 import type { DesktopObserveOutcome } from './run-log.js'
 import type { SessionControlResult } from './session-controls.js'
 import type { DesktopSessionEditRecord } from './session-edits.js'
@@ -67,6 +69,8 @@ export interface DesktopSessionViewProps {
   readonly streaming?: string | null
   readonly streamPhase?: StreamRenderPhase
   readonly streamingReasoning?: readonly SessionStreamReasoningBlock[]
+  readonly pendingSend?: PendingSendEcho | null
+  readonly settlingStale?: SettlingStaleSnapshot | null
   readonly turnProcess?: DesktopTurnProcess
   readonly approvals?: DesktopApprovals | null
   readonly clarifications?: DesktopClarifications | null
@@ -139,7 +143,7 @@ export { TerminalSection, JobsSection, SideChatsSection, SessionArchiveSection, 
 const MODEL_SETTINGS_FAILURE_KINDS: ReadonlySet<string> = new Set(['quota', 'throttled', 'credential', 'license', 'model-unavailable'])
 
 export function DesktopSessionView({
-  title, execution, lastTurnEnd, paused, streamBroken, messages, turns, messageEditableRefs, sessionEdits, messageFlags, onMessageFlagsChanged, replyError, lastCommand = null, streaming = null, streamPhase = 'idle', streamingReasoning = [],
+  title, execution, lastTurnEnd, paused, streamBroken, messages, turns, messageEditableRefs, sessionEdits, messageFlags, onMessageFlagsChanged, replyError, lastCommand = null, streaming = null, streamPhase = 'idle', streamingReasoning = [], pendingSend = null, settlingStale = null,
   turnProcess, artifacts, acceptance, onAcceptanceChanged, attachments, participants, companionBrowserEnabled, workspace, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow,
   approvals = null, clarifications = null, modelQueue = null, pending = [], queue = { state: 'read', occurrences: [], reason: null },
   terminal = null, jobs = null, toolResults = null, plans = null, onPlansChanged, sideChats = null, matterRef, sessionId = null, agentPreset = null, onSideChatChanged, reviews, onReviewsChanged, onTitleCommit,
@@ -148,7 +152,19 @@ export function DesktopSessionView({
   onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onRetryTurn, onConfigureModels, onOpenOrchestration,
   dockInComposer = false, localTokenWarning = null, suggestions, promptSuggestionsEnabled, openRailOrchestrationTick = 0, currentDraft,
 }: DesktopSessionViewProps): ReactNode {
-  const [railClosed, setRailClosed] = useState(true)
+  const [railClosed, setRailClosed] = useState(() => consumeUiChromeRecoveryField('rightRailClosed') ?? true)
+  const railClosedRef = useRef(railClosed)
+  railClosedRef.current = railClosed
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const flushRail = () => writeUiChromeRecoveryBag({ rightRailClosed: railClosedRef.current })
+    window.addEventListener('pagehide', flushRail)
+    window.addEventListener('beforeunload', flushRail)
+    return () => {
+      window.removeEventListener('pagehide', flushRail)
+      window.removeEventListener('beforeunload', flushRail)
+    }
+  }, [])
   const [sideChatDrawerOpen, setSideChatDrawerOpen] = useState(false)
   const [sideChatOpenTick, setSideChatOpenTick] = useState(0)
   const sideChatLocal = useSideChatLocalState(matterRef)
@@ -276,7 +292,7 @@ export function DesktopSessionView({
   }, [replyMenuOpen])
 
   const assistantTurn = turnProcess?.turn ?? null
-  const { flagControls, assistantFlagged, userFlagProps, userFlagPropsForRef, toggleAssistantFlag } = useSessionMessageFlags({
+  const { flagControls, assistantFlagged, assistantFlagPending, userFlagProps, userFlagPropsForRef, toggleAssistantFlag } = useSessionMessageFlags({
     messageFlags, messageEditableRefs, assistantTurn, onChanged: onMessageFlagsChanged, onNote: setReplyNote,
   })
 
@@ -615,6 +631,7 @@ export function DesktopSessionView({
           flagControls={flagControls}
           assistantTurn={assistantTurn}
           assistantFlagged={assistantFlagged}
+          assistantFlagPending={assistantFlagPending}
           onToggleAssistantFlag={toggleAssistantFlag}
           execution={execution}
           lastTurnEnd={lastTurnEnd}
@@ -622,6 +639,8 @@ export function DesktopSessionView({
           streaming={streaming}
           streamingReasoning={streamingReasoning}
           streamPhase={streamPhase}
+          pendingSend={pendingSend}
+          settlingStale={settlingStale}
           approvals={approvals}
           clarifications={clarifications}
           pending={pending}

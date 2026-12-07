@@ -73,6 +73,18 @@ const SHELL_RUNTIME_LABEL: Record<SageRuntimeStatus, string> = {
   ready: '已连接', recovering: '恢复中', unavailable: '未连接',
 }
 
+export type DesktopShellGate = 'login' | 'onboarding' | 'shell'
+
+export function deriveDesktopShellGate(input: {
+  readonly accountRead: DesktopBootstrapRead | { readonly kind: 'loading' }
+  readonly trialEntry: boolean
+  readonly onboardingGate: 'loading' | 'show' | 'hide'
+}): DesktopShellGate {
+  if (input.accountRead.kind === 'read' && input.accountRead.state.auth === 'signed-out' && !input.trialEntry) return 'login'
+  if (input.onboardingGate === 'show') return 'onboarding'
+  return 'shell'
+}
+
 // Sanbao b861d04: ProductPages.tsx:31–36,73–75 and Controls.tsx:199–234.
 // Keep the research desktop's structure, not its routes, fixtures or optimistic send/clear behavior.
 import type { Page } from './desktop-home-content.js'
@@ -99,7 +111,7 @@ export function DesktopPage({
   const [settingsController] = useState(() => createSettingsController())
   // P04: the extensions store controller behind the installed-plugins tab.
   const [extensionsController] = useState(() => createExtensionsController())
-  const { state, session, draft, changeDraft, notice, setNotice, busy, uncertain, streamingText, streamingReasoning, streamPhase, refreshNow, retry, withdraw, actOnSession } = useDesktopSession(readState)
+  const { state, session, draft, changeDraft, notice, setNotice, busy, uncertain, online, staleOffline, pendingSend, settlingStale, streamingText, streamingReasoning, streamPhase, refreshNow, retry, withdraw, actOnSession } = useDesktopSession(readState)
   const sessionRailShortcutRef = useRef(false)
   // ADR-0300: one action path for the artifact rail — the route answers, then the projection
   // is re-read; a refusal leaves the surface as-is (the card state still tells the truth).
@@ -255,6 +267,10 @@ export function DesktopPage({
   // pre-save poll cannot re-open the wizard after the user completed it.
   const [onboardingGate, setOnboardingGate] = useState<'loading' | 'show' | 'hide'>('loading')
   const [onboardingFinished, setOnboardingFinished] = useState(false)
+  const shellGate = deriveDesktopShellGate({ accountRead, trialEntry, onboardingGate })
+  const shellGateRef = useRef<DesktopShellGate>(shellGate)
+  shellGateRef.current = shellGate
+  useEffect(() => { if (shellGate !== 'shell') setSearchOpen(false) }, [shellGate])
   useEffect(() => {
     if (onboardingFinished || state.kind !== 'read') return
     const slot = state.onboarding
@@ -328,6 +344,7 @@ export function DesktopPage({
         setSettingsInitialPane('shortcuts')
         setPage('账号与设置')
       } else if (ev.key.toLowerCase() === 'k') {
+        if (shellGateRef.current !== 'shell') return
         ev.preventDefault()
         setSearchOpen(true)
       } else if (ev.key === ',') {
@@ -559,21 +576,17 @@ export function DesktopPage({
     settings: settingsController,
     onConfigureModels: () => navigate('账号与设置', 'models'),
   })
-  // S001: the signed-out front door replaces the whole shell — the Figma frame has no sidebar.
-  // 'loading' and 'unavailable' bootstrap reads keep the shell: a failed account read must not
-  // masquerade as signed-out and trap the user on a login page.
-  if (accountRead.kind === 'read' && accountRead.state.auth === 'signed-out' && !trialEntry) {
+  if (shellGate === 'login') {
     return <DesktopLocaleProvider locale={locale}><LoginPage busy={accountBusy || loginConverging} notice={notice}
       onLogin={() => { void actOnAccount('login') }}
       onTrial={() => setTrialEntry(true)} /></DesktopLocaleProvider>
   }
-  // S002: first-run guide after entry (login or trial); 'loading' keeps the shell, only a
-  // confirmed incomplete read swaps in the wizard.
-  if (onboardingGate === 'show') {
+  if (shellGate === 'onboarding') {
     return <DesktopLocaleProvider locale={locale}><OnboardingPage controller={settingsController} preferences={preferencesController} credential={credentialController}
       onFinished={() => { setOnboardingFinished(true); setOnboardingGate('hide') }} onConfigureModels={() => navigate('账号与设置', 'models')} /></DesktopLocaleProvider>
   }
-  return <DesktopLocaleProvider locale={locale}><div className="sage-desktop product-window" data-desktop-read={state.kind} data-content-width={prefVals?.contentWidth ?? 'standard'} data-font-style={prefVals?.fontStyle ?? 'sans'} data-terminal-theme={prefVals?.terminalTheme ?? 'follow'} data-icon-appearance={prefVals?.iconAppearance ?? 'system'} data-file-icons={prefVals?.fileIcons ?? 'product'} data-sage-language={prefVals?.language ?? 'zh'}>
+  const readOnlyOffline = !online || staleOffline
+  return <DesktopLocaleProvider locale={locale}><div className="sage-desktop product-window" data-desktop-read={state.kind} data-network-online={online ? 'true' : 'false'} data-stale-offline={staleOffline ? 'true' : undefined} data-content-width={prefVals?.contentWidth ?? 'standard'} data-font-style={prefVals?.fontStyle ?? 'sans'} data-terminal-theme={prefVals?.terminalTheme ?? 'follow'} data-icon-appearance={prefVals?.iconAppearance ?? 'system'} data-file-icons={prefVals?.fileIcons ?? 'product'} data-sage-language={prefVals?.language ?? 'zh'}>
     <Sidebar page={page} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} searchTrigger={searchTrigger} {...(boundWorkspace.bound ? { workspaceId: boundWorkspace.workspaceId } : {})} {...(boundWorkspaceTitle === undefined ? {} : { workspaceTitle: boundWorkspaceTitle })} {...(state.kind === 'read' && state.monitor !== undefined ? { monitor: state.monitor } : {})} {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})} onOpenUsage={() => navigate('用量与账单')} {...(state.kind === 'read' && state.matterList?.state === 'read' ? { inboxCount: state.matterList.counts.action, inProgressCount: state.matterList.counts.inProgress } : {})} attention={attention} onSelectAttention={onSelectAttention} {...(sidebarGroups === undefined ? {} : { matterGroups: sidebarGroups })} {...(sidebarOpenMatter === undefined ? {} : { onOpenMatter: sidebarOpenMatter })} onOpenWorkspace={(workspaceId) => { setSelectedWorkspaceId(workspaceId); setSearchOpen(false); setPage('工作区') }}
       onWorkspaceMutate={async (request) => { const outcome = await mutateDesktopWorkspace(request); if (outcome.state === 'settled') refreshNow(); return outcome }}
       onNewInWorkspace={(_wsKey, label) => { setComposeNew(true); setNotice(`已定位工作区「${label}」，输入目标后即可开始。`); setPage('新任务') }}
@@ -584,7 +597,16 @@ export function DesktopPage({
             centre is not a navigation destination. It stays visible on every page so a pending
             item is never hidden behind whichever page happens to be open. */}
         <div className="shell-topline">
-          {state.kind === 'read'
+          {readOnlyOffline
+            ? <button type="button" className="shell-status" data-runtime="unavailable" data-stale-offline="true"
+                aria-label={!online ? '运行状态：离线只读' : '运行状态：连接中断（只读快照）'}
+                title="已保留上次同步的只读快照，点击重试恢复连接"
+                disabled={busy}
+                onClick={retry}>
+                <span className="shell-status-dot" aria-hidden="true" />
+                {!online ? '离线只读' : '连接中断（只读）'}
+              </button>
+            : state.kind === 'read'
             ? <button type="button" className="shell-status" data-runtime={state.runtime.status}
                 aria-label={`运行状态：${SHELL_RUNTIME_LABEL[state.runtime.status]}`}
                 title={state.runtime.message}
@@ -637,7 +659,7 @@ export function DesktopPage({
               onMessageFlagsChanged={() => refreshNow()}
               {...(session.replyError === undefined ? {} : { replyError: session.replyError })}
               {...(session.lastCommand === null ? {} : { lastCommand: session.lastCommand })}
-              streaming={streamingText} streamPhase={streamPhase} streamingReasoning={streamingReasoning} dockInComposer={true} openRailOrchestrationTick={openRailOrchestrationTick} currentDraft={draft} localTokenWarning={state.kind === 'read' ? tokenLimitHintOf(state.localTokenLimits) : null} {...((r) => r.kind === 'read' ? { promptSuggestionsEnabled: r.value.general.promptSuggestions !== false } : {})(settingsController.snapshot().read)}
+              streaming={streamingText} streamPhase={streamPhase} streamingReasoning={streamingReasoning} pendingSend={pendingSend} settlingStale={settlingStale} dockInComposer={true} openRailOrchestrationTick={openRailOrchestrationTick} currentDraft={draft} localTokenWarning={state.kind === 'read' ? tokenLimitHintOf(state.localTokenLimits) : null} {...((r) => r.kind === 'read' ? { promptSuggestionsEnabled: r.value.general.promptSuggestions !== false } : {})(settingsController.snapshot().read)}
               turnProcess={session.turnProcess}
               approvals={session.approvals}
               clarifications={session.clarifications}

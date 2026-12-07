@@ -29,6 +29,7 @@ import type { SideChatLocalController } from './side-chat-local-state.js'
 import { SessionReplyActions } from './session-reply-actions.js'
 import { followTargetScrollTop } from './session-scroll.js'
 import type { StreamRenderPhase } from './session-stream-buffer.js'
+import type { PendingSendEcho, SettlingStaleSnapshot } from './session-controller.js'
 import type { SessionStreamReasoningBlock } from './session-transport.js'
 import type { DesktopTurnStream } from './session-turns.js'
 import type {
@@ -113,11 +114,12 @@ export interface SessionMainColumnProps {
   readonly nodes: readonly ConversationNode[]
   readonly messages: readonly { readonly role: 'user' | 'assistant'; readonly text: string; readonly at?: string | null }[]
   readonly sessionEdits?: readonly DesktopSessionEditRecord[]
-  readonly userFlagProps: (index: number) => { readonly flagged?: boolean; readonly onToggleFlag?: () => Promise<string> }
-  readonly userFlagPropsForRef: (ref: string | null) => { readonly flagged?: boolean; readonly onToggleFlag?: () => Promise<string> }
+  readonly userFlagProps: (index: number) => { readonly flagged?: boolean; readonly flagPending?: boolean; readonly onToggleFlag?: () => Promise<string> }
+  readonly userFlagPropsForRef: (ref: string | null) => { readonly flagged?: boolean; readonly flagPending?: boolean; readonly onToggleFlag?: () => Promise<string> }
   readonly flagControls: boolean
   readonly assistantTurn: number | null
   readonly assistantFlagged: boolean
+  readonly assistantFlagPending?: boolean
   readonly onToggleAssistantFlag: () => void
   readonly execution: 'idle' | 'executing'
   readonly lastTurnEnd: string | null
@@ -125,6 +127,8 @@ export interface SessionMainColumnProps {
   readonly streaming: string | null
   readonly streamingReasoning: readonly SessionStreamReasoningBlock[]
   readonly streamPhase: StreamRenderPhase
+  readonly pendingSend?: PendingSendEcho | null
+  readonly settlingStale?: SettlingStaleSnapshot | null
   readonly approvals: DesktopApprovals | null
   readonly clarifications: DesktopClarifications | null
   readonly pending: readonly DesktopPendingItem[]
@@ -183,6 +187,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     flagControls,
     assistantTurn,
     assistantFlagged,
+    assistantFlagPending = false,
     onToggleAssistantFlag,
     execution,
     lastTurnEnd,
@@ -190,6 +195,8 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     streaming,
     streamingReasoning,
     streamPhase,
+    pendingSend = null,
+    settlingStale = null,
     approvals,
     clarifications,
     pending,
@@ -261,7 +268,9 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
   }
 
   const hasLiveStream = streamingReasoning.length > 0 || (streaming !== null && streaming !== '')
-  const showEmptyState = turns.length === 0 && messages.length === 0 && !hasLiveStream && lastTurnEnd !== 'error'
+  const hasSettlingStale = !hasLiveStream && settlingStale !== null && (matterRef === undefined || settlingStale.matterRef === matterRef)
+  const hasPendingSend = pendingSend !== null && (matterRef === undefined || pendingSend.matterRef === matterRef)
+  const showEmptyState = turns.length === 0 && messages.length === 0 && !hasLiveStream && !hasSettlingStale && !hasPendingSend && lastTurnEnd !== 'error'
   const emptySetup = showEmptyState ? buildEmptyTemplates(agentPreset) : { expertLabel: null, templates: [] }
   const isMgtAdvisor = isMgtAdvisoryRef(agentPreset)
   const activePresetKey = agentPreset?.trim().toLowerCase() ?? ''
@@ -293,7 +302,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
       <div className="assistant-heading">
         {activeExpertRecord === undefined ? null : <ExpertPortrait expertId={activeExpertRecord.id} alias={activeExpertRecord.alias} fallbackUrl={activeExpertRecord.avatar} size={20} />}
         <strong>Sage</strong>
-        {flagged ? <MessageFlagBadge /> : null}
+        {flagged ? <MessageFlagBadge pending={assistantFlagPending} /> : null}
         {showAdvisorNote
           ? <span className="sage-tone-badge" data-tone="brand" data-mgt-advisory="true">
             {DESKTOP_COPY.experts.mgtAdvisoryBadge}
@@ -447,8 +456,43 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
             : null}
         </div>
         : null}
+      {hasSettlingStale
+        ? <div className="assistant-message streaming-message sage-chat-answer"
+          aria-label="正在同步回复"
+          data-stream-matter={matterRef ?? ''}
+          data-stream-phase="settling-stale"
+          data-executing="false">
+          <div className="assistant-heading">
+            {activeExpertRecord === undefined ? null : <ExpertPortrait expertId={activeExpertRecord.id} alias={activeExpertRecord.alias} fallbackUrl={activeExpertRecord.avatar} size={20} />}
+            <strong>Sage</strong>
+            <span className="sage-tone-badge" data-tone="muted">同步中</span>
+          </div>
+          {settlingStale.reasoning.map((block) => <ReasoningDisclosure
+            key={block.index} block={block}
+            expanded={expandedReasoningIndices.has(block.index)}
+            onToggle={() => toggleReasoningBlock(block.index)}
+            running={false} />)}
+          {settlingStale.text !== ''
+            ? <div className="reply-body">
+              <MarkdownText text={settlingStale.text} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} />
+            </div>
+            : null}
+          <div className="settling-stale-bar" role="status" aria-live="polite">
+            <span>回复已收到，正在同步至本机记录…</span>
+            {onVerifyQueue !== undefined
+              ? <button type="button" className="text-button" onClick={onVerifyQueue}>重新同步</button>
+              : null}
+          </div>
+        </div>
+        : null}
     </div>
     <div className="conversation-tail">
+      {hasPendingSend
+        ? <div className="user-message pending-send-echo" data-pending-send="true" data-client-request-id={pendingSend.clientRequestId} role="status" aria-live="polite">
+          <span>{pendingSend.text}</span>
+          <small className="pending-send-badge">发送中（待服务确认）</small>
+        </div>
+        : null}
       {renderTailApprovals
         ? <ApprovalsSection
           approvals={approvals.state === 'read' ? { ...approvals, pending: [], receipts: [] } : approvals}

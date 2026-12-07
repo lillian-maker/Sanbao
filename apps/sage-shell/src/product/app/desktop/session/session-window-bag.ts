@@ -111,3 +111,81 @@ export function writeLocalJsonMap<T>(kind: 'observed' | 'shortcuts', map: Readon
   }
   flushToWindowName()
 }
+
+const DRAFT_RECOVERY_KEY = 'sageDraftRecovery'
+const UI_CHROME_RECOVERY_KEY = 'sageUiChromeRecovery'
+const MAX_RECOVERY_DRAFTS = 20
+const MAX_RECOVERY_DRAFT_CHARS = 16_384
+
+export interface PersistedUiChromeState {
+  readonly sidebarCollapsed?: boolean
+  readonly rightRailClosed?: boolean
+  readonly expandedSidebarGroups?: readonly string[]
+}
+
+/**
+ * UX-W3-1: flush per-matter draft text on pagehide/beforeunload so a window reload or crash
+ * recovery never drops in-progress edits. Consumed once on restore so stale drafts cannot leak
+ * across clean resets. Zero localStorage usage.
+ */
+export function writeDraftRecoveryBag(drafts: ReadonlyMap<string, string>): void {
+  const entries: Record<string, string> = {}
+  let count = 0
+  for (const [key, text] of drafts.entries()) {
+    if (key === '' || text === '') continue
+    if (count >= MAX_RECOVERY_DRAFTS) break
+    entries[key] = text.length > MAX_RECOVERY_DRAFT_CHARS ? text.slice(0, MAX_RECOVERY_DRAFT_CHARS) : text
+    count += 1
+  }
+  writeSessionWindowBag({ [DRAFT_RECOVERY_KEY]: count > 0 ? entries : null })
+}
+
+export function consumeDraftRecoveryBag(): Record<string, string> {
+  const bag = readSessionWindowBag()
+  const raw = bag[DRAFT_RECOVERY_KEY]
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const restored: Record<string, string> = {}
+  let count = 0
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (count >= MAX_RECOVERY_DRAFTS) break
+    if (key !== '' && typeof value === 'string' && value !== '') {
+      restored[key] = value.length > MAX_RECOVERY_DRAFT_CHARS ? value.slice(0, MAX_RECOVERY_DRAFT_CHARS) : value
+      count += 1
+    }
+  }
+  writeSessionWindowBag({ [DRAFT_RECOVERY_KEY]: null })
+  return restored
+}
+
+export function writeUiChromeRecoveryBag(patch: PersistedUiChromeState): void {
+  const prevRaw = readSessionWindowBag()[UI_CHROME_RECOVERY_KEY]
+  const prev = prevRaw !== null && typeof prevRaw === 'object' && !Array.isArray(prevRaw)
+    ? prevRaw as Record<string, unknown>
+    : {}
+  const next: Record<string, unknown> = { ...prev }
+  if (typeof patch.sidebarCollapsed === 'boolean') next.sidebarCollapsed = patch.sidebarCollapsed
+  if (typeof patch.rightRailClosed === 'boolean') next.rightRailClosed = patch.rightRailClosed
+  if (Array.isArray(patch.expandedSidebarGroups)) {
+    next.expandedSidebarGroups = patch.expandedSidebarGroups.filter((id): id is string => typeof id === 'string' && id !== '').slice(0, 64)
+  }
+  writeSessionWindowBag({ [UI_CHROME_RECOVERY_KEY]: next })
+}
+
+export function consumeUiChromeRecoveryField<K extends keyof PersistedUiChromeState>(key: K): PersistedUiChromeState[K] | undefined {
+  const bag = readSessionWindowBag()
+  const raw = bag[UI_CHROME_RECOVERY_KEY]
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const record = raw as Record<string, unknown>
+  const value = record[key]
+  if (value === undefined) return undefined
+  const next = { ...record }
+  delete next[key]
+  writeSessionWindowBag({ [UI_CHROME_RECOVERY_KEY]: Object.keys(next).length > 0 ? next : null })
+  if (key === 'sidebarCollapsed' || key === 'rightRailClosed') {
+    return (typeof value === 'boolean' ? value : undefined) as PersistedUiChromeState[K] | undefined
+  }
+  if (key === 'expandedSidebarGroups' && Array.isArray(value)) {
+    return value.filter((id): id is string => typeof id === 'string' && id !== '').slice(0, 64) as unknown as PersistedUiChromeState[K]
+  }
+  return undefined
+}

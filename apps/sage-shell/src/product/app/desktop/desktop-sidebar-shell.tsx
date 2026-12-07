@@ -11,6 +11,7 @@ import { Modal } from './ui/dialog.js'
 import { MenuSurface } from './ui/menu-surface.js'
 import type { DesktopAppUpdaterStatus } from './client/client-readout-parsers.js'
 import type { DesktopReadState } from './session/session-controller.js'
+import { consumeUiChromeRecoveryField, writeUiChromeRecoveryBag } from './session/session-window-bag.js'
 import { runDesktopUpdaterAction } from './session/governance.js'
 import { DESKTOP_COPY } from './ui/copy-catalog.js'
 import { useDesktopCopy, useDesktopLocale } from './ui/i18n.js'
@@ -18,6 +19,7 @@ import { explainRefusal } from './ui/reason-copy.js'
 import { SidebarNavGroups, type SidebarNavItemSpec } from './ui/sidebar-nav-groups.js'
 import { attentionBadgeForMatter, SidebarAttention, type DesktopAttentionItem, type DesktopAttentionSummary } from './ui/sidebar-attention.js'
 import { UsageEntry, type DesktopMonitorSummary } from './ui/sidebar-usage-entry.js'
+import { NO_SIDEBAR_OVERLAY, SidebarOverlayDialogs, type SidebarOverlay } from './ui/sidebar-overlay-dialogs.js'
 import { workspaceGlyph, workspaceTone } from './workspace/workspace-appearance.js'
 
 export { UsageEntry, type DesktopMonitorSummary } from './ui/sidebar-usage-entry.js'
@@ -311,9 +313,24 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
   /** F01 / Figma 24: 笔形按钮「在此工作区新建任务」（⌘⇧N）。 */
   readonly onNewInWorkspace?: (workspaceKey: string, label: string) => void
 }): ReactNode {
-  const [collapsed, setCollapsed] = useState(false)
+  const [collapsed, setCollapsed] = useState(() => consumeUiChromeRecoveryField('sidebarCollapsed') ?? false)
   const [mobileExpanded, setMobileExpanded] = useState(false)
-  const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(new Set())
+  const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(() => new Set(consumeUiChromeRecoveryField('expandedSidebarGroups') ?? []))
+  const chromeRef = useRef({ collapsed, expandedGroups })
+  chromeRef.current = { collapsed, expandedGroups }
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const flushChrome = () => writeUiChromeRecoveryBag({
+      sidebarCollapsed: chromeRef.current.collapsed,
+      expandedSidebarGroups: [...chromeRef.current.expandedGroups],
+    })
+    window.addEventListener('pagehide', flushChrome)
+    window.addEventListener('beforeunload', flushChrome)
+    return () => {
+      window.removeEventListener('pagehide', flushChrome)
+      window.removeEventListener('beforeunload', flushChrome)
+    }
+  }, [])
   const [hoveredWs, setHoveredWs] = useState<string | null>(null)
   const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const hoverLeaveRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -321,16 +338,22 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
     if (hoverTimerRef.current !== null) clearTimeout(hoverTimerRef.current)
     if (hoverLeaveRef.current !== null) clearTimeout(hoverLeaveRef.current)
   }, [])
-  // Figma 24/25: the workspace 「…」menu and its rename/remove dialog. Only actions backed by
-  // workspace/mutate render — 置顶/已读/归档 have no projection or write path and stay absent.
-  const [wsMenu, setWsMenu] = useState<string | null>(null)
-  const [wsDialog, setWsDialog] = useState<{ readonly kind: 'rename' | 'delete'; readonly key: string; readonly label: string } | null>(null)
+  // UX-W3-4: mutually-exclusive sidebar overlay FSM — at most one menu or modal dialog can open.
+  const [overlay, setOverlayState] = useState<SidebarOverlay>(NO_SIDEBAR_OVERLAY)
+  const setOverlay = (next: SidebarOverlay | ((current: SidebarOverlay) => SidebarOverlay)) => {
+    setHoveredWs(null)
+    setOverlayState(next)
+  }
+  const wsMenu = overlay.kind === 'ws-menu' ? overlay.key : null
+  const wsDialog = overlay.kind === 'ws-dialog' ? overlay : null
+  const matterMenu = overlay.kind === 'matter-menu' ? overlay : null
+  const matterDialog = overlay.kind === 'matter-dialog' ? overlay : null
   const [wsRenameTitle, setWsRenameTitle] = useState('')
   const [wsDialogBusy, setWsDialogBusy] = useState(false)
   const [wsDialogNote, setWsDialogNote] = useState('')
   const closeWsDialog = () => {
     const label = wsDialog?.label ?? null
-    setWsDialog(null); setWsDialogNote(''); setWsDialogBusy(false)
+    setOverlay(NO_SIDEBAR_OVERLAY); setWsDialogNote(''); setWsDialogBusy(false)
     if (label !== null) {
       const trigger = [...document.querySelectorAll<HTMLButtonElement>('button')]
         .find(node => node.getAttribute('aria-label') === `工作区 ${label} 操作`)
@@ -346,13 +369,17 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
     trigger?.focus()
   }
   useEffect(() => {
-    if (wsMenu === null) return
+    if (overlay.kind !== 'ws-menu' && overlay.kind !== 'matter-menu') return
     const outside = (event: Event) => {
       if (!(event.target instanceof Element)) return
-      if (event.target.closest('.sidebar-tree-ws-menu') !== null) return
-      const trigger = event.target.closest('[data-workspace-menu-key]')
-      if (trigger !== null && trigger.getAttribute('data-workspace-menu-key') === wsMenu) return
-      setWsMenu(null)
+      if (overlay.kind === 'ws-menu') {
+        if (event.target.closest('.sidebar-tree-ws-menu') !== null) return
+        const trigger = event.target.closest('[data-workspace-menu-key]')
+        if (trigger !== null && trigger.getAttribute('data-workspace-menu-key') === overlay.key) return
+        setOverlayState(NO_SIDEBAR_OVERLAY)
+        return
+      }
+      if (!event.target.closest('.sidebar-tree-matter-menu')) setOverlayState(NO_SIDEBAR_OVERLAY)
     }
     document.addEventListener('pointerdown', outside)
     document.addEventListener('click', outside)
@@ -360,17 +387,17 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
       document.removeEventListener('pointerdown', outside)
       document.removeEventListener('click', outside)
     }
-  }, [wsMenu])
+  }, [overlay])
   const submitWorkspaceMutation = async () => {
     if (onWorkspaceMutate === undefined || wsDialog === null) return
     setWsDialogBusy(true)
     setWsDialogNote('')
-    const outcome = await onWorkspaceMutate(wsDialog.kind === 'rename'
+    const outcome = await onWorkspaceMutate(wsDialog.mode === 'rename'
       ? { kind: 'rename', workspaceId: wsDialog.key, title: wsRenameTitle.trim() }
       : { kind: 'delete', workspaceId: wsDialog.key })
     setWsDialogBusy(false)
     if (outcome.state === 'settled') {
-      setWsDialog(null); setWsDialogNote(''); setWsDialogBusy(false)
+      setOverlay(NO_SIDEBAR_OVERLAY); setWsDialogNote(''); setWsDialogBusy(false)
       if (outcome.mutation.kind === 'rename') focusWorkspaceTrigger(outcome.mutation.title)
       else focusSidebarControl('工作区')
       return
@@ -379,16 +406,6 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
       ? explainRefusal('无法修改工作区', outcome.code, '工作区没有改动。')
       : '还没收到确认结果，请刷新侧栏后再试，不要重复操作。')
   }
-  // Figma 25: the task-row context menu, its move-to-workspace expansion, and the
-  // rename/archive dialog. Every item maps to a real write — nothing renders without
-  // onMatterAction, and refused/unknown outcomes surface as a note, never as success.
-  const [matterMenu, setMatterMenu] = useState<{
-    readonly matterRef: string; readonly title: string
-    readonly pinned: boolean; readonly unread: boolean; readonly workspaceRef: string | null
-    readonly x: number; readonly y: number
-  } | null>(null)
-  const [matterMoveOpen, setMatterMoveOpen] = useState(false)
-  const [matterDialog, setMatterDialog] = useState<{ readonly kind: 'rename' | 'archive'; readonly matterRef: string; readonly title: string } | null>(null)
   const [matterRenameTitle, setMatterRenameTitle] = useState('')
   const [matterArchiveGround, setMatterArchiveGround] = useState<'completed' | 'stopped'>('completed')
   const [matterDialogBusy, setMatterDialogBusy] = useState(false)
@@ -403,55 +420,42 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
   }
   const closeMatterDialog = () => {
     const title = matterDialog?.title ?? null
-    setMatterDialog(null); setMatterDialogNote(''); setMatterDialogBusy(false)
+    setOverlay(NO_SIDEBAR_OVERLAY); setMatterDialogNote(''); setMatterDialogBusy(false)
     if (title !== null) focusMatterRow(title)
   }
-  useEffect(() => {
-    if (matterMenu === null) return
-    const outside = (event: Event) => {
-      if (event.target instanceof Element && !event.target.closest('.sidebar-tree-matter-menu')) setMatterMenu(null)
-    }
-    document.addEventListener('pointerdown', outside)
-    document.addEventListener('click', outside)
-    return () => {
-      document.removeEventListener('pointerdown', outside)
-      document.removeEventListener('click', outside)
-    }
-  }, [matterMenu])
   const openMatterMenu = (item: DesktopMatterListItem, event: { readonly clientX: number; readonly clientY: number; preventDefault: () => void }) => {
     if (item.matterRef === null || onMatterAction === undefined) return
     event.preventDefault()
-    setMatterMenu({
-      matterRef: item.matterRef, title: item.title,
+    setOverlay({
+      kind: 'matter-menu', matterRef: item.matterRef, title: item.title,
       pinned: item.pinned, unread: item.unread, workspaceRef: item.workspaceRef,
       x: Math.min(event.clientX, window.innerWidth - 220), y: Math.min(event.clientY, window.innerHeight - 340),
+      moveOpen: false,
     })
-    setMatterMoveOpen(false)
   }
   const runWorkspaceBatch = (operation: 'pin' | 'unpin' | 'mark-read' | 'mark-unread', items: readonly DesktopMatterListItem[], label: string) => {
-    setWsMenu(null)
+    setOverlay(NO_SIDEBAR_OVERLAY)
     focusWorkspaceTrigger(label)
     const targets = items.filter((item) => item.matterRef !== null).map((item) => item.matterRef as string)
     if (onMatterBatch !== undefined && targets.length > 0) void onMatterBatch(operation, targets)
   }
   const runMatterBatch = (op: 'pin' | 'unpin' | 'mark-read' | 'mark-unread') => {
     const menu = matterMenu
-    setMatterMenu(null)
+    setOverlay(NO_SIDEBAR_OVERLAY)
     if (menu !== null) focusMatterRow(menu.title)
     if (menu !== null && onMatterAction !== undefined) void onMatterAction({ op, matterRef: menu.matterRef })
   }
-  const openMatterDialog = (kind: 'rename' | 'archive') => {
+  const openMatterDialog = (mode: 'rename' | 'archive') => {
     const menu = matterMenu
-    setMatterMenu(null)
     if (menu === null) return
     setMatterRenameTitle(menu.title)
     setMatterArchiveGround('completed')
-    setMatterDialog({ kind, matterRef: menu.matterRef, title: menu.title })
     setMatterDialogNote('')
+    setOverlay({ kind: 'matter-dialog', mode, matterRef: menu.matterRef, title: menu.title })
   }
   const pickMatterMove = (workspaceRef: string | null) => {
     const menu = matterMenu
-    setMatterMenu(null)
+    setOverlay(NO_SIDEBAR_OVERLAY)
     if (menu !== null) focusMatterRow(menu.title)
     if (menu !== null && onMatterAction !== undefined) {
       void onMatterAction({ op: 'move', matterRef: menu.matterRef, workspaceRef, fromWorkspaceRef: menu.workspaceRef })
@@ -461,13 +465,13 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
     if (onMatterAction === undefined || matterDialog === null) return
     setMatterDialogBusy(true)
     setMatterDialogNote('')
-    const result = await onMatterAction(matterDialog.kind === 'rename'
+    const result = await onMatterAction(matterDialog.mode === 'rename'
       ? { op: 'rename', matterRef: matterDialog.matterRef, title: matterRenameTitle.trim() }
       : { op: 'archive', matterRef: matterDialog.matterRef, ground: matterArchiveGround })
     setMatterDialogBusy(false)
     if (result.ok) {
-      const nextTitle = matterDialog.kind === 'rename' ? matterRenameTitle.trim() : null
-      setMatterDialog(null)
+      const nextTitle = matterDialog.mode === 'rename' ? matterRenameTitle.trim() : null
+      setOverlay(NO_SIDEBAR_OVERLAY)
       if (nextTitle !== null) focusMatterRow(nextTitle)
       else focusSidebarControl('全部任务')
       return
@@ -515,8 +519,8 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
       onDoubleClick={actionable ? (event) => {
         if (!(event.target instanceof Element) || event.target.closest('.sidebar-tree-matter-title') === null) return
         setMatterRenameTitle(item.title)
-        setMatterDialog({ kind: 'rename', matterRef: item.matterRef as string, title: item.title })
         setMatterDialogNote('')
+        setOverlay({ kind: 'matter-dialog', mode: 'rename', matterRef: item.matterRef as string, title: item.title })
       } : undefined}>
       <span className={`sidebar-tree-dot ${item.partition === 'in-progress' ? 'live' : ''}`} aria-hidden="true" />
       <span className="sidebar-tree-matter-title">{item.title}</span>
@@ -532,17 +536,12 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
               event.stopPropagation()
               event.preventDefault()
               setMatterArchiveGround('completed')
-              setMatterDialog({ kind: 'archive', matterRef: item.matterRef as string, title: item.title })
               setMatterDialogNote('')
+              setOverlay({ kind: 'matter-dialog', mode: 'archive', matterRef: item.matterRef as string, title: item.title })
             }}><Icon name="archive" size={16} /></span>
         : null}
     </button>
   }
-  // 移动到工作区的候选：真实工作区组（排除未关联桶与当前默认工作区——移回原处是无效操作），
-  // 已有关联的任务额外给「未关联工作区」。
-  const matterMoveTargets = matterMenu === null ? []
-    : (matterGroups ?? []).filter((group) => group.key !== '__unassigned__' && group.key !== matterMenu.workspaceRef)
-  const matterMoveHasTargets = matterMoveTargets.length > 0 || (matterMenu?.workspaceRef ?? null) !== null
   return <aside className={`product-sidebar ${collapsed ? 'collapsed' : ''} ${mobileExpanded ? 'mobile-expanded' : ''}`} aria-label="桌面侧栏">
     <div className="sidebar-top">
       {/* Reserve source titlebar geometry; native window controls remain main-owned. */}
@@ -633,10 +632,13 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
                   {workspaceMutable
                     ? <button type="button" className="icon-button sidebar-tree-workspace-menu-btn" aria-label={`工作区 ${group.label} 操作`}
                       aria-haspopup="menu" aria-expanded={wsMenu === group.key} data-workspace-menu-key={group.key}
-                      onClick={() => { setWsMenu((current) => current === group.key ? null : group.key); setWsDialogNote('') }}><Icon name="more" size={16} /></button>
+                      onClick={() => {
+                        setWsDialogNote('')
+                        setOverlay((current) => current.kind === 'ws-menu' && current.key === group.key ? NO_SIDEBAR_OVERLAY : { kind: 'ws-menu', key: group.key })
+                      }}><Icon name="more" size={16} /></button>
                     : null}
                 </div>
-                {hoveredWs === group.key && wsMenu !== group.key
+                {hoveredWs === group.key && overlay.kind === 'none'
                   ? <div className="sidebar-ws-hovercard" role="tooltip" aria-label={`工作区概览 ${group.label}`}
                       onPointerEnter={() => { if (hoverLeaveRef.current !== null) { clearTimeout(hoverLeaveRef.current); hoverLeaveRef.current = null } }}
                       onPointerLeave={() => { hoverLeaveRef.current = setTimeout(() => setHoveredWs((cur) => cur === group.key ? null : cur), 180) }}>
@@ -646,21 +648,18 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
                   : null}
                 {wsMenu === group.key && workspaceMutable
                   ? <MenuSurface className="small-menu sidebar-tree-ws-menu" label={`工作区 ${group.label} 操作`}
-                      onClose={() => { setWsMenu(null); focusWorkspaceTrigger(group.label) }}>
-                    {/* Figma 24 菜单序：取消置顶/编辑/全部已读/归档已完成/移除。置顶与已读项
-                        只在投影里确有对应事实时出现；归档已完成需要逐任务的完成态判定，
-                        matter 投影没有该字段——诚实省略，不用 lifecycle 冒充。 */}
+                      onClose={() => { setOverlay(NO_SIDEBAR_OVERLAY); focusWorkspaceTrigger(group.label) }}>
                     {onMatterBatch !== undefined && group.items.some((item) => item.pinned)
                       ? <button type="button" className="sg-menu-item" role="menuitem"
                           onClick={() => runWorkspaceBatch('unpin', group.items.filter((item) => item.pinned), group.label)}>取消置顶</button>
                       : null}
-                    <button type="button" className="sg-menu-item" role="menuitem" onClick={() => { setWsMenu(null); setWsRenameTitle(group.label); setWsDialog({ kind: 'rename', key: group.key, label: group.label }) }}>编辑工作区</button>
+                    <button type="button" className="sg-menu-item" role="menuitem" onClick={() => { setWsRenameTitle(group.label); setOverlay({ kind: 'ws-dialog', mode: 'rename', key: group.key, label: group.label }) }}>编辑工作区</button>
                     {onMatterBatch !== undefined && group.items.some((item) => item.unread)
                       ? <button type="button" className="sg-menu-item" role="menuitem"
                           onClick={() => runWorkspaceBatch('mark-read', group.items.filter((item) => item.unread), group.label)}>全部标为已读</button>
                       : null}
                     <div className="sg-menu-divider" role="separator" />
-                    <button type="button" className="sg-menu-item" role="menuitem" data-danger="true" onClick={() => { setWsMenu(null); setWsDialog({ kind: 'delete', key: group.key, label: group.label }) }}>移除工作区</button>
+                    <button type="button" className="sg-menu-item" role="menuitem" data-danger="true" onClick={() => setOverlay({ kind: 'ws-dialog', mode: 'delete', key: group.key, label: group.label })}>移除工作区</button>
                   </MenuSurface>
                   : null}
                 {visible.map((item) => renderMatterRow(item))}
@@ -685,105 +684,29 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
         <AccountEntry account={account} navigate={navigate} preferences={preferences} {...(diagnostics === undefined ? {} : { diagnostics })} />
       </div>
     </nav>
-    {wsDialog !== null
-      ? <Modal className="sidebar-ws-dialog" role={wsDialog.kind === 'delete' ? 'alertdialog' : 'dialog'}
-          label={wsDialog.kind === 'rename' ? '编辑工作区' : '移除工作区'}
-          onClose={closeWsDialog} restoreFocus={false}
-          closeOnBackdrop={wsDialog.kind !== 'delete' && !wsDialogBusy}
-          closeOnEsc={!wsDialogBusy}
-          initialFocus={wsDialog.kind === 'rename' ? 'input' : '[data-role="cancel"]'}>
-          {wsDialog.kind === 'rename'
-            ? <>
-              <h2>编辑工作区</h2>
-              <label className="sidebar-ws-field">名称
-                <input value={wsRenameTitle} maxLength={200} disabled={wsDialogBusy}
-                  onChange={(event) => setWsRenameTitle(event.target.value)} />
-              </label>
-              <div className="sidebar-ws-actions">
-                <button type="button" className="text-button" data-role="cancel" disabled={wsDialogBusy} onClick={closeWsDialog}>取消</button>
-                <button type="button" className="primary-button" disabled={wsDialogBusy || wsRenameTitle.trim() === '' || wsRenameTitle.trim() === wsDialog.label}
-                  onClick={() => { void submitWorkspaceMutation() }}>保存</button>
-              </div>
-            </>
-            : <>
-              <h2>移除工作区</h2>
-              <p className="sidebar-ws-note">移除「{wsDialog.label}」的注册，不删除本机文件；其任务将归入「未关联工作区」。</p>
-              <div className="sidebar-ws-actions">
-                <button type="button" className="text-button" data-role="cancel" disabled={wsDialogBusy} onClick={closeWsDialog}>取消</button>
-                <button type="button" className="primary-button" data-danger="true" disabled={wsDialogBusy}
-                  onClick={() => { void submitWorkspaceMutation() }}>移除工作区</button>
-              </div>
-            </>}
-          {wsDialogNote !== '' ? <p className="sidebar-ws-note" role="status">{wsDialogNote}</p> : null}
-        </Modal>
-      : null}
-    {matterMenu !== null
-      ? <MenuSurface className="small-menu sidebar-tree-matter-menu" label={`任务 ${matterMenu.title} 操作`}
-          style={{ left: matterMenu.x, top: matterMenu.y }}
-          onClose={() => { setMatterMenu(null); focusMatterRow(matterMenu.title) }}>
-          <button type="button" className="sg-menu-item" role="menuitem"
-            onClick={() => openMatterDialog('rename')}>重命名</button>
-          <button type="button" className="sg-menu-item" role="menuitem"
-            onClick={() => runMatterBatch(matterMenu.pinned ? 'unpin' : 'pin')}>{matterMenu.pinned ? '取消置顶' : '置顶任务'}</button>
-          <button type="button" className="sg-menu-item" role="menuitem"
-            onClick={() => runMatterBatch(matterMenu.unread ? 'mark-read' : 'mark-unread')}>{matterMenu.unread ? '标为已读' : '标为未读'}</button>
-          {matterMoveHasTargets
-            ? <div className="sidebar-tree-move">
-              <button type="button" className="sg-menu-item" role="menuitem" aria-expanded={matterMoveOpen}
-                onClick={() => setMatterMoveOpen((value) => !value)}>移动到工作区</button>
-              {matterMoveOpen
-                ? <div className="sidebar-tree-move-list" role="group" aria-label="选择目标工作区">
-                  {matterMoveTargets.map((group) => <button type="button" key={group.key} role="menuitem"
-                    onClick={() => pickMatterMove(group.key)}>{group.label}</button>)}
-                  {matterMenu.workspaceRef !== null
-                    ? <button type="button" role="menuitem" onClick={() => pickMatterMove(null)}>未关联工作区</button>
-                    : null}
-                </div>
-                : null}
-            </div>
-            : null}
-          <button type="button" className="sg-menu-item" role="menuitem" data-danger="true"
-            onClick={() => openMatterDialog('archive')}>归档任务</button>
-        </MenuSurface>
-      : null}
-    {matterDialog !== null
-      ? <Modal className="sidebar-ws-dialog" role={matterDialog.kind === 'archive' ? 'alertdialog' : 'dialog'}
-          label={matterDialog.kind === 'rename' ? '重命名任务' : '归档任务'}
-          onClose={closeMatterDialog} restoreFocus={false}
-          closeOnBackdrop={matterDialog.kind !== 'archive' && !matterDialogBusy}
-          closeOnEsc={!matterDialogBusy}
-          initialFocus={matterDialog.kind === 'rename' ? 'input' : '[data-role="cancel"]'}>
-          {matterDialog.kind === 'rename'
-            ? <>
-              <h2>重命名任务</h2>
-              <label className="sidebar-ws-field">名称
-                <input value={matterRenameTitle} maxLength={200} disabled={matterDialogBusy}
-                  onChange={(event) => setMatterRenameTitle(event.target.value)} />
-              </label>
-              <div className="sidebar-ws-actions">
-                <button type="button" className="text-button" data-role="cancel" disabled={matterDialogBusy} onClick={closeMatterDialog}>取消</button>
-                <button type="button" className="primary-button" disabled={matterDialogBusy || matterRenameTitle.trim() === '' || matterRenameTitle.trim() === matterDialog.title}
-                  onClick={() => { void submitMatterDialog() }}>保存</button>
-              </div>
-            </>
-            : <>
-              <h2>归档任务</h2>
-              <p className="sidebar-ws-note">归档「{matterDialog.title}」：任务移出侧栏与进行中列表，可在归档管理中恢复；本机文件与会话记录保留。</p>
-              <div className="sidebar-ws-ground" role="radiogroup" aria-label="归档依据">
-                <label><input type="radio" name="matter-archive-ground" checked={matterArchiveGround === 'completed'} disabled={matterDialogBusy}
-                  onChange={() => setMatterArchiveGround('completed')} />已完成</label>
-                <label><input type="radio" name="matter-archive-ground" checked={matterArchiveGround === 'stopped'} disabled={matterDialogBusy}
-                  onChange={() => setMatterArchiveGround('stopped')} />已停止</label>
-              </div>
-              <div className="sidebar-ws-actions">
-                <button type="button" className="text-button" data-role="cancel" disabled={matterDialogBusy} onClick={closeMatterDialog}>取消</button>
-                <button type="button" className="primary-button" data-danger="true" disabled={matterDialogBusy}
-                  onClick={() => { void submitMatterDialog() }}>归档任务</button>
-              </div>
-            </>}
-          {matterDialogNote !== '' ? <p className="sidebar-ws-note" role="status">{matterDialogNote}</p> : null}
-        </Modal>
-      : null}
+    <SidebarOverlayDialogs
+      overlay={overlay}
+      wsRenameTitle={wsRenameTitle}
+      onWsRenameTitleChange={setWsRenameTitle}
+      wsDialogBusy={wsDialogBusy}
+      wsDialogNote={wsDialogNote}
+      onCloseWsDialog={closeWsDialog}
+      onSubmitWorkspaceMutation={() => { void submitWorkspaceMutation() }}
+      {...(matterGroups === undefined ? {} : { matterGroups })}
+      onCloseMatterMenu={(title) => { setOverlay(NO_SIDEBAR_OVERLAY); focusMatterRow(title) }}
+      onOpenMatterDialog={openMatterDialog}
+      onRunMatterBatch={runMatterBatch}
+      onToggleMatterMove={() => setOverlay((cur) => cur.kind === 'matter-menu' ? { ...cur, moveOpen: !cur.moveOpen } : cur)}
+      onPickMatterMove={pickMatterMove}
+      matterRenameTitle={matterRenameTitle}
+      onMatterRenameTitleChange={setMatterRenameTitle}
+      matterArchiveGround={matterArchiveGround}
+      onMatterArchiveGroundChange={setMatterArchiveGround}
+      matterDialogBusy={matterDialogBusy}
+      matterDialogNote={matterDialogNote}
+      onCloseMatterDialog={closeMatterDialog}
+      onSubmitMatterDialog={() => { void submitMatterDialog() }}
+    />
   </aside>
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import type { NotificationSettingsValues } from '../../../../appservice/contracts.js'
 import { isFeatureWired } from '../../../feature-gate.js'
@@ -35,6 +35,14 @@ export function NotificationsPane({ settings }: { readonly settings?: SettingsCo
   const [snapshot, setSnapshot] = useState<SettingsControllerSnapshot | null>(settings?.snapshot() ?? null)
   const [readKind, setReadKind] = useState<'pending' | 'read' | 'unavailable'>(settings === undefined ? 'unavailable' : 'pending')
   const [saveNotice, setSaveNotice] = useState<string | null>(null)
+  const [pendingPatch, setPendingPatch] = useState<Partial<NotificationSettingsValues>>({})
+  const keySeqRef = useRef<Record<string, number>>({})
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => { mountedRef.current = false }
+  }, [])
 
   useEffect(() => {
     if (settings === undefined) return
@@ -46,18 +54,49 @@ export function NotificationsPane({ settings }: { readonly settings?: SettingsCo
     return unsubscribe
   }, [settings])
 
-  const values: NotificationSettingsValues | null =
+  const storedValues: NotificationSettingsValues | null =
     snapshot?.read.kind === 'read' ? snapshot.read.value.notifications : null
+  const values: NotificationSettingsValues | null =
+    storedValues === null ? null : { ...storedValues, ...pendingPatch }
   const saving = snapshot?.saving ?? false
   const canSave = settings !== undefined && settings.saveNotifications !== undefined && values !== null && !saving
+  const isFieldPending = (key: keyof NotificationSettingsValues): boolean =>
+    Object.prototype.hasOwnProperty.call(pendingPatch, key)
 
   const persist = (patch: Partial<NotificationSettingsValues>): void => {
     if (settings?.saveNotifications === undefined) {
       setSaveNotice('当前仅展示，修改不会保存到本机。')
       return
     }
+    const keys = Object.keys(patch) as (keyof NotificationSettingsValues)[]
+    const tokens = new Map<keyof NotificationSettingsValues, number>()
+    for (const key of keys) {
+      const seq = (keySeqRef.current[key] ?? 0) + 1
+      keySeqRef.current[key] = seq
+      tokens.set(key, seq)
+    }
+    setPendingPatch((prev) => ({ ...prev, ...patch }))
+    const clearKeys = () => {
+      if (!mountedRef.current) return
+      setPendingPatch((prev) => {
+        let changed = false
+        const next: Record<string, unknown> = { ...prev }
+        for (const [key, seq] of tokens.entries()) {
+          if (keySeqRef.current[key] === seq && Object.prototype.hasOwnProperty.call(next, key)) {
+            delete next[key]
+            changed = true
+          }
+        }
+        return changed ? (next as Partial<NotificationSettingsValues>) : prev
+      })
+    }
     void settings.saveNotifications(patch).then((result) => {
-      setSaveNotice(result.outcome === 'saved' ? '已保存' : '没保存成功，请检查填写内容')
+      clearKeys()
+      if (!mountedRef.current) return
+      setSaveNotice(result.outcome === 'saved' ? '已保存' : '没保存成功，已恢复原设置')
+    }, () => {
+      clearKeys()
+      if (mountedRef.current) setSaveNotice('没保存成功，已恢复原设置')
     })
   }
 
@@ -96,16 +135,20 @@ export function NotificationsPane({ settings }: { readonly settings?: SettingsCo
                 <small>{row.note}</small>
               </th>
               {CHANNELS.map((channel) => {
+                const fieldKey = cellKey(row.key, channel.key)
                 const checked = values !== null && matrixValue(values, row.key, channel.key)
+                const pending = isFieldPending(fieldKey)
                 const emailLocked = channel.key === 'email' && !isFeatureWired('notifications.email')
                 return <td key={channel.key}>
                   <input
                     type="checkbox"
                     className="sg-toggle-input"
                     aria-label={`${row.label} · ${channel.label}`}
+                    data-pending={pending ? 'true' : undefined}
+                    aria-busy={pending || undefined}
                     checked={checked}
                     disabled={!canSave || emailLocked}
-                    onChange={(event) => persist({ [cellKey(row.key, channel.key)]: event.currentTarget.checked })}
+                    onChange={(event) => persist({ [fieldKey]: event.currentTarget.checked })}
                   />
                 </td>
               })}
@@ -123,6 +166,8 @@ export function NotificationsPane({ settings }: { readonly settings?: SettingsCo
           type="checkbox"
           className="sg-toggle-input"
           aria-label="启用勿扰时段"
+          data-pending={isFieldPending('dndEnabled') ? 'true' : undefined}
+          aria-busy={isFieldPending('dndEnabled') || undefined}
           checked={values?.dndEnabled ?? false}
           disabled={!canSave}
           onChange={(event) => persist({ dndEnabled: event.currentTarget.checked })}
@@ -132,10 +177,10 @@ export function NotificationsPane({ settings }: { readonly settings?: SettingsCo
       <p className="settings-notification-window">
         {values !== null ? (
           <>
-            <input type="time" aria-label="勿扰开始时间" value={values.dndStart} disabled={!canSave}
+            <input type="time" aria-label="勿扰开始时间" data-pending={isFieldPending('dndStart') ? 'true' : undefined} value={values.dndStart} disabled={!canSave}
               onChange={(event) => persist({ dndStart: event.currentTarget.value })} />
             {' – '}
-            <input type="time" aria-label="勿扰结束时间" value={values.dndEnd} disabled={!canSave}
+            <input type="time" aria-label="勿扰结束时间" data-pending={isFieldPending('dndEnd') ? 'true' : undefined} value={values.dndEnd} disabled={!canSave}
               onChange={(event) => persist({ dndEnd: event.currentTarget.value })} />
           </>
         ) : (
@@ -151,6 +196,8 @@ export function NotificationsPane({ settings }: { readonly settings?: SettingsCo
           type="checkbox"
           className="sg-toggle-input"
           aria-label="显示需要我处理的数量"
+          data-pending={isFieldPending('badgeNeedsAction') ? 'true' : undefined}
+          aria-busy={isFieldPending('badgeNeedsAction') || undefined}
           checked={values?.badgeNeedsAction ?? false}
           disabled={!canSave}
           onChange={(event) => persist({ badgeNeedsAction: event.currentTarget.checked })}

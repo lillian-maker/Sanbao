@@ -3,20 +3,23 @@
  */
 import { createHash } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
-import { app, BrowserWindow, crashReporter, dialog, session } from 'electron'
+import { app, BrowserWindow, crashReporter, dialog, screen, session } from 'electron'
 import type { FramePolicy } from './shell/frame-policy.js'
 import { resolveLoginShellPath } from './shell/login-shell-env.js'
 import { resolveHostRuntime, type HostRuntime } from './runtime/runtime.js'
 import { activateSafeModeFallback, canOfferSafeMode, recordBootAttempt, recordBootHealthy } from './shell/safe-mode.js'
 import { resolveSystemProxyEnv } from './shell/system-proxy.js'
 import { loadTrustedUrl } from './shell/window.js'
+import { attachWindowStatePersistence } from './shell/window-state.js'
 import { attachMainWindowRecovery } from './shell/window-recovery.js'
 import { createQuitDrain } from './shell/quit-drain.js'
 import type { ManagedStop } from './shell/host-stop.js'
 import { classifyQuitMatter, decideQuit, INITIAL_QUIT_GUARD, quitPromptCopy, type QuitActivity, type QuitGuardState } from './shell/quit-guard.js'
 import type { ActiveProfile, SagePaths } from '../profile/paths.js'
+import { DATA_FILES } from '../persistence/data-files.js'
 import { createMainLogger, MAX_CRASH_DUMPS, pruneCrashDumps, type MainLogger } from './observability/main-logger.js'
 import { createDiagnosticBundle, type DiagnosticExportInput } from './settings/diagnostics-bundle.js'
 
@@ -96,6 +99,14 @@ export async function prepareResilientHostRuntime(input: {
     env: input.env,
     loginShellPath: loginPath.path,
     proxyEnv,
+  })
+}
+
+export function bindMainWindowGeometry(window: BrowserWindow, paths: SagePaths): void {
+  attachWindowStatePersistence({
+    window,
+    file: join(paths.root, DATA_FILES.preferencesWindowState),
+    screen,
   })
 }
 

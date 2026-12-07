@@ -83,6 +83,7 @@ export const UserMessageItem = memo(function UserMessageItem({
   workspacePath,
   onChanged,
   flagged = false,
+  flagPending = false,
   onToggleFlag,
 }: {
   readonly text: string
@@ -92,6 +93,7 @@ export const UserMessageItem = memo(function UserMessageItem({
   readonly onChanged?: () => void
   /** A2-5: the matter's flag projection says this row is marked; the toggle rides the real write. */
   readonly flagged?: boolean
+  readonly flagPending?: boolean
   readonly onToggleFlag?: () => Promise<string>
 }): ReactNode {
   const [editing, setEditing] = useState(false)
@@ -262,6 +264,8 @@ export const UserMessageItem = memo(function UserMessageItem({
         : null}
       {messageRef !== null && onToggleFlag !== undefined
         ? <button type="button" className="text-button" data-message-flag={flagged ? 'on' : 'off'}
+          data-pending={flagPending ? 'true' : undefined}
+          aria-busy={flagPending || undefined}
           aria-label={flagged ? `取消标记消息「${excerpt}」` : `标记消息「${excerpt}」为重要`}
           disabled={busy}
           onClick={() => {
@@ -269,7 +273,7 @@ export const UserMessageItem = memo(function UserMessageItem({
             void onToggleFlag().then((message) => { showNote(message); setBusy(false) }, () => { showNote('标记结果未知——请核对后重试。'); setBusy(false) })
           }}>{flagged ? '取消重要' : '标为重要'}</button>
         : null}
-      {flagged ? <MessageFlagBadge /> : null}
+      {flagged ? <MessageFlagBadge pending={flagPending} /> : null}
     </div> : null}
     {editing
       ? <div className="user-message-edit" aria-label={`编辑消息面板「${excerpt}」`}>

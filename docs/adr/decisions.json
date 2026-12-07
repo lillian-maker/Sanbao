@@ -25166,6 +25166,45 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0638",
+      "title": "ADR-0638 · Sage 桌面端 UI/UX 工艺升级 Wave 3：窗口与受控状态持久化、响应防竞态、离线只读快照与容器 FSM",
+      "status": "accepted（2026-12-08）",
+      "date": "2026-12-08",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "在 main/shell/window-state.ts 实现 <SAGE_ROOT>/preferences/window-state.v1 的 0600 原子持久化与多显示器工作区边界钳位，并通过 session-window-bag 的 pagehide 刷盘与消费式恢复保存跨重载草稿与侧栏/右栏折叠态，严禁引入 localStorage。",
+          "constraints": [
+            "保持 createSageWindow(framePolicy) 调用签名与 main/index.ts < 1680 行上限",
+            "窗口几何文件损坏或超 4096B 时必须静默回落默认尺寸，不得阻塞启动"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "在 client/read-guard.ts 为 readDesktopState 引入单调 readSeq 与 AbortController 取消守卫，发送链路通过 x-sage-client-request-id 头透传端到端请求标识并在 .conversation-tail 渲染即时挂起回显气泡，同时保留发送前 readState() 与 active-matter-selection 的 fail-closed 安全短路契约。",
+          "constraints": [
+            "不得更改 POST /.sage/session/send 既有 JSON 请求体字段集合",
+            "被取代或失败的旧 readDesktopState 请求不得破坏新请求的 ETag 缓存"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "在 client/network-status.ts 与 session-controller.ts 实现后台断连 stale-offline 只读快照保留与重连自动同步，并通过 enterSettling 的 onStale 回调在 SessionMainColumn 渲染 settling-stale 非闪空同步态。",
+          "constraints": [
+            "blocked（认证或策略拒答）与前台 retry/withdraw 必须立即撤回上下文，不得留在 stale-offline",
+            "offline 或 stale-offline 状态下必须拦截写操作并完整保留草稿"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "为 NotificationsPane 与 useSessionMessageFlags 增加带 data-pending=\"true\" 的局部乐观更新与失败自动回滚，将 Sidebar 互斥浮层收敛为单一 SidebarOverlay 联合状态机，并用 deriveDesktopShellGate 收敛页面门控。",
+          "constraints": [
+            "desktop/ 下所有文件保持 < 800 行，EXPECTED_ROUTES 维持 99"
+          ]
+        }
+      ]
     }
   ]
 }

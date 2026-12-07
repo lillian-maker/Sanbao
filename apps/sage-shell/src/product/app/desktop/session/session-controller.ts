@@ -2,8 +2,10 @@ import { describeControlRefusal } from './session-controls.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DesktopRead } from '../client/client.js'
+import { useNetworkStatus } from '../client/network-status.js'
 import { SUBMIT_GATE_SENTENCE, type DesktopSession, type DesktopSessionContext, type DesktopSessionAction } from './session.js'
-import { consumeSessionStream, queryDesktopAttemptStatus, submitDesktopSession } from './session-transport.js'
+import { consumeSessionStream, queryDesktopAttemptStatus, submitDesktopSession, type SessionStreamReasoningBlock } from './session-transport.js'
+import { consumeDraftRecoveryBag, writeDraftRecoveryBag } from './session-window-bag.js'
 import {
   createSessionStreamBuffer,
   type SessionStreamBuffer,
@@ -11,6 +13,27 @@ import {
 } from './session-stream-buffer.js'
 
 export type DesktopReadState = DesktopRead | { readonly kind: 'loading' }
+
+export interface PendingSendEcho {
+  readonly clientRequestId: string
+  readonly matterRef: string
+  readonly text: string
+}
+
+export interface SettlingStaleSnapshot {
+  readonly matterRef: string
+  readonly text: string
+  readonly reasoning: readonly SessionStreamReasoningBlock[]
+}
+
+const HOME_DRAFT_KEY = '__home__'
+let clientRequestFallbackSeq = 0
+
+function mintClientRequestId(): string {
+  if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID()
+  clientRequestFallbackSeq += 1
+  return `req-${String(Date.now())}-${String(clientRequestFallbackSeq)}`
+}
 
 /** How often an unbound (no session yet) surface re-reads `/.sage/state`. Slower than the bound
  *  cadence: nothing is executing, so the only thing to learn is that a session now exists. */
@@ -78,9 +101,16 @@ const IDLE_STREAM_SNAPSHOT: SessionStreamBufferSnapshot = {
 export function useDesktopSession(readState: () => Promise<DesktopRead>) {
   const [state, setState] = useState<DesktopReadState>({ kind: 'loading' })
   const stateRef = useRef<DesktopReadState>(state)
-  const [draft, setDraft] = useState('')
-  const draftRef = useRef({ text: '', revision: 0 })
-  const draftsByMatterRef = useRef<Map<string, string>>(new Map())
+  const [staleOffline, setStaleOffline] = useState(false)
+  const staleOfflineRef = useRef(false)
+  const [pendingSend, setPendingSend] = useState<PendingSendEcho | null>(null)
+  const [settlingStale, setSettlingStale] = useState<SettlingStaleSnapshot | null>(null)
+  const initialDraftsRef = useRef<Record<string, string> | null>(null)
+  if (initialDraftsRef.current === null) initialDraftsRef.current = consumeDraftRecoveryBag()
+  const initialHomeDraft = initialDraftsRef.current[HOME_DRAFT_KEY] ?? ''
+  const [draft, setDraft] = useState(initialHomeDraft)
+  const draftRef = useRef({ text: initialHomeDraft, revision: 0 })
+  const draftsByMatterRef = useRef<Map<string, string>>(new Map(Object.entries(initialDraftsRef.current)))
   const activeDraftMatterRef = useRef<string | null>(null)
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
@@ -96,11 +126,26 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
 
   const changeDraft = (text: string) => {
     draftRef.current = { text, revision: draftRef.current.revision + 1 }
-    if (activeDraftMatterRef.current !== null) {
-      draftsByMatterRef.current.set(activeDraftMatterRef.current, text)
-    }
+    const key = activeDraftMatterRef.current ?? HOME_DRAFT_KEY
+    if (text === '') draftsByMatterRef.current.delete(key)
+    else draftsByMatterRef.current.set(key, text)
     setDraft(text)
   }
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const flushDrafts = () => {
+      const key = activeDraftMatterRef.current ?? HOME_DRAFT_KEY
+      if (draftRef.current.text === '') draftsByMatterRef.current.delete(key)
+      else draftsByMatterRef.current.set(key, draftRef.current.text)
+      writeDraftRecoveryBag(draftsByMatterRef.current)
+    }
+    window.addEventListener('pagehide', flushDrafts)
+    window.addEventListener('beforeunload', flushDrafts)
+    return () => {
+      window.removeEventListener('pagehide', flushDrafts)
+      window.removeEventListener('beforeunload', flushDrafts)
+    }
+  }, [])
   // ADR-0297: one read-only reconciliation query per background read while the matter is
   // uncertain. It settles the gate ONLY on positive evidence — no active attempt answers — and
   // anything else (unavailable, another matter, still active) keeps the conservative block.
@@ -121,18 +166,21 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
       resolvingUncertainty.current = false
     }
   }, [])
-  const publish = useCallback((next: DesktopReadState) => {
+  const publish = useCallback((next: DesktopReadState, nextStaleOffline = false) => {
     stateRef.current = next
+    staleOfflineRef.current = nextStaleOffline
+    setStaleOffline(nextStaleOffline)
     setState(next)
   }, [])
   // Foreground reads (first load, explicit retry) clear the surface while they run; background
   // reads (polling, pre/post-action checks) keep the last projection so the session view is not
-  // unmounted every couple of seconds. A failed read still publishes its result and withdraws the
-  // previous operable context.
+  // unmounted every couple of seconds. On a background transport outage (`unavailable`) while a
+  // readable snapshot exists, retain it in `stale-offline` read-only mode instead of blanking the
+  // transcript; `blocked` (auth/policy) and foreground reads always publish immediately.
   const refresh = useCallback(async (mode: 'foreground' | 'background'): Promise<DesktopRead | null> => {
     const capturedEpoch = epoch.current
     const request = ++sequence.current
-    if (mode === 'foreground') publish({ kind: 'loading' })
+    if (mode === 'foreground') publish({ kind: 'loading' }, false)
     let result: DesktopRead
     try {
       result = await readState()
@@ -140,13 +188,28 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
       result = { kind: 'unavailable' }
     }
     if (!mounted.current || capturedEpoch !== epoch.current || request !== sequence.current) return null
-    publish(result)
+    if (mode === 'background' && result.kind === 'unavailable' && stateRef.current.kind === 'read') {
+      if (!staleOfflineRef.current) {
+        staleOfflineRef.current = true
+        setStaleOffline(true)
+      }
+      return stateRef.current
+    }
+    publish(result, false)
     if (result.kind === 'read' && result.session !== undefined
       && uncertainMatters.current.has(result.session.context.matterRef)) {
       void resolveUncertainty(result.session.context.matterRef)
     }
     return result
   }, [readState, publish, resolveUncertainty])
+
+  const handleReconnect = useCallback(() => {
+    if (!mounted.current) return
+    void refresh('background')
+  }, [refresh])
+  const { online } = useNetworkStatus(handleReconnect)
+  const onlineRef = useRef(online)
+  onlineRef.current = online
 
   useEffect(() => {
     mounted.current = true
@@ -243,10 +306,18 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
     if (liveMatterRef === null) return
     const prevMatter = activeDraftMatterRef.current
     if (prevMatter !== null && prevMatter !== liveMatterRef) {
-      draftsByMatterRef.current.set(prevMatter, draftRef.current.text)
+      if (draftRef.current.text === '') draftsByMatterRef.current.delete(prevMatter)
+      else draftsByMatterRef.current.set(prevMatter, draftRef.current.text)
       const restored = draftsByMatterRef.current.get(liveMatterRef) ?? ''
       draftRef.current = { text: restored, revision: draftRef.current.revision + 1 }
       setDraft(restored)
+      setSettlingStale((current) => current !== null && current.matterRef !== liveMatterRef ? null : current)
+    } else if (prevMatter === null && draftRef.current.text === '') {
+      const restored = draftsByMatterRef.current.get(liveMatterRef) ?? ''
+      if (restored !== '') {
+        draftRef.current = { text: restored, revision: draftRef.current.revision + 1 }
+        setDraft(restored)
+      }
     }
     activeDraftMatterRef.current = liveMatterRef
   }, [liveMatterRef])
@@ -297,6 +368,7 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
           lastTurnEnd: snapshotSession.lastTurnEnd,
         }
     const buffer = ensureBuffer()
+    setSettlingStale(null)
     buffer.start(streamKey)
     const scheduleHintRefresh = () => {
       if (!mounted.current || abort.signal.aborted) return
@@ -331,9 +403,15 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
       }
       if (streamingAbort.current === abort) {
         streamingAbort.current = null
-        const enteredSettling = buffer.enterSettling(() => {
-          if (mounted.current) void refresh('background')
-        })
+        const enteredSettling = buffer.enterSettling(
+          () => { if (mounted.current) void refresh('background') },
+          (retained) => {
+            if (!mounted.current || retained.matterRef === null) return
+            const text = retained.text ?? ''
+            if (text === '' && retained.reasoning.length === 0) return
+            setSettlingStale({ matterRef: retained.matterRef, text, reasoning: retained.reasoning })
+          },
+        )
         if (enteredSettling && mounted.current) void refresh('background')
       }
     })
@@ -374,12 +452,15 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
     })
     if (session.execution !== 'executing' && settled) {
       streamBaseline.current = null
+      setSettlingStale(null)
       setNotice((current) =>
         current === '已进入收件箱，执行进度以会话记录为准。'
           || current === '已保留到待继续队列，尚未派发。'
           || current === '已收到操作回执，正在核对最新会话状态。'
           ? ''
           : current)
+    } else if (session.streamBroken || session.paused) {
+      setSettlingStale(null)
     }
   }, [state])
 
@@ -414,6 +495,10 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
       setNotice('结果未知：仅可重新读取核对，不能重复发送；草稿已保留。')
       return
     }
+    if (!onlineRef.current || staleOfflineRef.current) {
+      setNotice('当前处于离线只读快照，请等待恢复连接或点击重试后再发送；草稿已保留。')
+      return
+    }
     if (!current.canSubmit) {
       // The named gate reason, never one flat sentence: the user must be able to tell what to fix.
       setNotice(SUBMIT_GATE_SENTENCE[current.submitBlocked ?? 'matter-not-ready'])
@@ -424,6 +509,10 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
     setBusy(true)
     const startedEpoch = epoch.current
     const submitted = draftRef.current
+    const clientRequestId = kind === 'send' ? mintClientRequestId() : undefined
+    if (kind === 'send' && clientRequestId !== undefined) {
+      setPendingSend({ clientRequestId, matterRef: current.context.matterRef, text: submitted.text })
+    }
     try {
       // The pre-submit freshness check must not race the 2s poll for the shared sequence guard: a
       // poll whose read started later would discard this read (null) and turn a valid context into
@@ -439,7 +528,7 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
       if (!mounted.current || startedEpoch !== epoch.current) return
       // BUG-6.2a: advance sequence so any earlier in-flight background poll cannot overwrite freshRead.
       sequence.current += 1
-      publish(freshRead)
+      publish(freshRead, false)
       const fresh = freshRead?.kind === 'read' ? freshRead.session : undefined
       if (fresh === undefined || !sameContext(current.context, fresh.context)) {
         setNotice('上下文已失效或发生变化，本次未提交，草稿已保留。')
@@ -457,6 +546,7 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
             text: submitted.text,
             ...(options?.mode === undefined ? {} : { mode: options.mode }),
             ...(options?.agentPreset === undefined ? {} : { agentPreset: options.agentPreset }),
+            ...(clientRequestId === undefined ? {} : { clientRequestId }),
           }
         : { kind }
       let outcome = await submitDesktopSession(fresh, action)
@@ -490,7 +580,10 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
     } finally {
       if (inFlight.current === operation) {
         inFlight.current = null
-        if (mounted.current) setBusy(false)
+        if (mounted.current) {
+          setPendingSend(null)
+          setBusy(false)
+        }
       }
     }
   }
@@ -512,6 +605,10 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
     streamingAbort.current = null
     streamBaseline.current = null
     bufferRef.current?.clear('idle')
+    setSettlingStale(null)
+    setPendingSend(null)
+    staleOfflineRef.current = false
+    setStaleOffline(false)
     epoch.current += 1
     sequence.current += 1
     // BUG-6.2b: scope uncertainMatters to the active auth session so logout never leaks uncertainty.
@@ -521,7 +618,7 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
     }
     void refresh('foreground')
   }
-  return { state, session, draft, changeDraft, notice, setNotice, busy, uncertain,
+  return { state, session, draft, changeDraft, notice, setNotice, busy, uncertain, online, staleOffline, pendingSend, settlingStale,
     streamingText: streamSnapshot.text, streamingReasoning: streamSnapshot.reasoning, streamPhase: streamSnapshot.phase,
     refreshNow, retry, withdraw, actOnSession }
 }

@@ -15,6 +15,7 @@ import type { DesktopExpertRoster } from '../experts/expert-runtime-state.js'
 import { parseEditDraftSlot, type DesktopEditDraftSlot } from '../composer/edit-drafts.js'
 import { parseDesktopAttachmentStatus, type DesktopAttachmentStatus } from '../composer/attachments.js'
 import { isNonEmptyString, isRecord, isSafeCount, parseArrayStrict } from '../../../../base/record.js'
+import { beginStateRead, commitStateRead, failStateRead, finishStateReadNotModified, isCurrentStateRead } from './read-guard.js'
 
 export type DesktopRead =
   | { readonly kind: 'blocked'; readonly code: string }
@@ -734,46 +735,29 @@ export function classifyDesktopState(input: unknown): DesktopRead {
   }
 }
 
-let lastStateRaw: string | null = null
-let lastStateEtag: string | null = null
-let lastStateParsed: DesktopRead | null = null
-
 export async function readDesktopState(): Promise<DesktopRead> {
+  const ticket = beginStateRead(SAGE_REQUEST_TIMEOUT_MS)
   try {
     const response = await fetch(SAGE_STATE_PATH, {
       method: 'GET',
       cache: 'no-store',
-      ...(lastStateEtag !== null && lastStateParsed !== null ? { headers: { 'if-none-match': lastStateEtag } } : {}),
-      signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+      ...(ticket.etag !== null && ticket.cachedParsed !== null ? { headers: { 'if-none-match': ticket.etag } } : {}),
+      signal: ticket.signal,
     })
-    if (response.status === 304 && lastStateParsed !== null) return lastStateParsed
-    if (!response.ok) {
-      lastStateRaw = null
-      lastStateEtag = null
-      lastStateParsed = null
-      return { kind: 'unavailable' }
-    }
+    if (response.status === 304) return finishStateReadNotModified(ticket.seq, ticket.cachedParsed)
+    if (!response.ok) return failStateRead(ticket.seq)
     const nextEtag = response.headers?.get?.('etag') ?? null
     if (typeof response.text === 'function') {
       const raw = await response.text()
-      if (raw === lastStateRaw && lastStateParsed !== null) {
-        if (nextEtag !== null) lastStateEtag = nextEtag
-        return lastStateParsed
+      if (!isCurrentStateRead(ticket.seq)) return finishStateReadNotModified(ticket.seq, ticket.cachedParsed)
+      if (raw === ticket.cachedRaw && ticket.cachedParsed !== null) {
+        return commitStateRead(ticket.seq, { raw, etag: nextEtag ?? ticket.etag, parsed: ticket.cachedParsed })
       }
-      const parsed = classifyDesktopState(JSON.parse(raw))
-      lastStateRaw = raw
-      lastStateEtag = nextEtag
-      lastStateParsed = parsed
-      return parsed
+      return commitStateRead(ticket.seq, { raw, etag: nextEtag, parsed: classifyDesktopState(JSON.parse(raw)) })
     }
-    lastStateRaw = null
-    lastStateEtag = nextEtag
-    lastStateParsed = null
-    return classifyDesktopState(await response.json())
+    const parsed = classifyDesktopState(await response.json())
+    return commitStateRead(ticket.seq, { raw: null, etag: nextEtag, parsed })
   } catch {
-    lastStateRaw = null
-    lastStateEtag = null
-    lastStateParsed = null
-    return { kind: 'unavailable' }
+    return failStateRead(ticket.seq)
   }
 }

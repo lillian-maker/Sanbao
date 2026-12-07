@@ -4,6 +4,7 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0638 | Sage 桌面端 UI/UX 工艺升级 Wave 3：主进程 `<SAGE_ROOT>/preferences/window-state.v1` 窗口几何原子持久化与多屏钳位、`session-window-bag` 重载恢复、单调 `readSeq` + `AbortController` 竞态守卫、发送即时挂起回显、`stale-offline` 离线只读快照、`settling-stale` 非闪空桥接、可逆开关乐观态与 `SidebarOverlay` / `deriveDesktopShellGate` 容器 FSM。 | accepted（2026-12-08） | [Note](../notes/implemented/surface/2026-12-08-sage-uiux-wave3-resilience-persistence-and-fsm.md) |
 | ADR-0637 | Sage 桌面端 UI/UX 工艺升级 Wave 2.5：D5 原生 CSS `linear()` 弹簧与 `@starting-style` 可逆进退场、触控热区/粗指针 44px/窄窗 `scroll-snap`、`markdown` 含外链 O(1) 分块引用与大表 50 行渐进展开、`pnpm run design:lint` 与 `approval-inflight` 拼写统一。 | accepted（2026-12-07） | [Note](../notes/implemented/surface/2026-12-07-sage-uiux-wave25-spring-motion-touch-and-rendering.md) |
 | ADR-0636 | Sage 桌面端 UI/UX 工艺升级 Wave 2：`sage.settings.v1` 新增 `accessibility` 族与 7 级 `--sage-fs-*` Dynamic Type 动态字号（冷启动零闪烁注入 + 设置页三档切换/回滚）、修复 200% 缩放页头竖向空洞与非首页 `.shell-topline` 粘性滚动隔离。 | accepted（2026-12-07） | [Note](../notes/implemented/surface/2026-12-07-sage-uiux-wave2-dynamic-type-and-zoom-polish.md) |
 | ADR-0635 | Sage 桌面端 UI/UX 工艺升级 Wave 1：Stitch `DESIGN.md` 单点契约与资产沉淀、全量 `oklab`/a11y/排版工艺层、审批坞/滚动/错误边界韧性与指针/搜索/焦点/静态页 P0 闭环。 | accepted（2026-12-07） | [Note](../notes/implemented/surface/2026-12-07-sage-uiux-wave1-stitch-craft-and-p0-closure.md) |

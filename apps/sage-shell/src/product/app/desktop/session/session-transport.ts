@@ -47,9 +47,13 @@ export async function submitDesktopSession(session: DesktopSession | null, actio
   })
   // The existing route's 4096-byte body limit is smaller than its character limit.
   if (new TextEncoder().encode(body).byteLength > 4096) return { kind: 'refused', code: 'request-too-large' }
+  const headers: Record<string, string> = { 'content-type': 'application/json' }
+  if (action.kind === 'send' && typeof action.clientRequestId === 'string' && action.clientRequestId !== '') {
+    headers['x-sage-client-request-id'] = action.clientRequestId
+  }
   try {
     const response = await fetch(PATHS[action.kind], {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body,
+      method: 'POST', headers, body,
       cache: 'no-store', signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
     })
     const transportRefusal = TRANSPORT_REFUSALS[response.status]
