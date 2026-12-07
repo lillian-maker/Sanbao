@@ -107,6 +107,9 @@ export function describeControlRefusal(code: string | null): string | null {
   if (code === 'protected-effect-stale') return '状态已变化：请刷新后重试。'
   if (code === 'protected-effect-outcome-unknown') return '结果未知（已记录，待核对，不自动重试）。'
   if (code === 'persistence-unavailable') return '受控存储暂时不可用：本次改动未落盘，恢复后再执行同一动作。'
+  if (code === 'approval-inflight' || code === 'clarification-inflight' || code === 'edit-inflight') {
+    return '上一笔操作仍在处理中，请稍候再试。'
+  }
   return null
 }
 

@@ -285,7 +285,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
                 onClick={() => { setProfileTab('overview'); setSelectedExpertId(expert.id) }}>
                 {customIds.has(expert.id)
                   ? <span className="expert-avatar-initial" aria-hidden="true">{expert.alias.slice(0, 1)}</span>
-                  : <img className="expert-avatar" src={resolveExpertAvatarUrl(expert.id, activeStyle, expert.avatar)} alt="" width={48} height={48} />}
+                  : <img className="expert-avatar" src={resolveExpertAvatarUrl(expert.id, activeStyle, expert.avatar)} alt="" width={48} height={48} decoding="async" />}
               </button>
               <div className="sg-identity-text">
                 <h2 className="expert-role-heading">{expert.title}</h2>

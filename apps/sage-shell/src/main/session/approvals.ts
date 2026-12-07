@@ -506,7 +506,7 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
       if (card === undefined) return { state: 'refused', code: 'approval-not-pending' }
       if (!card.withdrawable) return { state: 'refused', code: 'approval-not-withdrawable' }
       // BUG-3.1a: share inFlight guard with answer() so concurrent answer+withdraw cannot double-submit.
-      if (inFlight.has(key)) return { state: 'refused', code: 'approval-in-flight' }
+      if (inFlight.has(key)) return { state: 'refused', code: 'approval-inflight' }
       inFlight.add(key)
 
       let accepted = false

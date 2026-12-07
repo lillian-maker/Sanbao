@@ -529,33 +529,29 @@ export function ControlItemList({ label, items, onEdit, onRemove }: {
   </div>
 }
 
-/** ADR-0314 (M05): the typed tool results (Ticket 033 kernel) — text / key-values / table / link /
- *  image fields render through owned shapes only; an unsupported declared type and a refused field
- *  are named, never approximated. Images open through the existing artifact action.
- *  Exported for the A1 process assembly (session-process.tsx) — one field renderer, two views. */
-export function ToolResultFieldView({ field, onArtifactOpen, onOpenExternal, onSuggest }: {
-  readonly field: DesktopToolResultField
-  readonly onArtifactOpen?: (artifactId: string) => void
-  readonly onOpenExternal?: (url: string) => void
+const TOOL_TABLE_PREVIEW_ROWS = 50
+
+function ToolResultTableField({ field, onSuggest }: {
+  readonly field: Extract<DesktopToolResultField, { readonly kind: 'table' }>
   readonly onSuggest?: (text: string, forceAppend?: boolean) => void
 }): ReactNode {
-  // 桌面审计 F-019：工具原始文本（shell stdout 等）默认折叠为「原始输出 · N 行」，
-  // 短文本保持内联；证据仍可一键展开，不再整段直出会话正文。
-  if (field.kind === 'text') {
-    const lineCount = field.text.split('\n').length
-    return lineCount > 3 || field.text.length > 200
-      ? <details className="tool-result-raw"><summary>{`原始输出 · ${lineCount} 行`}</summary><pre className="tool-result-text">{field.text}</pre></details>
-      : <pre className="tool-result-text">{field.text}</pre>
-  }
-  if (field.kind === 'key-values') return <div className="tool-result-kvs">
-    {field.entries.map((entry, index) => <span className="tool-result-kv" key={index}>{entry.name}：{entry.value}</span>)}
-  </div>
-  if (field.kind === 'table') return <div className="tool-result-table-wrap">
+  const [expanded, setExpanded] = useState(false)
+  const truncated = !expanded && field.rows.length > TOOL_TABLE_PREVIEW_ROWS
+  const visibleRows = truncated ? field.rows.slice(0, TOOL_TABLE_PREVIEW_ROWS) : field.rows
+  return <div className="tool-result-table-wrap">
     <table className="tool-result-table">
       <thead><tr>{field.columns.map((column, index) => <th key={index}>{column}</th>)}</tr></thead>
-      <tbody>{field.rows.map((row, rowIndex) => <tr key={rowIndex}>{row.map((cell, cellIndex) => <td key={cellIndex}>{cell}</td>)}</tr>)}</tbody>
+      <tbody>{visibleRows.map((row, rowIndex) => <tr key={rowIndex}>{row.map((cell, cellIndex) => <td key={cellIndex}>{cell}</td>)}</tr>)}</tbody>
     </table>
     <div className="page-tools">
+      {field.rows.length > TOOL_TABLE_PREVIEW_ROWS
+        ? <button type="button" className="text-button" aria-expanded={expanded}
+            onClick={() => setExpanded((prev) => !prev)}>
+            {expanded
+              ? `收起至前 ${String(TOOL_TABLE_PREVIEW_ROWS)} 行`
+              : `展开全部 ${String(field.rows.length)} 行（剩余 ${String(field.rows.length - TOOL_TABLE_PREVIEW_ROWS)} 行）`}
+          </button>
+        : null}
       <button type="button" className="text-button" aria-label="复制表格CSV"
         onClick={() => {
           const csv = [field.columns.join(','), ...field.rows.map((r) => r.map((c) => `"${String(c).replaceAll('"', '""')}"`).join(','))].join('\n')
@@ -577,6 +573,30 @@ export function ToolResultFieldView({ field, onArtifactOpen, onOpenExternal, onS
         : null}
     </div>
   </div>
+}
+
+/** ADR-0314 (M05): the typed tool results (Ticket 033 kernel) — text / key-values / table / link /
+ *  image fields render through owned shapes only; an unsupported declared type and a refused field
+ *  are named, never approximated. Images open through the existing artifact action.
+ *  Exported for the A1 process assembly (session-process.tsx) — one field renderer, two views. */
+export function ToolResultFieldView({ field, onArtifactOpen, onOpenExternal, onSuggest }: {
+  readonly field: DesktopToolResultField
+  readonly onArtifactOpen?: (artifactId: string) => void
+  readonly onOpenExternal?: (url: string) => void
+  readonly onSuggest?: (text: string, forceAppend?: boolean) => void
+}): ReactNode {
+  // 桌面审计 F-019：工具原始文本（shell stdout 等）默认折叠为「原始输出 · N 行」，
+  // 短文本保持内联；证据仍可一键展开，不再整段直出会话正文。
+  if (field.kind === 'text') {
+    const lineCount = field.text.split('\n').length
+    return lineCount > 3 || field.text.length > 200
+      ? <details className="tool-result-raw"><summary>{`原始输出 · ${lineCount} 行`}</summary><pre className="tool-result-text">{field.text}</pre></details>
+      : <pre className="tool-result-text">{field.text}</pre>
+  }
+  if (field.kind === 'key-values') return <div className="tool-result-kvs">
+    {field.entries.map((entry, index) => <span className="tool-result-kv" key={index}>{entry.name}：{entry.value}</span>)}
+  </div>
+  if (field.kind === 'table') return <ToolResultTableField field={field} {...(onSuggest === undefined ? {} : { onSuggest })} />
   if (field.kind === 'link') {
     return onOpenExternal !== undefined
       ? <button type="button" className="text-button tool-result-link" aria-label={`打开链接 ${field.label}`} onClick={() => onOpenExternal(field.url)}>{field.label}（{field.host}）</button>

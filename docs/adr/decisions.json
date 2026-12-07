@@ -25134,6 +25134,38 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0637",
+      "title": "ADR-0637 · Sage 桌面端 UI/UX 工艺升级 Wave 2.5：D5 原生弹簧与可逆进退场、触控热区、渐进渲染与 D6 lint 脚本收口",
+      "status": "accepted（2026-12-07）",
+      "date": "2026-12-07",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "在 ui/styles-craft.ts 落地 D5 原生 CSS linear() 弹簧曲线与 @starting-style allow-discrete 可逆过渡，并补齐触控 hit-slop、pointer:coarse 44px、窄窗 scroll-snap 与子菜单视口翻转。",
+          "constraints": [
+            "不得引入第三方动画库，不得在 SAGE_DESKTOP_CSS 中声明自定义 --* 属性",
+            "严守 sage-idle-render（60s 空闲帧 <= 2）与 prefers-reduced-motion 立即收敛"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "升级 markdown.tsx 以按块预扫 citeSeedKey 保持外链长回复 O(1) 尾块渲染与全局 [1]..[N] 引用编号一致；ToolResultFieldView 超过 50 行默认折叠并保留全量 CSV；列表行加 content-visibility:auto 且头像加 decoding=async。",
+          "constraints": [
+            "不得给内置 53 专家头像加 loading=lazy 以免破坏首屏全量 decode 探针",
+            "引用定义 [id]: url 必须继续走单遍解析保证语义完整"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "新增 pnpm run design:lint 固化 D6 规范校验入口（保持离线 gate 无外网依赖），统一 approvals.ts 的 approval-inflight 拼写与 describeControlRefusal 文案，并落盘 docs/plans/2026-12-07-sage-uiux-craft-waves-plan.md 持久化后续 Wave 3/4 执行顺序。",
+          "constraints": [
+            "不得在仓库任何文件中写入 Stitch API Key 或凭证",
+            "保持 EXPECTED_ROUTES = 99 与现有门禁零放宽"
+          ]
+        }
+      ]
     }
   ]
 }

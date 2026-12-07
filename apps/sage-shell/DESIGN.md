@@ -235,7 +235,7 @@ components:
     padding: "{spacing.xl} {spacing.2xl}"
 ---
 
-# Sage Desktop Design System (2.2)
+# Sage Desktop Design System (2.3)
 
 ## Overview
 
@@ -341,7 +341,8 @@ Theme-identity card corners consume `var(--sage-radius)` (`14 / 18 / 3 / 12 / 7 
 
 ## Motion, Interaction Feel & Resilience
 
-- **Purposeful Deceleration**: Unified `var(--sage-motion)` (`160ms cubic-bezier(0.22, 1, 0.36, 1)`) for drawer slides, switches, hover highlights, tactile press (`scale(0.96)`), and focus transitions. Never use `transition: all`.
+- **Purposeful Deceleration & Native CSS Springs (D5)**: Unified `var(--sage-motion)` (`160ms cubic-bezier(0.22, 1, 0.36, 1)`) for opacity/color fades paired with calibrated native Chromium `linear()` springs (`240ms` dialog/popover/drawer entrance, `180ms` tactile press & switch knobs) and `@starting-style` + `allow-discrete` interruptible transitions. Never import runtime animation libraries or use `transition: all`.
+- **Touch Tolerance & Progressive Rendering**: Interactive controls declare `touch-action: manipulation`; compact `<= 28px` icon/chip buttons expand effective hit-slop (`inset: -6px` via `::before`) to `>= 36px`, `@media (pointer: coarse)` raises targets to `44px`, narrow (`<= 760px`) tab/stage strips apply `scroll-snap-type: x proximity`, task rows use `content-visibility: auto`, tool tables preview the first 50 rows with full CSV export, and long markdown replies keep O(1) block-memoized streaming even with global `[1]..[N]` citations.
 - **Zero-Idle-Frame Invariant (`sage-idle-render`)**: ZERO infinite CSS animations or autonomous `requestAnimationFrame` loops may run while idle (`productFrames <= 2` over 60s). Streaming pulse/blink stays gated strictly on `[data-executing="true"]`.
 - **Hysteresis & Continuity**: Scroll anchoring uses dual thresholds (`48px` engage / `120px` release) with rAF-throttled scroll checks; sidebar hovercards use enter (`350ms`) + exit (`180ms`) hysteresis and `role="tooltip"`; page navigation preserves per-page scroll position; active streaming turns share DOM identity with settled durable turns; React `DesktopErrorBoundary` protects the renderer root.
 - **Reduced Motion**: `@media (prefers-reduced-motion: reduce)` collapses transitions, animations, and smooth scrolling immediately.
@@ -357,6 +358,7 @@ Theme-identity card corners consume `var(--sage-radius)` (`14 / 18 / 3 / 12 / 7 
 Authoritative specs, historical ADRs, Stitch design-system exports, and runtime gates remain linked from their single owners:
 
 - Baseline architecture & gate table: [docs/architecture.md](../../docs/architecture.md), [ADR-0491](../../docs/adr/ADR-0491.md), [ADR-0542](../../docs/adr/ADR-0542.md), [ADR-0587](../../docs/adr/ADR-0587.md), [ADR-0589](../../docs/adr/ADR-0589.md).
-- Static, session, Wave 1 & Wave 2 craft specifications: [static surface spec](../../docs/specs/2026-12-01-static-shell-uiux-mece-upgrade-spec.md), [desktop reuse spec](../../docs/specs/2026-11-26-billing-accounts-desktop-reuse-spec.md), [Figma alignment ADR-0631](../../docs/adr/ADR-0631.md), [Wave 1 ADR-0635](../../docs/adr/ADR-0635.md), [Wave 2 ADR-0636](../../docs/adr/ADR-0636.md), [Stitch design assets](../../assets/stitch-design-system/README.md).
+- Static, session, Wave 1, Wave 2 & Wave 2.5 craft specifications: [static surface spec](../../docs/specs/2026-12-01-static-shell-uiux-mece-upgrade-spec.md), [desktop reuse spec](../../docs/specs/2026-11-26-billing-accounts-desktop-reuse-spec.md), [Figma alignment ADR-0631](../../docs/adr/ADR-0631.md), [Wave 1 ADR-0635](../../docs/adr/ADR-0635.md), [Wave 2 ADR-0636](../../docs/adr/ADR-0636.md), [Wave 2.5 ADR-0637](../../docs/adr/ADR-0637.md), [UI/UX Waves Roadmap](../../docs/plans/2026-12-07-sage-uiux-craft-waves-plan.md), [Stitch design assets](../../assets/stitch-design-system/README.md).
+- Automated lint script: run `pnpm run design:lint` (wraps `npx --yes @google/design.md@0.4.0 lint apps/sage-shell/DESIGN.md`; kept outside offline `pnpm run gate` so local CI stays network-independent).
 - Asset & bundle budget lineage: [ADR-0544](../../docs/adr/ADR-0544.md), [ADR-0545](../../docs/adr/ADR-0545.md), [ADR-0592](../../docs/adr/ADR-0592.md), [ADR-0599](../../docs/adr/ADR-0599.md), [ADR-0608](../../docs/adr/ADR-0608.md).
 - Guardrail suites: `test/theme-tokens.spec.ts`, `test/style-matrix.spec.ts`, `test/theme-a2.spec.ts`, `test/product-app/desktop-design-scale.spec.ts`, `test/product-app/desktop-design-md-sync.spec.ts`, `test/product-app/desktop-static-surface-scale.spec.ts`, `test/product-app/desktop-copy-voice.spec.ts`, `test/product-app/desktop-orphan-classes.spec.ts`.

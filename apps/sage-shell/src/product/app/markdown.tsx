@@ -160,9 +160,9 @@ function collectCiteLinks(node: Root | Element, out: CiteRef[]): void {
  *  document-order number (first-seen order — the same URL keeps its number across blocks).
  *  This is the alignment the flat tail chip row cannot express: a citation sits beneath the
  *  paragraph that cited it. */
-function rehypeCitations(): (tree: Root) => void {
+function rehypeCitations(initialOrder?: ReadonlyArray<readonly [string, number]>): (tree: Root) => void {
   return (tree: Root): void => {
-    const order = new Map<string, number>()
+    const order = new Map<string, number>(initialOrder ?? [])
     const children: Root['children'] = []
     for (const child of tree.children) {
       children.push(child)
@@ -280,12 +280,49 @@ const REHYPE_PLUGINS = [rehypeSageHighlight, rehypeCitations]
 
 type MarkdownComponents = Components & Record<'cite-strip', (props: { readonly 'data-cites'?: string | undefined }) => ReactNode>
 
+const BLOCK_EXTERNAL_URL_RE = /\]\((https?:\/\/[^\s)]+)\)|<(https?:\/\/[^>\s]+)>|(?:^|[\s(])(https?:\/\/[^\s<>()'"`]+)/gu
+
+function stripCodeForUrlScan(block: string): string {
+  const lines = block.split('\n')
+  const out: string[] = []
+  let fenceChar: '`' | '~' | null = null
+  let fenceLen = 0
+  for (const line of lines) {
+    const trimmed = line.trimStart()
+    if (fenceChar === null) {
+      const open = /^(`{3,}|~{3,})/u.exec(trimmed)
+      if (open !== null) { fenceChar = open[1]![0] as '`' | '~'; fenceLen = open[1]!.length; continue }
+      out.push(line.replace(/`[^`]*`/gu, ''))
+    } else if (trimmed.startsWith(fenceChar.repeat(fenceLen)) && trimmed.slice(fenceLen).trim() === '') {
+      fenceChar = null
+      fenceLen = 0
+    }
+  }
+  return out.join('\n')
+}
+
+function extractBlockExternalUrls(block: string): readonly string[] {
+  if (!block.includes('http://') && !block.includes('https://')) return []
+  const cleaned = stripCodeForUrlScan(block)
+  const urls: string[] = []
+  for (const match of cleaned.matchAll(BLOCK_EXTERNAL_URL_RE)) {
+    const raw = match[1] ?? match[2] ?? match[3]?.replace(/[.,;:!?]+$/u, '')
+    if (raw !== undefined && raw !== '') urls.push(raw)
+  }
+  return urls
+}
+
+interface MarkdownChunk {
+  readonly text: string
+  readonly citeSeedKey: string
+}
+
 /** Split long markdown replies at top-level blank lines outside fenced code blocks so streaming
  *  updates only re-parse the active trailing block (O(1) per chunk instead of O(N^2)).
- *  Falls back to single-pass when external links or link-ref definitions exist so global [1]..[N]
- *  citation numbering and cross-block reference links remain 100% identical. */
-function splitStableMarkdownBlocks(text: string): readonly string[] | null {
-  if (text.length <= 400 || text.includes('](http') || /^\[[^\]]+\]:/mu.test(text)) return null
+ *  Pre-computes per-block citation URL offsets so external links keep global [1]..[N] numbering
+ *  without falling back to full-document re-parsing; reference-style definitions still use single-pass. */
+function splitStableMarkdownBlocks(text: string): readonly MarkdownChunk[] | null {
+  if (text.length <= 400 || /^\[[^\]]+\]:/mu.test(text)) return null
   const lines = text.split('\n')
   const blocks: string[] = []
   let buf: string[] = []
@@ -312,16 +349,36 @@ function splitStableMarkdownBlocks(text: string): readonly string[] | null {
     buf.push(line)
   }
   if (buf.length > 0) blocks.push(buf.join('\n'))
-  return blocks.length > 1 ? blocks : null
+  if (blocks.length <= 1) return null
+  const seen = new Map<string, number>()
+  return blocks.map((block) => {
+    const urls = extractBlockExternalUrls(block)
+    const citeSeedKey = urls.length > 0 && seen.size > 0
+      ? [...seen.entries()].map(([u, n]) => `${String(n)}\t${u}`).join('\n')
+      : ''
+    for (const url of urls) {
+      if (!seen.has(url)) seen.set(url, seen.size + 1)
+    }
+    return { text: block, citeSeedKey }
+  })
 }
 
-const MarkdownBlock = memo(function MarkdownBlock({ text, components }: {
+const MarkdownBlock = memo(function MarkdownBlock({ text, components, citeSeedKey = '' }: {
   readonly text: string
   readonly components: MarkdownComponents
+  readonly citeSeedKey?: string
 }): ReactNode {
+  const rehypePlugins = useMemo(() => {
+    if (citeSeedKey === '') return REHYPE_PLUGINS
+    const entries = citeSeedKey.split('\n').map((row): readonly [string, number] => {
+      const tab = row.indexOf('\t')
+      return [row.slice(tab + 1), Number(row.slice(0, tab))]
+    })
+    return [rehypeSageHighlight, () => rehypeCitations(entries)]
+  }, [citeSeedKey])
   return <ReactMarkdown
     remarkPlugins={REMARK_PLUGINS}
-    rehypePlugins={REHYPE_PLUGINS}
+    rehypePlugins={rehypePlugins}
     components={components}
   >{text}</ReactMarkdown>
 })
@@ -343,7 +400,7 @@ export const MarkdownText = memo(function MarkdownText({ text, onOpenExternal }:
 
   const blocks = useMemo(() => splitStableMarkdownBlocks(text), [text])
   if (blocks !== null) {
-    return <>{blocks.map((block, index) => <MarkdownBlock key={index} text={block} components={components} />)}</>
+    return <>{blocks.map((block, index) => <MarkdownBlock key={index} text={block.text} citeSeedKey={block.citeSeedKey} components={components} />)}</>
   }
   return <MarkdownBlock text={text} components={components} />
 })

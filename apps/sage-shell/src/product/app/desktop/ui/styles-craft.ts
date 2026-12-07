@@ -1,7 +1,11 @@
-// ADR-0635 Wave 1 craft stylesheet: perceptual oklab primary hover, neutral user bubbles,
-// optical typography & full tabular-nums coverage, overscroll/rubber-band containment,
-// prefers-contrast / forced-colors / reduced-transparency accessibility, and new Wave 1 surfaces.
+// ADR-0635 Wave 1 + ADR-0636 Wave 2 + ADR-0637 Wave 2.5 craft stylesheet:
+// perceptual oklab mixing, optical typography, Dynamic Type 7-tier scale,
+// D5 native CSS linear() springs & @starting-style interruptible transitions,
+// touch hit-slop/coarse-pointer tolerance, narrow scroll-snap, and progressive rendering.
 // Keep comments outside the template string so shipped CSS bytes stay comment-free.
+const SPRING_SNAPPY = '240ms linear(0, 0.012, 0.048 2.6%, 0.191 5.8%, 0.567 12.1%, 0.818 18.2%, 0.946 25%, 0.998 31.9%, 1.014 39.2%, 1.011 49.4%, 1.002 68.5%, 1)'
+const SPRING_PRESS = '180ms linear(0, 0.018, 0.072 3.1%, 0.274 7.4%, 0.684 15.6%, 0.916 24.4%, 1.005 34.8%, 1.011 45.6%, 1.002 67.2%, 1)'
+
 export const SAGE_DESKTOP_CRAFT_CSS: string = [
   `html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }`,
   `.sage-desktop { font-kerning: normal; font-optical-sizing: auto; }`,
@@ -26,7 +30,21 @@ export const SAGE_DESKTOP_CRAFT_CSS: string = [
   `.sage-desktop :is(.search-hit, .search-session):hover { border-color: var(--sage-brand-border); background: var(--sage-bubble); }`,
   `.sage-desktop article.suggestion-card:hover, .sage-desktop article.suggestion-card:active { border-color: var(--sage-border-tertiary); background: var(--sage-surface); transform: none; }`,
   `.sage-desktop .sg-switch { transition: background-color var(--sage-motion), border-color var(--sage-motion); }`,
-  `.sage-desktop .sg-switch-knob { transition: transform var(--sage-motion); }`,
+  `.sage-desktop .sg-switch-knob, .sage-desktop .switch-pill::after, .sage-desktop input.sg-toggle-input[type="checkbox"]::after { transition: transform ${SPRING_PRESS}; }`,
+  `.sage-desktop :is(.primary-button, .sg-button, .sg-button-secondary, .text-button, .icon-button, .send-button, .sidebar-row, .sg-segmented-item, .sg-choice-chip, .sg-menu-item, .page-tabs [role="tab"], .experts-filters button) { touch-action: manipulation; }`,
+  `.sage-desktop :is(.composer-entry, .sg-choice-chip, .sg-segmented-item, .sg-menu-item, .sidebar-row) { transition: transform ${SPRING_PRESS}, background-color var(--sage-motion), border-color var(--sage-motion), color var(--sage-motion); }`,
+  `.sage-desktop :is(.composer-entry, .sg-choice-chip, .sg-segmented-item, .sg-menu-item, .sidebar-row):active:not(:disabled) { transform: scale(0.97); }`,
+  `.sage-desktop :is(.icon-button, .composer-mode-chip button, .user-message-version-nav .text-button, .settings-word-chip .text-button) { position: relative; }`,
+  `.sage-desktop :is(.icon-button, .sg-dialog-close, .composer-mode-chip button, .user-message-version-nav .text-button, .settings-word-chip .text-button)::before { content: ""; position: absolute; inset: -6px; }`,
+  `.sage-desktop .product-sidebar { transition: width var(--sage-motion); }`,
+  `.sage-desktop :is(.sg-dialog, .automation-dialog, .knowledge-dialog, .settings-modal) { animation: none; transition: opacity var(--sage-motion), transform ${SPRING_SNAPPY}, display var(--sage-motion) allow-discrete, overlay var(--sage-motion) allow-discrete; }`,
+  `.sage-desktop :is(.small-menu, .composer-slash-menu, .model-selector-menu, .sage-action-dock, .composer-advanced-popover, .ws-card-menu) { transition: opacity var(--sage-motion), transform ${SPRING_SNAPPY}, display var(--sage-motion) allow-discrete, overlay var(--sage-motion) allow-discrete; }`,
+  `.sage-desktop :is(.sage-side-chat-drawer, .artifact-rail) { transition: opacity var(--sage-motion), transform ${SPRING_SNAPPY}, display var(--sage-motion) allow-discrete, overlay var(--sage-motion) allow-discrete; }`,
+  `@starting-style { .sage-desktop :is(.sg-dialog, .automation-dialog, .knowledge-dialog, .settings-modal, .small-menu, .composer-slash-menu, .model-selector-menu, .sage-action-dock, .composer-advanced-popover, .ws-card-menu) { opacity: 0; transform: translateY(4px) scale(0.98); } .sage-desktop :is(.sage-side-chat-drawer, .artifact-rail) { opacity: 0; transform: translateX(12px); } }`,
+  `.sage-desktop :is(.sg-task-row, .partition-list .partition-row, .matter-roster .matter-row) { content-visibility: auto; contain-intrinsic-size: auto 76px; }`,
+  `@media (pointer: coarse) { .sage-desktop :is(.icon-button, .sg-dialog-close, .send-button) { min-width: 44px; min-height: 44px; } .sage-desktop :is(.primary-button, .sg-button, .sg-button-secondary, .text-button, .sidebar-row, .sg-segmented-item, .sg-choice-chip, .sg-menu-item, .page-tabs [role="tab"], .experts-filters button) { min-height: 44px; } }`,
+  `@media (max-width: 900px) { .sage-desktop .context-files-menu, .sage-desktop .context-submenu { left: 0; right: auto; bottom: calc(100% + 4px); max-width: calc(100vw - 32px); } }`,
+  `@media (max-width: 760px) { .sage-desktop :is(.page-tabs, .extensions-tabs, .sites-tabs, .mcp-tabs, .experts-filters, .session-stages ol) { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scroll-snap-type: x proximity; scroll-padding-inline: 12px; scrollbar-width: none; } .sage-desktop :is(.page-tabs [role="tab"], .extensions-tabs [role="tab"], .sites-tabs [role="tab"], .mcp-tabs [role="tab"], .experts-filters button, .session-stages li) { flex-shrink: 0; scroll-snap-align: start; } }`,
   `.sage-desktop .sidebar-tree-matter:focus-within .sidebar-tree-dot { visibility: hidden; }`,
   `.sage-desktop .sidebar-tree-matter:focus-within :is(.sidebar-tree-time, .sidebar-tree-archive) { display: inline-flex; }`,
   `.sage-desktop .session-title-edit:focus-visible .session-title-edit-hint { opacity: 1; }`,

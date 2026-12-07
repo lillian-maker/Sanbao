@@ -80,6 +80,7 @@ export function ExpertPortrait({
       alt={decorative ? '' : alias}
       width={size}
       height={size}
+      decoding="async"
       onError={() => setFailedSrc(src)}
     />
   )
