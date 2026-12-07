@@ -25236,6 +25236,46 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0640",
+      "title": "ADR-0640 · Sage 桌面端 Track 4A：全量 12 份样式表字号令牌化、compact (90%) 动态字号档与零裸 px 棘轮守卫",
+      "status": "accepted（2026-12-08）",
+      "date": "2026-12-08",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "将 12 份桌面样式表全部 669 处裸 font-size: Npx（排除 expert-avatar-initial）迁移为 7 级 var(--sage-fs-*) 令牌，并在 desktop-design-scale.spec.ts 固化 0 裸 px 棘轮门禁。",
+          "constraints": [
+            "12 份桌面样式表禁止新增非 expert-avatar-initial 的裸 font-size: Npx 声明",
+            "与动态字号成对的大字号紧行高采用无单位比例 line-height 防止 x-large 行间重叠"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "扩展 Dynamic Type 为 compact / standard / large / x-large 四档，compact 采用 10/11/12/12.5/14.5/18/25 px 阶梯并打通 contracts.ts、/.sage/settings、冷启动 HTML 注入与设置页分段控件。",
+          "constraints": [
+            "四档七级字号在单档内部与跨档位均严格单调递增，且 compact 保持 >= 10px 最小字号下限",
+            "standard 档继续严格等于 11/12/13/14/16/20/28 px 基线"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0641",
+      "title": "ADR-0641 · Sage 桌面端 Track 4B：历史兼容 DARK_MODE_STYLE 对比度提升至 WCAG AA / 1.4.11 标准",
+      "status": "accepted（2026-12-08）",
+      "date": "2026-12-08",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "在 theme-tokens.ts 中保留 DARK_MODE_STYLE 深色表面与主按钮底色，将其语义/链接/未读色对齐 SAGE_APPROVED_PAINTS.sage.dark，并将 faint/brand/focus/action-hover/border 提升至 WCAG AA (>=4.5:1) 与 1.4.11 (>=3.0:1) 达标值。",
+          "constraints": [
+            "不得修改 DARK_THEME_TOKENS 锚定基线或 5 套活动主题的 SAGE_APPROVED_PAINTS",
+            "DARK_MODE_STYLE 在 light 与 dark 基础模式下全 5 表面文字/语义对比度 >= 4.5:1，border/focus/brand-border >= 3.0:1，且 border-tertiary 始终弱于 border"
+          ]
+        }
+      ]
     }
   ]
 }

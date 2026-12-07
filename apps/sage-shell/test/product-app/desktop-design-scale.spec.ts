@@ -53,20 +53,28 @@ describe('desktop design scale (DESIGN.md)', () => {
     expect(over, 'use a value from the DESIGN.md scale').toEqual([])
   })
 
-  it('keeps Dynamic Type var(--sage-fs-*) references strictly within the 7-tier baseline scale (ADR-0636)', () => {
+  it('keeps Dynamic Type var(--sage-fs-*) references strictly within the 7-tier baseline scale and bans bare px font-sizes (ADR-0636 / ADR-0640)', () => {
     const standardValues = new Set(
       SAGE_TEXT_SCALE_TOKEN_NAMES.map((name) => Number.parseFloat(SAGE_TEXT_SCALE_TOKENS.standard[name])),
     )
     expect(standardValues).toEqual(FONT_SCALE)
     const allowed = new Set<string>(SAGE_TEXT_SCALE_TOKEN_NAMES)
     const unknown: string[] = []
+    const barePx: string[] = []
     for (const name of SHEETS) {
       const source = readFileSync(join(desktopDir, name), 'utf8')
       for (const match of source.matchAll(/var\(--sage-fs-([a-z-]+)\)/gu)) {
         if (!allowed.has(match[1]!)) unknown.push(`${name}: --sage-fs-${match[1]!}`)
       }
+      for (const [idx, line] of source.split('\n').entries()) {
+        if (line.includes('expert-avatar-initial')) continue
+        for (const match of line.matchAll(/font-size:\s*([0-9.]+)px\b/gu)) {
+          barePx.push(`${name}:${String(idx + 1)} (${match[1]}px)`)
+        }
+      }
     }
     expect(unknown).toEqual([])
+    expect(barePx, 'migrate bare font-size px declarations to var(--sage-fs-*)').toEqual([])
   })
 
   it('keeps the appearance style cards responsive at narrow windows', () => {

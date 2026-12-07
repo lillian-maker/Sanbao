@@ -27,11 +27,17 @@ function contrast(a: string, b: string): number {
 describe('GUI-03-A2 approved paint scope', () => {
   it('preserves standard/legacy-dark compatibility and enforces hue-matched dark surfaces & AA interaction contrast', () => {
     const changed = new Set(['canvas', 'sidebar', 'ink', 'muted', 'success', 'warning'])
+    // ADR-0641: legacy `dark` alias upgrades semantic, muted, link, hover-action and border contrast to WCAG AA / 1.4.11 while keeping dark surfaces intact.
+    const darkUpgraded = new Set([
+      'faint', 'quaternary', 'divider', 'divider-hairline', 'border', 'border-tertiary',
+      'brand-border', 'brand', 'focus', 'success', 'warning', 'action-hover', 'disabled-text', 'accent',
+    ])
     for (const { style, mode, tokens } of compatibility.rows) {
       const actual = resolveSageStyleTokens(style, mode) as Readonly<Record<string, string>>
       if (style === 'sage' || style === 'dark') {
         for (const role of compatibility.roles) {
-          if (style === 'dark' || !changed.has(role)) expect(actual[role], `${style}/${mode}/${role}`).toBe(tokens[role])
+          const skip = style === 'dark' ? darkUpgraded.has(role) : changed.has(role)
+          if (!skip) expect(actual[role], `${style}/${mode}/${role}`).toBe(tokens[role])
         }
       }
     }
@@ -40,6 +46,26 @@ describe('GUI-03-A2 approved paint scope', () => {
     expect(resolveSageStyleTokens('fashion-editorial', 'light').surface).not.toBe(
       resolveSageStyleTokens('fashion-editorial', 'light').canvas,
     )
+  })
+
+  it('keeps legacy DARK_MODE_STYLE compliant with WCAG AA text (>= 4.5:1) and 1.4.11 UI border (>= 3.0:1) contrast (ADR-0641)', () => {
+    const surfaces = ['canvas', 'sidebar', 'surface', 'raised', 'overlay'] as const
+    for (const mode of ['light', 'dark'] as const) {
+      const t = resolveSageStyleTokens('dark', mode)
+      for (const surface of surfaces) {
+        for (const textRole of ['ink', 'muted', 'faint', 'canvas-tertiary', 'link', 'success', 'warning', 'danger', 'brand'] as const) {
+          expect(contrast(t[textRole], t[surface]), `dark/${mode} ${textRole} on ${surface}`).toBeGreaterThanOrEqual(4.5)
+        }
+        for (const uiRole of ['border', 'brand-border', 'focus', 'field-border'] as const) {
+          expect(contrast(t[uiRole], t[surface]), `dark/${mode} ${uiRole} on ${surface}`).toBeGreaterThanOrEqual(3.0)
+        }
+      }
+      for (const state of ['action', 'action-hover', 'action-pressed'] as const) {
+        expect(contrast(t['action-text'], t[state]), `dark/${mode} action-text on ${state}`).toBeGreaterThanOrEqual(4.5)
+      }
+      expect(contrast(t['primary-text'], t.primary), `dark/${mode} primary-text on primary`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(t['unread-text'], t.unread), `dark/${mode} unread-text on unread`).toBeGreaterThanOrEqual(4.5)
+    }
   })
 
   it('keeps approved text and action-state pairs readable (>= 4.5:1) across all named styles', () => {
@@ -86,7 +112,7 @@ describe('GUI-03-A2 approved paint scope', () => {
   })
 
   it('applies canvas tertiary paint at the final home selector', () => {
-    expect(SAGE_DESKTOP_CSS).toContain('.welcome-content.sg-home .welcome-heading .sg-task-kicker { font-size: 14px; line-height: 22px; color: var(--sage-canvas-tertiary); }')
+    expect(SAGE_DESKTOP_CSS).toContain('.welcome-content.sg-home .welcome-heading .sg-task-kicker { font-size: var(--sage-fs-body); line-height: 22px; color: var(--sage-canvas-tertiary); }')
   })
 
   it('emits effective and unknown-system overrides from the same resolver', () => {

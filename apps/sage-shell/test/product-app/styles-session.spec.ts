@@ -23,7 +23,7 @@ describe('CUX-01 session stylesheet & token architecture (styles-session.ts)', (
     expect(SAGE_SESSION_CSS).toContain('[data-tone="success"]')
     expect(SAGE_SESSION_CSS).toContain('.sage-action-dock')
     expect(SAGE_SESSION_CSS).toContain('.sage-side-chat-drawer')
-    expect(SAGE_SESSION_CSS).toContain('.reply-body code { padding: 0 4px; font-size: 12px; line-height: inherit;')
+    expect(SAGE_SESSION_CSS).toContain('.reply-body code { padding: 0 4px; font-size: var(--sage-fs-sm); line-height: inherit;')
     expect(SAGE_SESSION_CSS).toContain('.md-code-header')
     expect(SAGE_SESSION_CSS).toContain('.md-code-lang')
     expect(SAGE_SESSION_CSS).toContain('.md-table-wrap')

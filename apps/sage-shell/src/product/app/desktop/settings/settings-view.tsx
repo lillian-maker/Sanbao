@@ -141,6 +141,7 @@ const APPEARANCE_DENSITY_OPTIONS = [
 ] as const
 
 const APPEARANCE_TEXT_SCALE_OPTIONS = [
+  { value: 'compact', label: '紧凑' },
   { value: 'standard', label: '标准' },
   { value: 'large', label: '大号' },
   { value: 'x-large', label: '超大号' },

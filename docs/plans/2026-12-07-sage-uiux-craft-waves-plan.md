@@ -24,25 +24,30 @@ source: human+ai
 | **UX-W2** | 7 级 `--sage-fs-*` Dynamic Type（`accessibility` 族 + 冷启动直出）、200% 缩放页头与 `.shell-topline` 隔离 | **done** | [ADR-0636](../adr/ADR-0636.md) (`c915c4014`) | `gate:full` 63/63 + Electron `x-large`/200% 实拍 |
 | **UX-W2.5** | D5 原生 `linear()` 弹簧与 `@starting-style`、触控热区/44px/窄窗 `scroll-snap`、渐进渲染、`design:lint` 与 `approval-inflight` 统一 | **done** | [ADR-0637](../adr/ADR-0637.md) (`fc2bc8bc1`) | `design:lint` + `gate:full` 63/63 + Electron 实拍 |
 | **UX-W3** | 窗口几何与重载持久化、单调 `readSeq` 竞态守卫、发送挂起回显、离线只读快照、`settling-stale`、乐观开关与侧栏/页面 FSM | **done** | [ADR-0638](../adr/ADR-0638.md) (`0fcd58887`) | `design:lint` + `gate:full` 63/63 + 离线/重载/并发单测 |
-| **UX-W4** | AI 信任证据分层、高风险审批二次防护、Composer 自主性/规划/派生、多行编辑、计划微调、MCP 卖家化与二级分面/侧栏解耦 | **done** | [ADR-0639](../adr/ADR-0639.md) | `design:lint` + `gate:full` 63/63 + 信任/分面/FSM 单测 |
-| **Track 4（下一批可选决策）** | **D3 672 处裸 `px` 全面令牌化 / `90%` 紧凑档、D4 `DARK_MODE_STYLE` WCAG AA 独立 ADR，以及外部阻塞票（`BC-18`/`BC-19`/`BC-22`）** | **optional / next decision** | 按需立项（`ADR-0640`） | 各自独立 ADR、色差单测与门禁 |
+| **UX-W4** | AI 信任证据分层、高风险审批二次防护、Composer 自主性/规划/派生、多行编辑、计划微调、MCP 卖家化与二级分面/侧栏解耦 | **done** | [ADR-0639](../adr/ADR-0639.md) (`700aa9992`) | `design:lint` + `gate:full` 63/63 + 信任/分面/FSM 单测 |
+| **Track 4A (D3)** | 12 份桌面样式表 669 处裸 `px` 字号全量令牌化、30 处紧行高放宽、`compact (90%)` 动态字号档与零裸 `px` 棘轮守卫 | **done** | [ADR-0640](../adr/ADR-0640.md) | `design:lint` + `gate:full` 63/63 + 零裸 px 棘轮 |
+| **Track 4B (D4)** | 历史兼容 `DARK_MODE_STYLE` 对比度调优至 WCAG AA (`>= 4.5:1`) 与 1.4.11 (`>= 3.0:1`) | **done** | [ADR-0641](../adr/ADR-0641.md) | `gate:full` 63/63 + `theme-a2` 全 5 表面色差单测 |
+| **Track 4C（外部阻塞）** | `BC-18` / `BC-19` / `BC-22`（外部业务凭据、渠道 Webhook 出口或真实计费供应商接入） | **blocked (external)** | 待外部前提就绪后立项 | 外部契约与沙箱凭据 |
 
 ---
 
-## 主干波次（UX-W1 至 UX-W4）已全部闭环
+## 本地可闭环波次（UX-W1 至 Track 4B）已全部完成
 
-核心 69 项 UI/UX 体验审计中的所有可本地闭环项已完成 5 轮交付（`UX-W1` → `UX-W2` → `UX-W2.5` → `UX-W3` → `UX-W4`）。
+核心 69 项 UI/UX 体验审计中的所有可本地闭环项已完成交付（`UX-W1` → `UX-W2` → `UX-W2.5` → `UX-W3` → `UX-W4` → `Track 4A` → `Track 4B`）。
 
-### 下一批可选深耕议题（Track 4 · 按需立项 `ADR-0640`）
+### 剩余外部阻塞与可选运行态抽检
 
-1. **Track 4A · D3 样式表剩余裸 `px` 全面切换至 `--sage-fs-*` 令牌 + `compact (90%)` 档位**
-   - 范围：`apps/sage-shell/src/product/app/desktop/styles*.ts` 与 `apps/sage-shell/src/product/theme-tokens.ts`。
-   - 交付：清零剩余组件级裸 `font-size: Npx` 声明，使 `large`/`x-large` 覆盖全部次级控件与弹窗细节；如业务需要同步开放 `compact` 紧凑字号档。
-2. **Track 4B · D4 `DARK_MODE_STYLE`（历史兼容暗色别名）WCAG AA 独立调优**
-   - 范围：`apps/sage-shell/src/product/theme-paints.ts` 与 `apps/sage-shell/test/theme-tokens.spec.ts`。
-   - 交付：独立 ADR 评审并提升历史 `dark` 别名中仍低于 `4.5:1` 的 muted/border 对比度（当前 5 套活动主题已全部达标）。
-3. **Track 4C · 外部阻塞票（`BC-18` / `BC-19` / `BC-22`）**
+1. **Track 4C · 外部阻塞票（`BC-18` / `BC-19` / `BC-22`）**
    - 状态：需先补齐外部业务凭据、渠道 Webhook 出口或真实付费供应商接入契约，待外部前提就绪后再立项。
+2. **可选运行态视觉抽检**
+   - 范围：在真实 Electron 窗口下抽检 Wave 3 / Wave 4 / Track 4A（`compact` 与 `x-large`）与 Track 4B（`style=dark`）的实机渲染截图。
+
+---
+
+## 已完成里程碑：Track 4A & Track 4B（ADR-0640 / ADR-0641）
+
+1. **`Track 4A`（[ADR-0640](../adr/ADR-0640.md)）**：12 份桌面样式表全部 669 处裸 `font-size: Npx`（排除 `.expert-avatar-initial`）迁移至 `var(--sage-fs-*)` 并放宽 30 处大字号紧行高；新增 `compact (~90%)` 动态字号档并打通 `contracts.ts`、`/.sage/settings`、冷启动 HTML 注入与设置页控件；`desktop-design-scale.spec.ts` 固化零裸 `px` 棘轮。
+2. **`Track 4B`（[ADR-0641](../adr/ADR-0641.md)）**：历史兼容 `DARK_MODE_STYLE` 保留冷石板深色表面与主按钮底色，对齐 `SAGE_APPROVED_PAINTS.sage.dark` 并提升 `faint`/`brand`/`focus`/`action-hover`/`border` 至 WCAG AA（`>= 4.5:1`）与 1.4.11（`>= 3.0:1`），由 `theme-a2.spec.ts` 全 5 表面色差单测守住。
 
 ---
 

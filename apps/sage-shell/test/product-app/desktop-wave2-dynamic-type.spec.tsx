@@ -46,13 +46,13 @@ function findRadio(container: HTMLElement, group: string, label: string): HTMLBu
 describe('ADR-0636 Wave 2 Dynamic Type UI, persistence rollback, 200% zoom header and topline separation', () => {
   it('switches data-sage-text-scale live, persists via /.sage/settings accessibility family, and syncs session bag', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-    let storedScale: 'standard' | 'large' | 'x-large' = 'standard'
+    let storedScale: 'compact' | 'standard' | 'large' | 'x-large' = 'standard'
     const posts: Array<Record<string, unknown>> = []
     const settings = createSettingsController({
       createSignal: signal,
       fetcher: async (_url, init) => {
         if ((init?.method ?? 'GET') === 'POST') {
-          const body = JSON.parse(String(init?.body ?? '{}')) as { family?: string; patch?: { textScale?: 'standard' | 'large' | 'x-large' } }
+          const body = JSON.parse(String(init?.body ?? '{}')) as { family?: string; patch?: { textScale?: 'compact' | 'standard' | 'large' | 'x-large' } }
           posts.push(body)
           if (body.family === 'accessibility' && body.patch?.textScale) storedScale = body.patch.textScale
           return Response.json({ state: 'saved', family: 'accessibility', savedAt: '2026-12-07T01:00:00.000Z' })
@@ -100,6 +100,15 @@ describe('ADR-0636 Wave 2 Dynamic Type UI, persistence rollback, 200% zoom heade
     expect(readSessionWindowBag().textScale).toBe('x-large')
     expect(findRadio(container, '文字大小', '超大号').getAttribute('aria-checked')).toBe('true')
     expect(container.textContent).toContain('字号已保存并立即生效')
+
+    await act(async () => {
+      findRadio(container, '文字大小', '紧凑').click()
+      await vi.waitFor(() => expect(posts.length).toBe(2))
+    })
+    expect(posts[1]).toEqual({ family: 'accessibility', patch: { textScale: 'compact' } })
+    expect(document.documentElement.getAttribute('data-sage-text-scale')).toBe('compact')
+    expect(readSessionWindowBag().textScale).toBe('compact')
+    expect(findRadio(container, '文字大小', '紧凑').getAttribute('aria-checked')).toBe('true')
   })
 
   it('rolls back data-sage-text-scale and shows honest refusal copy when POST /.sage/settings is refused', async () => {

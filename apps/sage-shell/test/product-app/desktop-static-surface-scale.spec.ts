@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-import { SAGE_DENSITY_TOKEN_NAMES, SAGE_THEME_TOKEN_NAMES } from '../../src/product/theme-tokens.js'
+import { SAGE_DENSITY_TOKEN_NAMES, SAGE_TEXT_SCALE_TOKEN_NAMES, SAGE_THEME_TOKEN_NAMES } from '../../src/product/theme-tokens.js'
 import { SAGE_DESKTOP_CSS } from '../../src/product/app/desktop/styles.js'
 import { SAGE_DESKTOP_STATIC_SURFACE_CSS } from '../../src/product/app/desktop/ui/styles-static-surface.js'
 
@@ -60,11 +60,14 @@ describe('SUI-02 static surface stylesheet scale & elevation guards', () => {
 
     const declaredTheme = new Set<string>(SAGE_THEME_TOKEN_NAMES)
     const declaredDensity = new Set<string>(SAGE_DENSITY_TOKEN_NAMES)
-    const usedTheme = [...SAGE_DESKTOP_STATIC_SURFACE_CSS.matchAll(/var\(--sage-(?!density-)([a-z-]+)\)/gu)].map((m) => m[1]!)
+    const declaredTextScale = new Set<string>(SAGE_TEXT_SCALE_TOKEN_NAMES)
+    const usedTheme = [...SAGE_DESKTOP_STATIC_SURFACE_CSS.matchAll(/var\(--sage-(?!density-|fs-)([a-z-]+)\)/gu)].map((m) => m[1]!)
     const usedDensity = [...SAGE_DESKTOP_STATIC_SURFACE_CSS.matchAll(/var\(--sage-density-([a-z-]+)\)/gu)].map((m) => m[1]!)
+    const usedTextScale = [...SAGE_DESKTOP_STATIC_SURFACE_CSS.matchAll(/var\(--sage-fs-([a-z-]+)\)/gu)].map((m) => m[1]!)
 
     expect([...new Set(usedTheme)].filter((name) => !declaredTheme.has(name))).toEqual([])
     expect([...new Set(usedDensity)].filter((name) => !declaredDensity.has(name))).toEqual([])
+    expect([...new Set(usedTextScale)].filter((name) => !declaredTextScale.has(name))).toEqual([])
   })
 
   it('strictly obeys DESIGN.md font, radius, and 4px spacing scales', () => {
@@ -100,7 +103,7 @@ describe('SUI-02 static surface stylesheet scale & elevation guards', () => {
     }
 
     expect(SAGE_DESKTOP_STATIC_SURFACE_CSS).toContain('.sage-desktop .sg-page-header h1')
-    expect(SAGE_DESKTOP_STATIC_SURFACE_CSS).toContain('font-size: 20px')
+    expect(SAGE_DESKTOP_STATIC_SURFACE_CSS).toContain('font-size: var(--sage-fs-page)')
     expect(SAGE_DESKTOP_STATIC_SURFACE_CSS).not.toContain('.home-hero-title')
     expect(SAGE_DESKTOP_STATIC_SURFACE_CSS).not.toContain('.first-run-panel h1')
 

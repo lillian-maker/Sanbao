@@ -288,34 +288,42 @@ describe('the Sage semantic density token owner (RUNTIME-03B)', () => {
   })
 })
 
-describe('the Sage Dynamic Type text-scale token owner (ADR-0636)', () => {
-  it('owns the exact 7-tier semantic font scale monotonically increasing across standard, large and x-large', () => {
+describe('the Sage Dynamic Type text-scale token owner (ADR-0636 / ADR-0640)', () => {
+  it('owns the exact 7-tier semantic font scale monotonically increasing across compact, standard, large and x-large', () => {
     expect(SAGE_TEXT_SCALE_TOKEN_NAMES).toEqual(['xs', 'sm', 'body-sm', 'body', 'section', 'page', 'display'])
+    expect(SAGE_TEXT_SCALE_TOKENS.compact).toEqual({
+      xs: '10px', sm: '11px', 'body-sm': '12px', body: '12.5px', section: '14.5px', page: '18px', display: '25px',
+    })
     expect(SAGE_TEXT_SCALE_TOKENS.standard).toEqual({
       xs: '11px', sm: '12px', 'body-sm': '13px', body: '14px', section: '16px', page: '20px', display: '28px',
     })
-    for (const scale of ['standard', 'large', 'x-large'] as const) {
+    for (const scale of ['compact', 'standard', 'large', 'x-large'] as const) {
       const tokens = SAGE_TEXT_SCALE_TOKENS[scale]
       expect(Object.isFrozen(tokens)).toBe(true)
       const values = SAGE_TEXT_SCALE_TOKEN_NAMES.map((name) => Number.parseFloat(tokens[name]))
+      expect(values[0]!, `${scale} readability floor`).toBeGreaterThanOrEqual(10)
       for (let i = 1; i < values.length; i += 1) {
         expect(values[i]!, `${scale} monotonic`).toBeGreaterThan(values[i - 1]!)
       }
     }
     for (const name of SAGE_TEXT_SCALE_TOKEN_NAMES) {
+      const cmp = Number.parseFloat(SAGE_TEXT_SCALE_TOKENS.compact[name])
       const std = Number.parseFloat(SAGE_TEXT_SCALE_TOKENS.standard[name])
       const lg = Number.parseFloat(SAGE_TEXT_SCALE_TOKENS.large[name])
       const xl = Number.parseFloat(SAGE_TEXT_SCALE_TOKENS['x-large'][name])
+      expect(std, `${name} standard > compact`).toBeGreaterThan(cmp)
       expect(lg, `${name} large > standard`).toBeGreaterThan(std)
       expect(xl, `${name} x-large > large`).toBeGreaterThan(lg)
     }
   })
 
-  it('renders explicit :root[data-sage-text-scale] blocks with honest standard default', () => {
+  it('renders explicit :root[data-sage-text-scale] blocks with honest standard default and compact tier', () => {
     const css = renderSageTextScaleTokenCss()
+    expect(css).toContain(':root[data-sage-text-scale="compact"]')
     expect(css).toContain(':root,\n:root[data-sage-text-scale="standard"]')
     expect(css).toContain(':root[data-sage-text-scale="large"]')
     expect(css).toContain(':root[data-sage-text-scale="x-large"]')
+    expect(css).toContain('--sage-fs-body: 12.5px;')
     expect(css).toContain('--sage-fs-body: 14px;')
     expect(css).toContain('--sage-fs-body: 16px;')
     expect(css).toContain('--sage-fs-body: 18px;')

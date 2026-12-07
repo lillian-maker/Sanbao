@@ -338,8 +338,9 @@ const MINIMAL_FOCUS: SageStyleOverlay = Object.freeze({
   motion: '160ms cubic-bezier(0.22, 1, 0.36, 1)',
 })
 
-/** Frame 96-98 深色模式：与 DARK_THEME_TOKENS 同一 Figma 实测调色板，并补齐语义/禁用角色，
- *  使深色样式在任何 theme-effective 下都不回落到亮色语义值。 */
+/** Frame 96-98 深色模式兼容别名（ADR-0641）：保留冷石板深色表面层级，并将语义/次级文字、
+ *  链接、未读徽标、悬停主按钮与交互边框全部提升至 WCAG AA / 1.4.11 达标对比度，与
+ *  `SAGE_APPROVED_PAINTS.sage.dark` 对齐，且在任何 theme-effective 下都不回落到亮色语义值。 */
 const DARK_MODE_STYLE: SageStyleOverlay = Object.freeze({
   canvas: '#0f151c',
   sidebar: '#141b24',
@@ -350,36 +351,36 @@ const DARK_MODE_STYLE: SageStyleOverlay = Object.freeze({
   highlight: '#e6edf5',
   ink: '#e6edf5',
   muted: '#a7b4c2',
-  faint: '#8593a3',
-  quaternary: '#3a4757',
-  divider: '#2a3644',
-  'divider-hairline': '#1f2933',
-  border: '#2a3644',
-  'border-tertiary': '#1f2933',
-  'brand-border': '#4a76ad',
-  brand: '#4a76ad',
-  focus: '#4a76ad',
-  success: '#2e7d5b',
-  warning: '#9a5b13',
+  faint: '#9aa8b8',
+  quaternary: '#617386',
+  divider: '#4d5f73',
+  'divider-hairline': '#2a3644',
+  border: '#6e8196',
+  'border-tertiary': '#394859',
+  'brand-border': '#7ca6d6',
+  brand: '#7ca6d6',
+  focus: '#7ca6d6',
+  success: '#5bb98c',
+  warning: '#e0a458',
   danger: '#f19b9b',
   action: '#4a76ad',
-  'action-hover': '#5b90c4',
+  'action-hover': '#3d69a0',
   'action-pressed': '#396397',
   'action-text': '#ffffff',
   'brand-action': '#396397',
   'brand-action-hover': '#4a76ad',
   'tag-text': '#e6edf5',
   disabled: '#2a3644',
-  'disabled-text': '#3a4757',
-  accent: '#9a5b13',
+  'disabled-text': '#8a9aad',
+  accent: '#e0a458',
   primary: '#4a76ad',
   'primary-text': '#ffffff',
-  unread: '#2a3644',
-  'unread-text': '#4a76ad',
-  attachment: '#1c2a3b',
-  link: '#4a76ad',
-  'field-border': '#4a76ad',
-  'canvas-tertiary': '#8593a3',
+  unread: '#396397',
+  'unread-text': '#ffffff',
+  attachment: '#1d2631',
+  link: '#8fb0d6',
+  'field-border': '#7ca6d6',
+  'canvas-tertiary': '#9aa8b8',
   radius: '14px',
   shadow: '0 8px 24px rgba(0, 0, 0, 0.4)',
   motion: '140ms ease-out',
@@ -641,7 +642,7 @@ export function renderSageDensityTokenCss(): string {
   ].join('\n\n')
 }
 
-export type SageTextScaleName = 'standard' | 'large' | 'x-large'
+export type SageTextScaleName = 'compact' | 'standard' | 'large' | 'x-large'
 
 export const SAGE_TEXT_SCALE_TOKEN_NAMES = [
   'xs',
@@ -656,10 +657,20 @@ export const SAGE_TEXT_SCALE_TOKEN_NAMES = [
 export type SageTextScaleTokenName = (typeof SAGE_TEXT_SCALE_TOKEN_NAMES)[number]
 export type SageTextScaleTokens = Readonly<Record<SageTextScaleTokenName, string>>
 
-/** Wave 2 (ADR-0636): 7-tier Dynamic Type semantic scale. `standard` equals the locked
- *  11 / 12 / 13 / 14 / 16 / 20 / 28 px DESIGN.md baseline; `large` and `x-large` scale body
- *  and UI tiers generously while growing display titles sub-linearly so headings stay balanced. */
+/** Wave 2 (ADR-0636) + Track 4A (ADR-0640): 7-tier Dynamic Type semantic scale.
+ *  `compact` provides a ~90% high-density option with a 10px readability floor; `standard` equals
+ *  the locked 11 / 12 / 13 / 14 / 16 / 20 / 28 px DESIGN.md baseline; `large` and `x-large` scale
+ *  body and UI tiers generously while growing display titles sub-linearly so headings stay balanced. */
 export const SAGE_TEXT_SCALE_TOKENS: Readonly<Record<SageTextScaleName, SageTextScaleTokens>> = Object.freeze({
+  compact: Object.freeze({
+    xs: '10px',
+    sm: '11px',
+    'body-sm': '12px',
+    body: '12.5px',
+    section: '14.5px',
+    page: '18px',
+    display: '25px',
+  }),
   standard: Object.freeze({
     xs: '11px',
     sm: '12px',
@@ -699,6 +710,7 @@ function renderTextScaleDeclarations(scale: SageTextScaleName, indentation = '  
 /** Render Dynamic Type semantic font-size tokens keyed on `:root[data-sage-text-scale]`. */
 export function renderSageTextScaleTokenCss(): string {
   return [
+    `:root[data-sage-text-scale="compact"] {\n${renderTextScaleDeclarations('compact')}\n}`,
     `:root,\n:root[data-sage-text-scale="standard"] {\n${renderTextScaleDeclarations('standard')}\n}`,
     `:root[data-sage-text-scale="large"] {\n${renderTextScaleDeclarations('large')}\n}`,
     `:root[data-sage-text-scale="x-large"] {\n${renderTextScaleDeclarations('x-large')}\n}`,

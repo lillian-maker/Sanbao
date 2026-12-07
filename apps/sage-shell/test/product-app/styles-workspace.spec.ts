@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-import { SAGE_DENSITY_TOKEN_NAMES, SAGE_THEME_TOKEN_NAMES } from '../../src/product/theme-tokens.js'
+import { SAGE_DENSITY_TOKEN_NAMES, SAGE_TEXT_SCALE_TOKEN_NAMES, SAGE_THEME_TOKEN_NAMES } from '../../src/product/theme-tokens.js'
 import { DESKTOP_COPY } from '../../src/product/app/desktop/ui/copy-catalog.js'
 import { SAGE_DESKTOP_WORKSPACE_CSS } from '../../src/product/app/desktop/workspace/styles-workspace.js'
 
@@ -36,11 +36,14 @@ describe('WSX-01 styles-workspace & DESKTOP_COPY.workspace', () => {
 
     const declaredTheme = new Set<string>(SAGE_THEME_TOKEN_NAMES)
     const declaredDensity = new Set<string>(SAGE_DENSITY_TOKEN_NAMES)
-    const usedTheme = [...SAGE_DESKTOP_WORKSPACE_CSS.matchAll(/var\(--sage-(?!density-)([a-z-]+)\)/gu)].map((m) => m[1]!)
+    const declaredTextScale = new Set<string>(SAGE_TEXT_SCALE_TOKEN_NAMES)
+    const usedTheme = [...SAGE_DESKTOP_WORKSPACE_CSS.matchAll(/var\(--sage-(?!density-|fs-)([a-z-]+)\)/gu)].map((m) => m[1]!)
     const usedDensity = [...SAGE_DESKTOP_WORKSPACE_CSS.matchAll(/var\(--sage-density-([a-z-]+)\)/gu)].map((m) => m[1]!)
+    const usedTextScale = [...SAGE_DESKTOP_WORKSPACE_CSS.matchAll(/var\(--sage-fs-([a-z-]+)\)/gu)].map((m) => m[1]!)
 
     expect([...new Set(usedTheme)].filter((name) => !declaredTheme.has(name))).toEqual([])
     expect([...new Set(usedDensity)].filter((name) => !declaredDensity.has(name))).toEqual([])
+    expect([...new Set(usedTextScale)].filter((name) => !declaredTextScale.has(name))).toEqual([])
   })
 
   it('obeys DESIGN.md font, radius, 4px spacing, zero-shadow card, and narrow-window breakpoints', () => {

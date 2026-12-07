@@ -4,6 +4,8 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0641 | Sage 桌面端 Track 4B：历史兼容 `DARK_MODE_STYLE` 对比度调优，保留冷石板深色表面与主按钮底色，将语义/链接/未读色对齐 `SAGE_APPROVED_PAINTS.sage.dark` 并提升 `faint`/`brand`/`focus`/`action-hover`/`border` 至 WCAG AA (`>= 4.5:1`) 与 1.4.11 (`>= 3.0:1`)。 | accepted（2026-12-08） | [Note](../notes/implemented/surface/2026-12-08-sage-uiux-track4b-legacy-dark-wcag-contrast.md) |
+| ADR-0640 | Sage 桌面端 Track 4A：12 份桌面样式表全部 669 处裸 `font-size: Npx` 迁移至 7 级 `var(--sage-fs-*)` 语义令牌（同步放宽 30 处紧行高），新增 `compact (~90%)` 动态字号档（`10/11/12/12.5/14.5/18/25 px`）并固化零裸 `px` 单测棘轮。 | accepted（2026-12-08） | [Note](../notes/implemented/surface/2026-12-08-sage-uiux-track4a-full-font-tokens-and-compact-scale.md) |
 | ADR-0639 | Sage 桌面端 UI/UX 工艺升级 Wave 4：`CiteStrip` 工具实测引用分级（已核验 vs 模型外链）、高风险审批视觉隔离与两段确认、Composer 一级规划开关/专家权限档位/锁定带摘要新建、自适应多行消息编辑、计划步骤行内微调、MCP 卖家化渐进披露、任务/知识/资产二级分面与一键清空及侧栏折叠箭头解耦。 | accepted（2026-12-08） | [Note](../notes/implemented/surface/2026-12-08-sage-uiux-wave4-trust-composer-and-facets.md) |
 | ADR-0638 | Sage 桌面端 UI/UX 工艺升级 Wave 3：主进程 `<SAGE_ROOT>/preferences/window-state.v1` 窗口几何原子持久化与多屏钳位、`session-window-bag` 重载恢复、单调 `readSeq` + `AbortController` 竞态守卫、发送即时挂起回显、`stale-offline` 离线只读快照、`settling-stale` 非闪空桥接、可逆开关乐观态与 `SidebarOverlay` / `deriveDesktopShellGate` 容器 FSM。 | accepted（2026-12-08） | [Note](../notes/implemented/surface/2026-12-08-sage-uiux-wave3-resilience-persistence-and-fsm.md) |
 | ADR-0637 | Sage 桌面端 UI/UX 工艺升级 Wave 2.5：D5 原生 CSS `linear()` 弹簧与 `@starting-style` 可逆进退场、触控热区/粗指针 44px/窄窗 `scroll-snap`、`markdown` 含外链 O(1) 分块引用与大表 50 行渐进展开、`pnpm run design:lint` 与 `approval-inflight` 拼写统一。 | accepted（2026-12-07） | [Note](../notes/implemented/surface/2026-12-07-sage-uiux-wave25-spring-motion-touch-and-rendering.md) |

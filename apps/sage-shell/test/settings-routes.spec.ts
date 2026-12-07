@@ -576,13 +576,18 @@ describe('the notifications family round-trips through /.sage/settings', () => {
   })
 })
 
-describe('the accessibility Dynamic Type family round-trips through /.sage/settings (ADR-0636)', () => {
-  it('saves standard/large/x-large textScale and persists across fresh store assembly', async () => {
+describe('the accessibility Dynamic Type family round-trips through /.sage/settings (ADR-0636 / ADR-0640)', () => {
+  it('saves compact/standard/large/x-large textScale and persists across fresh store assembly', async () => {
     const root = await freshRoot()
     const providers = assembleSettingsProviders(root)
 
     const initialBody = await (await call(providers)).json() as { families?: Record<string, Record<string, unknown>> }
     expect(initialBody.families?.accessibility).toEqual({ textScale: 'standard' })
+
+    const savedCompact = await post(providers, { family: 'accessibility', patch: { textScale: 'compact' } })
+    expect(savedCompact.status).toBe(200)
+    const rereadCompact = await (await call(assembleSettingsProviders(root))).json() as { families?: Record<string, Record<string, unknown>> }
+    expect(rereadCompact.families?.accessibility).toEqual({ textScale: 'compact' })
 
     const saved = await post(providers, { family: 'accessibility', patch: { textScale: 'x-large' } })
     expect(saved.status).toBe(200)

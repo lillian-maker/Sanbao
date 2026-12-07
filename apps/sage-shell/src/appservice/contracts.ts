@@ -2445,8 +2445,8 @@ export function parseNotificationPatch(value: unknown): Partial<NotificationSett
   return record as Partial<NotificationSettingsValues>
 }
 
-/** Wave 2 (ADR-0636): Dynamic Type scale tiers mirrored onto `:root[data-sage-text-scale]`. */
-export const SAGE_TEXT_SCALES = ['standard', 'large', 'x-large'] as const
+/** Wave 2 (ADR-0636) + Track 4A (ADR-0640): Dynamic Type scale tiers mirrored onto `:root[data-sage-text-scale]`. */
+export const SAGE_TEXT_SCALES = ['compact', 'standard', 'large', 'x-large'] as const
 export type SageTextScale = (typeof SAGE_TEXT_SCALES)[number]
 
 export interface AccessibilitySettingsValues {
@@ -2457,12 +2457,16 @@ export const ACCESSIBILITY_SETTINGS_DEFAULTS: AccessibilitySettingsValues = {
   textScale: 'standard',
 }
 
+function isSageTextScaleValue(value: unknown): value is SageTextScale {
+  return typeof value === 'string' && (SAGE_TEXT_SCALES as readonly string[]).includes(value)
+}
+
 export function readAccessibilitySettingsValues(value: unknown): AccessibilitySettingsValues {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return ACCESSIBILITY_SETTINGS_DEFAULTS
   const record = value as Record<string, unknown>
   const scale = record.textScale
   return {
-    textScale: scale === 'standard' || scale === 'large' || scale === 'x-large' ? scale : 'standard',
+    textScale: isSageTextScaleValue(scale) ? scale : 'standard',
   }
 }
 
@@ -2472,7 +2476,7 @@ export function parseAccessibilityPatch(value: unknown): Partial<AccessibilitySe
   const keys = Object.keys(record)
   if (keys.length !== 1 || keys[0] !== 'textScale') return undefined
   const scale = record.textScale
-  if (scale !== 'standard' && scale !== 'large' && scale !== 'x-large') return undefined
+  if (!isSageTextScaleValue(scale)) return undefined
   return { textScale: scale }
 }
 
