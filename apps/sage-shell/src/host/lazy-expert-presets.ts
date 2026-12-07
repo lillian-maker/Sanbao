@@ -194,7 +194,6 @@ export function installLazyExpertPresets(
 
   const origRegister = target.register
   const origList = target.list
-  const origRemoteExportList = target.remoteExportList
   const origResolve = target.resolve
   const origMount = target.mount
   const origRecompose = target.recompose
@@ -342,7 +341,6 @@ export function installLazyExpertPresets(
     }
   }
 
-  void origRemoteExportList
   return async () => {
     const toDispose = disposers.splice(0).reverse()
     await Promise.allSettled(toDispose.map((fn) => fn()))
