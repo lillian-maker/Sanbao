@@ -9,6 +9,7 @@ import {
 } from './inbox-messages.js'
 import { formatRelativeTime } from '../ui/relative-time.js'
 import { explainRefusal } from '../ui/reason-copy.js'
+import { createDesktopDraftWithFields } from '../lifecycle-actions.js'
 import type { Page } from '../desktop-home-content.js'
 import { fetchInboxChannels, type InboxChannelEntry } from './inbox-directory.js'
 import { deriveInboxMessageTriage, InboxMessageTriageBar, InboxWakeFunnelCard } from './inbox-triage-and-funnel.js'
@@ -95,18 +96,13 @@ function MessageCard({ message, matters, busy, armed, annotating, onRead, onLink
     setConvertNote('')
     try {
       const triage = deriveInboxMessageTriage(message)
-      const response = await fetch('/.sage/draft/create', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          goal: `[来自收件箱: ${INBOX_MESSAGE_CHANNEL_LABELS[message.channelType]}/${message.senderName}] ${message.text.slice(0, 180)}`,
-          deliverable: '收件消息处置任务',
-          responsibleParty: triage.recommendedExpert,
-        }),
+      const outcome = await createDesktopDraftWithFields({
+        goal: `[来自收件箱: ${INBOX_MESSAGE_CHANNEL_LABELS[message.channelType]}/${message.senderName}] ${message.text.slice(0, 180)}`,
+        deliverable: '收件消息处置任务',
+        responsibility: triage.recommendedExpert,
       })
-      const out = await response.json().catch(() => null) as { state?: string; code?: string; draft?: { draftId?: string } } | null
-      if (out?.state === 'created' && typeof out.draft?.draftId === 'string' && out.draft.draftId !== '') {
-        const draftId = out.draft.draftId
+      if (outcome.ok && outcome.draftId !== null) {
+        const draftId = outcome.draftId
         const linked = await onLinkDraft(draftId)
         setCreatedDraftId(draftId)
         setConvertNote(linked
@@ -114,7 +110,7 @@ function MessageCard({ message, matters, busy, armed, annotating, onRead, onLink
           : `已生成草稿 ${draftId}，消息关联未保存。`)
         return
       }
-      setConvertNote(explainRefusal('转为新任务未生效', out?.code ?? 'draft-unavailable'))
+      setConvertNote(explainRefusal('转为新任务未生效', outcome.code ?? 'draft-unavailable'))
     } catch {
       setConvertNote('转为新任务未生效，请稍后重试。')
     } finally {

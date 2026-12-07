@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 export const RUNTIME_ENTRY = 'lib/main/index.js'
 export const RUNTIME_ASSETS = Object.freeze([
   'lib/main/commerce-mcp-server.js',
+  'lib/main/knowledge/knowledge-recall-mcp.js',
 ])
 export const PROVIDED_MODULES = Object.freeze(['electron'])
 

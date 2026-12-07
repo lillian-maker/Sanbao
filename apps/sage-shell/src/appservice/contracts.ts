@@ -765,6 +765,7 @@ export type KnowledgeBaseCreateRequest =
     readonly worktreeIsolationEnabled?: boolean
     readonly sessionSearchEnabled?: boolean
     readonly commerceOperatorsMcpEnabled?: boolean
+    readonly knowledgeRecallMcpEnabled?: boolean
     readonly companionBrowserEnabled?: boolean
     readonly mobilePairingAction?: 'mint' | 'revoke'
     readonly mobilePairingAllowLan?: boolean
@@ -1576,6 +1577,7 @@ export type DomainSourceView =
     readonly sourceId: string
     readonly armed: boolean
     readonly reason: string | null
+    readonly endpointUrl?: string
   }
 
 /** T9: the read half rides `/.sage/state`'s `domain` slot — tickets and the
@@ -4082,6 +4084,7 @@ export type RuntimeCapabilitiesStatus =
       readonly worktreeIsolationEnabled: boolean
       readonly sessionSearchEnabled: boolean
       readonly commerceOperatorsMcpEnabled: boolean
+      readonly knowledgeRecallMcpEnabled?: boolean
       readonly companionBrowserEnabled: boolean
       readonly pairingCode: string | null
       readonly pairingExpiresAt: string | null
@@ -4345,7 +4348,7 @@ export interface ServiceProviders {
   /** Ticket 012 (write half): rename / delete-registration / reorder, each over the bridge. */
   readonly mutateWorkspace: (request: WorkspaceMutationRequest) => Promise<Response>
   /** Ticket 013: list candidates inside one adopted workspace. */
-  readonly listFileCandidates: (request: { readonly workspaceRoot: string, readonly path: string }) => Promise<Response>
+  readonly listFileCandidates: (request: { readonly workspaceRoot: string, readonly path: string, readonly includeDirectories?: boolean }) => Promise<Response>
   /** Ticket 013: create a reference from a candidate path — a stat, never a content read. */
   readonly createFileReference: (request: { readonly workspaceRoot: string, readonly path: string }) => Promise<Response>
   /** Ticket 013: use a reference — re-stat first, then (only if unchanged) read the content. */

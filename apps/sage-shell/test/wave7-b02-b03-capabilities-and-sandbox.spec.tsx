@@ -96,6 +96,7 @@ describe('Wave 7 B02 + B03: 0.2.2-rc.5 Native Capabilities, Process Sandbox & Co
       worktreeIsolationEnabled: false,
       sessionSearchEnabled: false,
       agentTeamEnabled: true,
+      knowledgeRecallMcpEnabled: false,
       mobilePairingAction: 'revoke',
     })
     expect(reset.ok).toBe(true)

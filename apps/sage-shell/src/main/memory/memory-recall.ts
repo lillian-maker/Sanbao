@@ -52,6 +52,9 @@ export interface RecallOptions {
   readonly activeWorkspaceRef?: string | null
   /** A20: when true, do not increment entry citationCount (used for dry-run previews). */
   readonly skipCitationIncrement?: boolean
+  /** BC-04: decouple personal memory recall from local knowledge-base RAG when recallEnabled=false. */
+  readonly includeMemory?: boolean
+  readonly includeKnowledge?: boolean
 }
 
 export function recallIndexPath(root: string): string {
@@ -141,6 +144,10 @@ function recallTerms(text: string): string[] {
   return [...terms]
 }
 
+export function tokenizeRecallQuery(text: string): string[] {
+  return recallTerms(text)
+}
+
 interface RecallRow extends MemoryRecallHit {
   readonly tokens: string
   readonly scopeKey: string
@@ -176,14 +183,16 @@ interface CorpusSnapshot {
 }
 
 /** Pure-stat corpus snapshot: tracks per-source signatures so incremental FTS5 only reads changed sources. */
-function computeCorpusSnapshot(root: string): CorpusSnapshot {
-  const memPart = statPart(memoryItemsPath(root))
+function computeCorpusSnapshot(root: string, options?: { readonly includeMemory?: boolean; readonly includeKnowledge?: boolean }): CorpusSnapshot {
+  const includeMemory = options?.includeMemory !== false
+  const includeKnowledge = options?.includeKnowledge !== false
+  const memPart = includeMemory ? statPart(memoryItemsPath(root)) : 'disabled'
   const idxPath = knowledgeBasesIndexPath(root)
-  const idxPart = statPart(idxPath)
-  const graphPart = statPart(join(root, DATA_FILES.knowledgeGraphEntities))
+  const idxPart = includeKnowledge ? statPart(idxPath) : 'disabled'
+  const graphPart = includeKnowledge ? statPart(join(root, DATA_FILES.knowledgeGraphEntities)) : 'disabled'
 
   let cached = basesStatCache.get(root)
-  if (cached === undefined || cached.indexStat !== idxPart) {
+  if (includeKnowledge && (cached === undefined || cached.indexStat !== idxPart)) {
     const parsedBases: Array<{
       readonly baseId: string
       readonly name: string
@@ -219,16 +228,17 @@ function computeCorpusSnapshot(root: string): CorpusSnapshot {
     basesStatCache.set(root, cached)
   }
 
-  const sources: CorpusSourceDescriptor[] = [
-    { sourceKey: 'memory', statSig: memPart, kind: 'memory' },
-    { sourceKey: 'graph', statSig: graphPart, kind: 'graph' },
-  ]
-  let sig = `${memPart}|${idxPart}|${graphPart}`
-  for (const base of cached.bases) {
-    const nbPart = statPart(base.notebookPath)
-    const baseSig = `${base.metaSig}\u001f${nbPart}`
-    sig += `|${base.baseId}:${base.citationEnabled ? '1' : '0'}:${nbPart}`
-    sources.push({ sourceKey: `kb:${base.baseId}`, statSig: baseSig, kind: 'kb', base })
+  const sources: CorpusSourceDescriptor[] = []
+  if (includeMemory) sources.push({ sourceKey: 'memory', statSig: memPart, kind: 'memory' })
+  if (includeKnowledge) sources.push({ sourceKey: 'graph', statSig: graphPart, kind: 'graph' })
+  let sig = `${includeMemory ? 'm1' : 'm0'}:${includeKnowledge ? 'k1' : 'k0'}|${memPart}|${idxPart}|${graphPart}`
+  if (includeKnowledge && cached !== undefined) {
+    for (const base of cached.bases) {
+      const nbPart = statPart(base.notebookPath)
+      const baseSig = `${base.metaSig}\u001f${nbPart}`
+      sig += `|${base.baseId}:${base.citationEnabled ? '1' : '0'}:${nbPart}`
+      sources.push({ sourceKey: `kb:${base.baseId}`, statSig: baseSig, kind: 'kb', base })
+    }
   }
   return { statSig: sig, sources }
 }
@@ -551,11 +561,14 @@ function syncIncremental(root: string, handle: CachedRecallHandle, snapshot: Cor
 }
 
 export function recallMemory(root: string, query: string, limit = RECALL_TOP_K, options?: RecallOptions): MemoryRecallRead {
+  const includeMemory = options?.includeMemory !== false
+  const includeKnowledge = options?.includeKnowledge !== false
+  if (!includeMemory && !includeKnowledge) return { state: 'ok', hits: [] }
   const terms = recallTerms(query)
   if (terms.length === 0) return { state: 'ok', hits: [] }
 
   const indexFile = recallIndexPath(root)
-  const snapshot = computeCorpusSnapshot(root)
+  const snapshot = computeCorpusSnapshot(root, { includeMemory, includeKnowledge })
   const statSig = snapshot.statSig
 
   // Hot fast path: live cached WAL handle + unchanged stat signature = zero open/DDL/JSON/hash.
@@ -608,7 +621,7 @@ export function recallMemory(root: string, query: string, limit = RECALL_TOP_K, 
     const wsRef = typeof options?.activeWorkspaceRef === 'string' && options.activeWorkspaceRef.trim() !== ''
       ? `ws:${options.activeWorkspaceRef.trim()}`
       : null
-    const cacheKey = `${statSig}\0${wsRef ?? ''}\0${String(limit)}\0${query}`
+    const cacheKey = `${statSig}\0${wsRef ?? ''}\0${includeMemory ? '1' : '0'}${includeKnowledge ? '1' : '0'}\0${String(limit)}\0${query}`
     let cachedResult = handle.queryCache.get(cacheKey)
 
     if (cachedResult === undefined) {
@@ -627,8 +640,10 @@ export function recallMemory(root: string, query: string, limit = RECALL_TOP_K, 
       for (const row of rawRows) {
         const ref = String(row.ref)
         if (seenRefs.has(ref)) continue
-        seenRefs.add(ref)
         const kind = row.kind === 'knowledge' ? 'knowledge' as const : 'memory' as const
+        if (!includeMemory && kind === 'memory') continue
+        if (!includeKnowledge && kind === 'knowledge') continue
+        seenRefs.add(ref)
         const baseId = typeof row.base_id === 'string' ? row.base_id : ''
         if (kind === 'knowledge' && baseId !== '') {
           citedEntries.push({ baseId, entryId: ref })

@@ -56,16 +56,19 @@ export function isWorkspaceRelativePath(path: string): boolean {
   return path.split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..')
 }
 
-function isEligibleFileCandidate(value: unknown): value is { name: string, size?: number } {
+function isEligibleCandidate(value: unknown, includeDirectories: boolean): value is { name: string, type: 'file' | 'directory', size?: number } {
   if (value === null || typeof value !== 'object') return false
   const record = value as Record<string, unknown>
-  return typeof record.name === 'string' && record.name !== '' && record.type === 'file'
+  if (typeof record.name !== 'string' || record.name === '') return false
+  if (record.type === 'file') return true
+  return includeDirectories && record.type === 'directory'
 }
 
 /** One directory listing, strictly: a listing that does not parse is a refusal, not an empty folder. */
 export function createFileCandidates(callBridge: BridgeCaller) {
-  return async (request: { readonly workspaceRoot: string, readonly path: string }): Promise<FileCandidateStatus> => {
+  return async (request: { readonly workspaceRoot: string, readonly path: string, readonly includeDirectories?: boolean }): Promise<FileCandidateStatus> => {
     const { workspaceRoot, path } = request
+    const includeDirectories = request.includeDirectories === true
     if (path !== '' && !isWorkspaceRelativePath(path)) {
       return { state: 'refused', code: 'file-path-outside-workspace', entries: [], truncated: false, path: '' }
     }
@@ -87,12 +90,17 @@ export function createFileCandidates(callBridge: BridgeCaller) {
     if (typeof listedPath !== 'string' || !Array.isArray(rawEntries)) {
       return { state: 'refused', code: 'bridge-answer-unrecognised', entries: [], truncated: false, path: '' }
     }
-    const entries = rawEntries.filter(isEligibleFileCandidate).map((entry): FileCandidate => ({
-      name: entry.name,
-      // The candidate's own workspace-relative path: root-relative, joined by `/`.
-      path: listedPath === '' ? entry.name : `${listedPath}/${entry.name}`,
-      ...(typeof entry.size === 'number' ? { bytes: entry.size } : {}),
-    }))
+    const entries = rawEntries
+      .filter((entry): entry is { name: string, type: 'file' | 'directory', size?: number } => isEligibleCandidate(entry, includeDirectories))
+      .map((entry): FileCandidate => {
+        const name = entry.type === 'directory' && !entry.name.endsWith('/') ? `${entry.name}/` : entry.name
+        return {
+          name,
+          // The candidate's own workspace-relative path: root-relative, joined by `/`.
+          path: listedPath === '' ? name : `${listedPath}/${name}`,
+          ...(entry.type === 'file' && typeof entry.size === 'number' ? { bytes: entry.size } : {}),
+        }
+      })
     const truncated = (listing as { truncated?: unknown }).truncated === true
     return { state: 'read', code: null, entries, truncated, path: listedPath }
   }

@@ -145,11 +145,19 @@ export async function useDesktopFileReference(referenceId: string): Promise<Desk
   }
 }
 
-export async function listDesktopFileCandidates(workspaceRoot: string, path: string): Promise<DesktopFileCandidates> {
+export async function listDesktopFileCandidates(
+  workspaceRoot: string,
+  path: string,
+  options?: { readonly includeDirectories?: boolean },
+): Promise<DesktopFileCandidates> {
   try {
     const response = await fetch(SAGE_FILES_CANDIDATES_PATH, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ workspaceRoot, path }),
+      body: JSON.stringify({
+        workspaceRoot,
+        path,
+        ...(options?.includeDirectories === true ? { includeDirectories: true } : {}),
+      }),
       cache: 'no-store', signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
     })
     if (!response.ok) return refused('file-candidates-unavailable')

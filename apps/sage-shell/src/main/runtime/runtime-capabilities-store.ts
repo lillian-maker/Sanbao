@@ -10,7 +10,7 @@
  */
 import { randomInt } from 'node:crypto'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { LOCAL_PATCH_FILE, type SagePaths } from '../../profile/paths.js'
@@ -36,6 +36,7 @@ export interface RuntimeCapabilitiesConfig {
   readonly worktreeIsolationEnabled: boolean
   readonly sessionSearchEnabled: boolean
   readonly commerceOperatorsMcpEnabled: boolean
+  readonly knowledgeRecallMcpEnabled: boolean
   readonly companionBrowserEnabled: boolean
   readonly mobilePairing: MobilePairingState
   readonly computerUsePolicy: 'locked-adr-0500'
@@ -48,6 +49,7 @@ export const DEFAULT_RUNTIME_CAPABILITIES: Omit<RuntimeCapabilitiesConfig, 'upda
   worktreeIsolationEnabled: false,
   sessionSearchEnabled: false,
   commerceOperatorsMcpEnabled: false,
+  knowledgeRecallMcpEnabled: true,
   companionBrowserEnabled: false,
   mobilePairing: { enabled: false, pairingCode: null, expiresAt: null, allowLan: false },
   computerUsePolicy: 'locked-adr-0500',
@@ -59,6 +61,7 @@ export interface RuntimeCapabilitiesPatch {
   readonly worktreeIsolationEnabled?: boolean
   readonly sessionSearchEnabled?: boolean
   readonly commerceOperatorsMcpEnabled?: boolean
+  readonly knowledgeRecallMcpEnabled?: boolean
   readonly companionBrowserEnabled?: boolean
   readonly mobilePairingAction?: 'mint' | 'revoke'
   readonly mobilePairingAllowLan?: boolean
@@ -96,6 +99,7 @@ export function readRuntimeCapabilities(sageRoot: string): RuntimeCapabilitiesCo
       worktreeIsolationEnabled: parsed.worktreeIsolationEnabled === true,
       sessionSearchEnabled: parsed.sessionSearchEnabled === true,
       commerceOperatorsMcpEnabled: parsed.commerceOperatorsMcpEnabled === true,
+      knowledgeRecallMcpEnabled: parsed.knowledgeRecallMcpEnabled !== false,
       companionBrowserEnabled: parsed.companionBrowserEnabled === true,
       mobilePairing: {
         enabled: mp.enabled === true,
@@ -124,6 +128,13 @@ function isCapabilityOwnedRow(row: unknown): boolean {
   return false
 }
 
+function resolveRuntimeAssetPath(relativePath: string): string {
+  if (import.meta.url.startsWith('file://')) {
+    return fileURLToPath(new URL(relativePath, import.meta.url))
+  }
+  return resolve(process.cwd(), 'lib/main', relativePath.replace(/^\.\.\//u, ''))
+}
+
 export function buildCapabilityPatchRows(cfg: RuntimeCapabilitiesConfig, sageRoot?: string): unknown[] {
   const rows: unknown[] = []
   if (cfg.sandboxMode === 'read-only') {
@@ -144,7 +155,7 @@ export function buildCapabilityPatchRows(cfg: RuntimeCapabilitiesConfig, sageRoo
     })
   }
   if (cfg.commerceOperatorsMcpEnabled) {
-    const serverEntry = fileURLToPath(new URL('../commerce-mcp-server.js', import.meta.url))
+    const serverEntry = resolveRuntimeAssetPath('../commerce-mcp-server.js')
     rows.push({
       insert: [{
         id: 'mcp-client-sage-commerce-operators',
@@ -159,23 +170,23 @@ export function buildCapabilityPatchRows(cfg: RuntimeCapabilitiesConfig, sageRoo
         },
       }],
     })
-    if (typeof sageRoot === 'string' && sageRoot !== '') {
-      const recallServerEntry = fileURLToPath(new URL('../knowledge/knowledge-recall-mcp.js', import.meta.url))
-      rows.push({
-        insert: [{
-          id: 'mcp-client-sage-knowledge-recall',
-          name: '@deepseek-ai/dsh-mcp-client',
-          config: {
-            transport: 'stdio',
-            serverName: 'sage-knowledge-recall',
-            command: process.execPath,
-            args: [recallServerEntry, '--sage-root', sageRoot],
-            env: { ELECTRON_RUN_AS_NODE: '1', SAGE_ROOT: sageRoot },
-            cwd: '',
-          },
-        }],
-      })
-    }
+  }
+  if (cfg.knowledgeRecallMcpEnabled && typeof sageRoot === 'string' && sageRoot !== '') {
+    const recallServerEntry = resolveRuntimeAssetPath('../knowledge/knowledge-recall-mcp.js')
+    rows.push({
+      insert: [{
+        id: 'mcp-client-sage-knowledge-recall',
+        name: '@deepseek-ai/dsh-mcp-client',
+        config: {
+          transport: 'stdio',
+          serverName: 'sage-knowledge-recall',
+          command: process.execPath,
+          args: [recallServerEntry, '--sage-root', sageRoot],
+          env: { ELECTRON_RUN_AS_NODE: '1', SAGE_ROOT: sageRoot },
+          cwd: '',
+        },
+      }],
+    })
   }
   return rows
 }
@@ -234,6 +245,7 @@ export function applyRuntimeCapabilitiesSync(
     worktreeIsolationEnabled: patch.worktreeIsolationEnabled ?? prev.worktreeIsolationEnabled,
     sessionSearchEnabled: patch.sessionSearchEnabled ?? prev.sessionSearchEnabled,
     commerceOperatorsMcpEnabled: patch.commerceOperatorsMcpEnabled ?? prev.commerceOperatorsMcpEnabled,
+    knowledgeRecallMcpEnabled: patch.knowledgeRecallMcpEnabled ?? prev.knowledgeRecallMcpEnabled,
     companionBrowserEnabled: patch.companionBrowserEnabled ?? prev.companionBrowserEnabled,
     mobilePairing,
     computerUsePolicy: 'locked-adr-0500',
@@ -284,6 +296,7 @@ export async function updateRuntimeCapabilities(
     worktreeIsolationEnabled: patch.worktreeIsolationEnabled ?? prev.worktreeIsolationEnabled,
     sessionSearchEnabled: patch.sessionSearchEnabled ?? prev.sessionSearchEnabled,
     commerceOperatorsMcpEnabled: patch.commerceOperatorsMcpEnabled ?? prev.commerceOperatorsMcpEnabled,
+    knowledgeRecallMcpEnabled: patch.knowledgeRecallMcpEnabled ?? prev.knowledgeRecallMcpEnabled,
     companionBrowserEnabled: patch.companionBrowserEnabled ?? prev.companionBrowserEnabled,
     mobilePairing,
     computerUsePolicy: 'locked-adr-0500',

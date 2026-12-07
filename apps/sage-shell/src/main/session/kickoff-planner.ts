@@ -129,45 +129,52 @@ export function createKickoffPlanner(deps: KickoffPlannerDeps) {
         : undefined
       if (sessionId === undefined) return { state: 'unavailable', code: 'bridge-answer-unrecognised' }
 
-      const prompted = await bridgeCall(deps, 'session/prompt', [{
-        requestId: `kickoff-${deps.nextId()}`,
-        sessionId,
-        mode: 'queue',
-        text: buildPrompt(trimmed),
-      }])
-      if (!prompted.ok) return { state: 'unavailable', code: prompted.code }
-      const accepted = isRecord(prompted.result) && prompted.result.accepted === true
-      if (!accepted) return { state: 'unavailable', code: 'bridge-answer-unrecognised' }
+      let settled = false
+      try {
+        const prompted = await bridgeCall(deps, 'session/prompt', [{
+          requestId: `kickoff-${deps.nextId()}`,
+          sessionId,
+          mode: 'queue',
+          text: buildPrompt(trimmed),
+        }])
+        if (!prompted.ok) return { state: 'unavailable', code: prompted.code }
+        const accepted = isRecord(prompted.result) && prompted.result.accepted === true
+        if (!accepted) return { state: 'unavailable', code: 'bridge-answer-unrecognised' }
 
-      const deadline = now() + timeoutMs
-      let pageFailures = 0
-      for (;;) {
-        const pages = await readSessionPages(
-          { callBridge: (endpoint, payload) => deps.callBridge(endpoint, payload) },
-          { sessionId, maxMessages: 200 },
-        )
-        if (!pages.ok) {
-          pageFailures += 1
-          if (pageFailures >= MAX_PAGE_FAILURES) return { state: 'unavailable', code: pages.code }
-        } else {
-          pageFailures = 0
-          const fold = foldSessionFrames(pages.events.map((event) => ({ type: 'event', event })))
-          if (fold.executingTurn === null && fold.lastTurnEnd !== null) {
-            if (fold.lastTurnEnd !== 'completed') {
-              return { state: 'unavailable', code: `kickoff-plan-turn-${fold.lastTurnEnd}` }
+        const deadline = now() + timeoutMs
+        let pageFailures = 0
+        for (;;) {
+          const pages = await readSessionPages(
+            { callBridge: (endpoint, payload) => deps.callBridge(endpoint, payload) },
+            { sessionId, maxMessages: 200 },
+          )
+          if (!pages.ok) {
+            pageFailures += 1
+            if (pageFailures >= MAX_PAGE_FAILURES) return { state: 'unavailable', code: pages.code }
+          } else {
+            pageFailures = 0
+            const fold = foldSessionFrames(pages.events.map((event) => ({ type: 'event', event })))
+            if (fold.executingTurn === null && fold.lastTurnEnd !== null) {
+              settled = true
+              if (fold.lastTurnEnd !== 'completed') {
+                return { state: 'unavailable', code: `kickoff-plan-turn-${fold.lastTurnEnd}` }
+              }
+              if (fold.assistantText === null || fold.assistantText.trim() === '') {
+                return { state: 'unavailable', code: 'kickoff-plan-empty-reply' }
+              }
+              return parsePlan(fold.assistantText)
             }
-            if (fold.assistantText === null || fold.assistantText.trim() === '') {
-              return { state: 'unavailable', code: 'kickoff-plan-empty-reply' }
-            }
-            return parsePlan(fold.assistantText)
           }
+          if (now() >= deadline) {
+            return { state: 'unavailable', code: 'kickoff-plan-timeout' }
+          }
+          await sleep(pollMs)
         }
-        if (now() >= deadline) {
-          // Best effort: a stuck turn keeps burning tokens until cancelled.
-          await bridgeCall(deps, 'session/cancel', [{ sessionId }])
-          return { state: 'unavailable', code: 'kickoff-plan-timeout' }
+      } finally {
+        if (!settled) {
+          // Best effort: ensure an aborted or unparseable planner session does not keep running.
+          await bridgeCall(deps, 'session/cancel', [{ sessionId }]).catch(() => undefined)
         }
-        await sleep(pollMs)
       }
     },
   }

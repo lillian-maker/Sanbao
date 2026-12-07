@@ -33,7 +33,7 @@ export function receiptCode(value: unknown): string | null {
 }
 
 
-export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, localTokenLimits, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, expertRoster, expertLocked = false, onClearExpert, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick, sessionCommands, sessionGoal, sessionColumn = false, readoutKnowledge, pendingKnowledgeBaseIds, onClearPendingKnowledgeBaseIds, initialSelection = null, restoreFocusOnMount = false, onSelectionTrack }: {
+export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, localTokenLimits, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, expertRoster, expertLocked = false, onClearExpert, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick, sessionCommands, sessionGoal, sessionColumn = false, readoutKnowledge, pendingKnowledgeBaseIds, pendingKnowledgeExcludedBaseIds, onTogglePendingKnowledgeBase, onClearPendingKnowledgeBaseIds, initialSelection = null, restoreFocusOnMount = false, onSelectionTrack }: {
   readonly draft: string; readonly changeDraft: (text: string) => void
   readonly notice: string; readonly setNotice: (text: string) => void; readonly navigate: (page: Page) => void
   readonly busy: boolean; readonly uncertain: boolean; readonly hasSession: boolean
@@ -88,6 +88,8 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   readonly sessionColumn?: boolean
   readonly readoutKnowledge?: DesktopReadoutKnowledge
   readonly pendingKnowledgeBaseIds?: readonly string[]
+  readonly pendingKnowledgeExcludedBaseIds?: readonly string[]
+  readonly onTogglePendingKnowledgeBase?: (baseId: string, nextSelected: boolean) => void
   readonly onClearPendingKnowledgeBaseIds?: () => void
   readonly initialSelection?: { readonly start: number; readonly end: number } | null
   readonly restoreFocusOnMount?: boolean
@@ -100,6 +102,8 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     ...(readoutKnowledge === undefined ? {} : { readoutKnowledge }),
     ...(inputSelections === undefined ? {} : { inputSelections }),
     ...(pendingKnowledgeBaseIds === undefined ? {} : { pendingBaseIds: pendingKnowledgeBaseIds }),
+    ...(pendingKnowledgeExcludedBaseIds === undefined ? {} : { pendingExcludedBaseIds: pendingKnowledgeExcludedBaseIds }),
+    ...(onTogglePendingKnowledgeBase === undefined ? {} : { onTogglePendingBase: onTogglePendingKnowledgeBase }),
     ...(onClearPendingKnowledgeBaseIds === undefined ? {} : { onClearPendingBaseIds: onClearPendingKnowledgeBaseIds }),
     ...(onRefreshState === undefined ? {} : { onRefreshState }),
   })

@@ -1376,6 +1376,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         worktreeIsolationEnabled: caps.worktreeIsolationEnabled,
         sessionSearchEnabled: caps.sessionSearchEnabled,
         commerceOperatorsMcpEnabled: caps.commerceOperatorsMcpEnabled,
+        knowledgeRecallMcpEnabled: caps.knowledgeRecallMcpEnabled,
         companionBrowserEnabled: caps.companionBrowserEnabled,
         pairingCode: caps.mobilePairing.pairingCode,
         pairingExpiresAt: caps.mobilePairing.expiresAt,

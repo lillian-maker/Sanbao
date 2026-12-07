@@ -19,6 +19,7 @@ export interface SandboxCapabilitiesViewState {
   readonly worktreeIsolationEnabled: boolean
   readonly sessionSearchEnabled: boolean
   readonly commerceOperatorsMcpEnabled: boolean
+  readonly knowledgeRecallMcpEnabled: boolean
   readonly companionBrowserEnabled: boolean
   readonly pairingCode: string | null
   readonly pairingExpiresAt?: string | null
@@ -33,6 +34,7 @@ const DEFAULT_VIEW: SandboxCapabilitiesViewState = {
   worktreeIsolationEnabled: false,
   sessionSearchEnabled: false,
   commerceOperatorsMcpEnabled: false,
+  knowledgeRecallMcpEnabled: true,
   companionBrowserEnabled: false,
   pairingCode: null,
   pairingExpiresAt: null,
@@ -79,6 +81,7 @@ export function SettingsSandboxCompanionsSection({
       readonly worktreeIsolationEnabled?: boolean
       readonly sessionSearchEnabled?: boolean
       readonly commerceOperatorsMcpEnabled?: boolean
+      readonly knowledgeRecallMcpEnabled?: boolean
       readonly companionBrowserEnabled?: boolean
       readonly mobilePairingAction?: 'mint' | 'revoke'
       readonly mobilePairingAllowLan?: boolean
@@ -99,6 +102,7 @@ export function SettingsSandboxCompanionsSection({
         worktreeIsolationEnabled: patch.worktreeIsolationEnabled ?? prev.worktreeIsolationEnabled,
         sessionSearchEnabled: patch.sessionSearchEnabled ?? prev.sessionSearchEnabled,
         commerceOperatorsMcpEnabled: patch.commerceOperatorsMcpEnabled ?? prev.commerceOperatorsMcpEnabled,
+        knowledgeRecallMcpEnabled: patch.knowledgeRecallMcpEnabled ?? prev.knowledgeRecallMcpEnabled,
         companionBrowserEnabled: patch.companionBrowserEnabled ?? prev.companionBrowserEnabled,
         pairingAllowLan: patch.mobilePairingAllowLan ?? prev.pairingAllowLan ?? false,
         pairingCode: patch.mobilePairingAction === 'mint'
@@ -173,6 +177,14 @@ export function SettingsSandboxCompanionsSection({
           </span>
           <input type="checkbox" className="sg-toggle-input" aria-label="启用跨境电商计算工具" checked={state.commerceOperatorsMcpEnabled} disabled={busy}
             onChange={(e) => applyPatch({ commerceOperatorsMcpEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已开启跨境计算工具，重启后生效。' : '已停用跨境计算工具。')} />
+        </li>
+        <li className="settings-observed-row">
+          <span className="settings-row-text">
+            <strong>本地知识库与记忆召回工具 (MCP)</strong>
+            <small>默认开启，允许助手按需检索全局个人知识库与过往记忆（遵循工作区隔离）。</small>
+          </span>
+          <input type="checkbox" className="sg-toggle-input" aria-label="启用本地知识库与记忆召回工具" checked={state.knowledgeRecallMcpEnabled} disabled={busy}
+            onChange={(e) => applyPatch({ knowledgeRecallMcpEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已开启本地知识召回工具，重启后生效。' : '已停用本地知识召回工具，重启后生效。')} />
         </li>
         <li className="settings-observed-row">
           <span className="settings-row-text">

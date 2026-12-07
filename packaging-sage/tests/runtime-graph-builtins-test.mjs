@@ -17,7 +17,7 @@ const temporary = mkdtempSync(join(stagingRoot, '.runtime-graph-test.'))
 try {
   const root = join(temporary, 'app')
   const mainDir = join(root, 'lib', 'main')
-  mkdirSync(mainDir, { recursive: true })
+  mkdirSync(join(mainDir, 'knowledge'), { recursive: true })
   writeFileSync(join(mainDir, RUNTIME_ENTRY.split('/').at(-1)), [
     "import './local.js'",
     "import 'node:sqlite'",
@@ -28,6 +28,7 @@ try {
   ].join('\n'))
   writeFileSync(join(mainDir, 'local.js'), 'export const local = true\n')
   writeFileSync(join(mainDir, 'commerce-mcp-server.js'), 'export const mcpServer = true\n')
+  writeFileSync(join(mainDir, 'knowledge', 'knowledge-recall-mcp.js'), 'export const recallMcpServer = true\n')
 
   const graph = collectRuntimeGraph(root)
   assert.deepEqual(graph.externalPackages, ['some-dep'], JSON.stringify(graph))
@@ -35,6 +36,7 @@ try {
   assert.ok(graph.files.includes('lib/main/index.js'))
   assert.ok(graph.files.includes('lib/main/local.js'))
   assert.ok(graph.files.includes('lib/main/commerce-mcp-server.js'))
+  assert.ok(graph.files.includes('lib/main/knowledge/knowledge-recall-mcp.js'))
   process.stdout.write('[sage-packaging] runtime graph builtin classification verified\n')
 } finally {
   rmSync(temporary, { recursive: true, force: true })

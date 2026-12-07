@@ -10,6 +10,7 @@ export type DesktopRuntimeCapabilities =
       readonly worktreeIsolationEnabled: boolean
       readonly sessionSearchEnabled: boolean
       readonly commerceOperatorsMcpEnabled: boolean
+      readonly knowledgeRecallMcpEnabled?: boolean
       readonly companionBrowserEnabled: boolean
       readonly pairingCode: string | null
       readonly pairingExpiresAt: string | null
@@ -31,11 +32,12 @@ export function parseRuntimeCapabilities(value: unknown): DesktopRuntimeCapabili
   const worktreeIsolationEnabled = bool('worktreeIsolationEnabled')
   const sessionSearchEnabled = bool('sessionSearchEnabled')
   const commerceOperatorsMcpEnabled = bool('commerceOperatorsMcpEnabled')
+  const knowledgeRecallMcpEnabled = value.knowledgeRecallMcpEnabled === undefined ? true : bool('knowledgeRecallMcpEnabled')
   const companionBrowserEnabled = bool('companionBrowserEnabled')
   const pairingCode = value.pairingCode === null || typeof value.pairingCode === 'string' ? value.pairingCode : undefined
   const pairingExpiresAt = value.pairingExpiresAt === null || typeof value.pairingExpiresAt === 'string' ? value.pairingExpiresAt : undefined
   if (sandboxMode === null || agentTeamEnabled === null || worktreeIsolationEnabled === null
-    || sessionSearchEnabled === null || commerceOperatorsMcpEnabled === null || companionBrowserEnabled === null
+    || sessionSearchEnabled === null || commerceOperatorsMcpEnabled === null || knowledgeRecallMcpEnabled === null || companionBrowserEnabled === null
     || pairingCode === undefined || pairingExpiresAt === undefined) return null
   const pairingAllowLan = typeof value.pairingAllowLan === 'boolean' ? value.pairingAllowLan : undefined
   const pairingUrl = value.pairingUrl === null || typeof value.pairingUrl === 'string' ? value.pairingUrl : undefined
@@ -43,7 +45,7 @@ export function parseRuntimeCapabilities(value: unknown): DesktopRuntimeCapabili
   const pairingQrSvg = value.pairingQrSvg === null || typeof value.pairingQrSvg === 'string' ? value.pairingQrSvg : undefined
   return {
     state: 'read', sandboxMode, agentTeamEnabled, worktreeIsolationEnabled, sessionSearchEnabled,
-    commerceOperatorsMcpEnabled, companionBrowserEnabled, pairingCode, pairingExpiresAt,
+    commerceOperatorsMcpEnabled, knowledgeRecallMcpEnabled, companionBrowserEnabled, pairingCode, pairingExpiresAt,
     ...(pairingAllowLan === undefined ? {} : { pairingAllowLan }),
     ...(pairingUrl === undefined ? {} : { pairingUrl }),
     ...(pairingLanEnabled === undefined ? {} : { pairingLanEnabled }),

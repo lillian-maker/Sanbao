@@ -212,7 +212,7 @@ export interface ServiceOptions {
   /** Ticket 012 (write half): main-owned rename / delete-registration / reorder; absent refuses with its own code. */
   readonly mutateWorkspace?: (request: WorkspaceMutationRequest) => Promise<WorkspaceMutationOutcome>
   /** Ticket 013: main-owned candidate listing; absent refuses with its own code. */
-  readonly listFileCandidates?: (request: { readonly workspaceRoot: string, readonly path: string }) => Promise<FileCandidateStatus>
+  readonly listFileCandidates?: (request: { readonly workspaceRoot: string, readonly path: string, readonly includeDirectories?: boolean }) => Promise<FileCandidateStatus>
   /** Ticket 013: main-owned reference creation (a stat, never a content read); absent refuses. */
   readonly createFileReference?: (request: { readonly workspaceRoot: string, readonly path: string }) => Promise<FileReferenceOutcome>
   /** Ticket 013: main-owned reference use with the version recheck; absent refuses. */

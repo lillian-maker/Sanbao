@@ -204,6 +204,17 @@ export function DesktopPage({
   // matter is active. `composeNew` holds that intent until a (new) session is selected.
   const [composeNew, setComposeNew] = useState(false)
   const [pendingKbIds, setPendingKbIds] = useState<readonly string[]>([])
+  const [pendingKbExcludedIds, setPendingKbExcludedIds] = useState<readonly string[]>([])
+  const clearPendingKb = () => { setPendingKbIds([]); setPendingKbExcludedIds([]) }
+  const togglePendingKb = (baseId: string, nextSelected: boolean) => {
+    if (nextSelected) {
+      setPendingKbExcludedIds((prev) => prev.filter((id) => id !== baseId))
+      setPendingKbIds((prev) => (prev.includes(baseId) ? prev : [...prev, baseId]))
+    } else {
+      setPendingKbIds((prev) => prev.filter((id) => id !== baseId))
+      setPendingKbExcludedIds((prev) => (prev.includes(baseId) ? prev : [...prev, baseId]))
+    }
+  }
   const [extensionsInitialTab, setExtensionsInitialTab] = useState<'插件' | '技能' | '连接器'>('插件')
   const [initialExpertId, setInitialExpertId] = useState<string | null>(null)
   const [pendingPlaybookDraft, setPendingPlaybookDraft] = useState<PlaybookDraft | null>(null)
@@ -219,6 +230,7 @@ export function DesktopPage({
   const { begin: beginQuickStart, view: quickStartView } = useQuickStart({
     state, session, actOnSession, refreshNow, setNotice,
     pendingWorkspace: workspacePick.pendingWorkspace, clearWorkspacePick: workspacePick.clearWorkspacePick,
+    pendingKbIds, pendingKbExcludedIds, clearPendingKb,
     ...(selectedPresetId === undefined ? {} : { agentPreset: selectedPresetId }),
   })
   const sessionKey = session?.context.matterRef ?? null
@@ -673,7 +685,7 @@ export function DesktopPage({
           {...(session?.plans?.state === 'read' ? { acceptedPlanStepCount: session.plans.plans.filter((p) => p.state === 'accepted').reduce((acc, p) => acc + p.steps.length, 0) } : {})}
           {...(session === undefined ? {} : { matterRef: session.context.matterRef, queue: session.queue, sessionCommands: session.commands, sessionGoal: session.goal })} sessionColumn={taskSurface && session !== undefined && !composing}
           onAddWorkspace={workspacePick.addWorkspaceFolder} pendingWorkspace={workspacePick.pendingWorkspace} onClearWorkspacePick={workspacePick.clearWorkspacePick}
-          activeExpert={activeExpert} {...(expertRoster === undefined ? {} : { expertRoster })} {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })} pendingKnowledgeBaseIds={pendingKbIds} onClearPendingKnowledgeBaseIds={() => setPendingKbIds([])}
+          activeExpert={activeExpert} {...(expertRoster === undefined ? {} : { expertRoster })} {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })} pendingKnowledgeBaseIds={pendingKbIds} pendingKnowledgeExcludedBaseIds={pendingKbExcludedIds} onTogglePendingKnowledgeBase={togglePendingKb} onClearPendingKnowledgeBaseIds={clearPendingKb}
           onClearExpert={() => setActiveExpert(null)} onPickExpert={(expert) => setActiveExpert(expert)} onRefreshState={() => refreshNow()} /> : null}
       </div>
       {searchOpen ? <SearchOverlay navigate={(next) => { setSearchOpen(false); navigate(next) }} onClose={() => { setSearchOpen(false); searchTrigger.current?.focus() }} onReturnToTask={() => { setSearchOpen(false); setPage('新任务'); setComposeNew(true); setFocusTaskInput(n => n + 1) }} restoreFocus={() => searchTrigger.current?.focus()} onOpenMatter={(targetMatterRef) => { setSearchOpen(false); openMatterFromRoster(targetMatterRef) }} federated={{ ...(state.kind === 'read' && state.readoutKnowledge !== undefined ? { readoutKnowledge: state.readoutKnowledge } : {}), ...(state.kind === 'read' && state.artifacts !== undefined ? { artifacts: state.artifacts } : {}), ...(state.kind === 'read' && state.matterList !== undefined ? { matterList: state.matterList } : {}), onOpenExpert: (expertId) => { setSearchOpen(false); setInitialExpertId(expertId); setPage('专家') }, onOpenKnowledgeBase: (_baseId) => { setSearchOpen(false); setPage('知识中心') }, onOpenArtifact: (artifactId) => { setSearchOpen(false); void runArtifactAction(() => openDesktopArtifact(artifactId)); setPage('新任务') }, onRetrySource: () => refreshNow() }} /> : null}

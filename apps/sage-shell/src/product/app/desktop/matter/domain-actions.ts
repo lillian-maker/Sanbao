@@ -45,6 +45,7 @@ export type DesktopDomainSource =
     readonly sourceId: string
     readonly armed: boolean
     readonly reason: string | null
+    readonly endpointUrl?: string
   }
 
 /** T9: the `domain` state slot — tickets and the armed Source roster in one read. */
@@ -90,6 +91,7 @@ function parseDomainSource(input: unknown): DesktopDomainSource | null {
   }
   if (input.kind === 'webhook') {
     if (typeof input.sourceId !== 'string' || input.sourceId === '') return null
+    if (input.endpointUrl !== undefined && typeof input.endpointUrl !== 'string') return null
     return input as unknown as DesktopDomainSource
   }
   return null

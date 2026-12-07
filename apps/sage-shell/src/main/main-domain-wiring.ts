@@ -271,15 +271,24 @@ export function createDomainAutomationWiring(deps: DomainAutomationDeps) {
         const tickets = domainEngine.list()
         return tickets === null
           ? { state: 'unavailable', reason: 'domain-store-unavailable' }
-          : {
-            state: 'read',
-            tickets: tickets.map(toTicketRecord),
-            sources: [
-              ...watchSource.status().map((entry) => ({ kind: 'fs-watch' as const, ...entry })),
-              ...scheduleSource.status().map((entry) => ({ kind: 'schedule' as const, ...entry })),
-              ...webhookSource.status().map((entry) => ({ kind: 'webhook' as const, ...entry })),
-            ],
-          }
+          : (() => {
+            const webhookPort = webhookSource.port()
+            return {
+              state: 'read',
+              tickets: tickets.map(toTicketRecord),
+              sources: [
+                ...watchSource.status().map((entry) => ({ kind: 'fs-watch' as const, ...entry })),
+                ...scheduleSource.status().map((entry) => ({ kind: 'schedule' as const, ...entry })),
+                ...webhookSource.status().map((entry) => ({
+                  kind: 'webhook' as const,
+                  ...entry,
+                  ...(entry.armed && webhookPort !== null
+                    ? { endpointUrl: `http://127.0.0.1:${String(webhookPort)}/${encodeURIComponent(entry.sourceId)}` }
+                    : {}),
+                })),
+              ],
+            }
+          })()
       },
       domainDecide: async (request: DomainTicketWriteRequest): Promise<DomainTicketWriteOutcome> => {
         if (request.operation === 'source-save' || request.operation === 'source-toggle' || request.operation === 'source-remove') {

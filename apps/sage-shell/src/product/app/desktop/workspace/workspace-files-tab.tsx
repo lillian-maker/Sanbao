@@ -89,7 +89,7 @@ export function WorkspaceFilesTab({
     setLoading(true)
     setErrorCode(null)
     setErrorText('')
-    const outcome = await listFiles(workspaceRoot, normalized)
+    const outcome = await listFiles(workspaceRoot, normalized, { includeDirectories: true })
     setLoading(false)
     if (outcome.state === 'refused') {
       setEntries([])

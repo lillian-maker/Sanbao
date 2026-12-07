@@ -296,7 +296,10 @@ describe('inbox messages section (S047–S053)', () => {
       const body = typeof init?.body === 'string' ? JSON.parse(init.body) as unknown : undefined
       calls.push({ url, method, body })
       if (url === '/.sage/draft/create') {
-        return Response.json({ state: 'created', draft: { draftId: 'draft:inbox-42' } })
+        return Response.json({ state: 'unlocked', drafts: [{ draftId: 'draft:inbox-42' }] })
+      }
+      if (url === '/.sage/draft/update') {
+        return Response.json({ state: 'unlocked', drafts: [{ draftId: 'draft:inbox-42' }] })
       }
       if (url === '/.sage/inbox/channels') {
         return Response.json({ state: 'read', channels: [], capturedAt: '2026-12-02T00:00:00.000Z' })
@@ -320,10 +323,12 @@ describe('inbox messages section (S047–S053)', () => {
     await act(async () => {})
     await act(async () => {})
     const draftCall = calls.find((call) => call.url === '/.sage/draft/create')
-    expect(draftCall?.body).toMatchObject({
-      deliverable: '收件消息处置任务',
+    expect(String((draftCall?.body as Record<string, unknown>).rawInput)).toContain('[来自收件箱: 飞书/王芳]')
+    const updateCall = calls.find((call) => call.url === '/.sage/draft/update')
+    expect(updateCall?.body).toMatchObject({
+      draftId: 'draft:inbox-42',
+      fields: { deliverable: '收件消息处置任务' },
     })
-    expect(String((draftCall?.body as Record<string, unknown>).goal)).toContain('[来自收件箱: 飞书/王芳]')
     expect(calls.filter((call) => call.url === '/.sage/inbox/messages' && call.method === 'POST').map((c) => c.body)).toContainEqual({
       action: 'message-update',
       messageId: 'MSG-AAAABBBB',

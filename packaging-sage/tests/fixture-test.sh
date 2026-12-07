@@ -81,7 +81,7 @@ cp "$real_electron" "$framework/Electron Framework"
 printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.github.Electron.framework</string></dict></plist>' > "$framework/Resources/Info.plist"
 
 mkdir -p \
-  "$runtime_fixture/lib/main" \
+  "$runtime_fixture/lib/main/knowledge" \
   "$runtime_fixture/config" \
   "$runtime_fixture/seed" \
   "$runtime_fixture/node_modules/@deepseek-ai/dsh-launch-environment" \
@@ -95,6 +95,7 @@ printf '%s\n' \
   > "$runtime_fixture/lib/main/index.js"
 printf '%s\n' 'export const SAGE_DESKTOP_BUNDLE = "fixture-bundle"' > "$runtime_fixture/lib/main/desktop-bundle.js"
 printf '%s\n' 'export const mcpServer = true' > "$runtime_fixture/lib/main/commerce-mcp-server.js"
+printf '%s\n' 'export const recallMcpServer = true' > "$runtime_fixture/lib/main/knowledge/knowledge-recall-mcp.js"
 printf '%s\n' 'fixture: true' > "$runtime_fixture/config/shell.cordis.patch.yml"
 printf '%s\n' '{"name":"sage-shell-profile","private":true,"type":"module"}' > "$runtime_fixture/seed/package.json"
 printf '%s\n' 'overrides: {}' > "$runtime_fixture/seed/pnpm-workspace.yaml"

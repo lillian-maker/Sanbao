@@ -23,12 +23,12 @@ source: human+ai
 
 | 票据 | 波次 | 标题 | 优先级 | 状态 | 依赖 |
 | --- | --- | --- | --- | --- | --- |
-| BC-01 | Wave A | 修复收件消息生成草稿与转任务 HTTP 400 契约错误 | P0 | pending | 无 |
-| BC-02 | Wave A | 修复工作区文件树子目录返回与面板下钻导航 | P0 | pending | 无 |
-| BC-03 | Wave A | 修复 Domain Webhook 真实端口与回调 URL 复制 | P0 | pending | 无 |
-| BC-04 | Wave A | 补齐知识召回 MCP 打包清单并与电商/记忆总开关解耦 | P0 | pending | 无 |
-| BC-05 | Wave A | 修复预会话选知识库竞态、相关性召回与库级引用开关 | P0 | pending | BC-04 |
-| BC-06 | Wave A | 修复 Kickoff 异常中断会话清理并校准 3 处 ADR 索引漂移 | P0 | pending | 无 |
+| BC-01 | Wave A | 修复收件消息生成草稿与转任务 HTTP 400 契约错误 | P0 | done | 无 |
+| BC-02 | Wave A | 修复工作区文件树子目录返回与面板下钻导航 | P0 | done | 无 |
+| BC-03 | Wave A | 修复 Domain Webhook 真实端口与回调 URL 复制 | P0 | done | 无 |
+| BC-04 | Wave A | 补齐知识召回 MCP 打包清单并与电商/记忆总开关解耦 | P0 | done | 无 |
+| BC-05 | Wave A | 修复预会话选知识库竞态、相关性召回与库级引用开关 | P0 | done | BC-04 |
+| BC-06 | Wave A | 修复 Kickoff 异常中断会话清理并校准 3 处 ADR 索引漂移 | P0 | done | 无 |
 | BC-07 | Wave B | 接入纯 JS PDF/DOCX/XLSX 多格式解析器与二进制守卫 | P1 | pending | BC-04 |
 | BC-08 | Wave B | 升级结构感知 Markdown 分块（标题路径 + 表格/代码块保护） | P1 | pending | BC-07 |
 | BC-09 | Wave B | 升级 recall.sqlite Schema v4 向量 Hybrid RAG 与 Repo Wiki 索引 | P1 | pending | BC-05, BC-08 |

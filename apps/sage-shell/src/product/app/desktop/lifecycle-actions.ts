@@ -201,6 +201,50 @@ export async function forkDesktopDraft(rawInput: string, source: { readonly sess
   }
 }
 
+export async function createDesktopDraftWithFields(input: {
+  readonly goal: string
+  readonly deliverable?: string
+  readonly responsibility?: string
+}): Promise<{ readonly ok: boolean, readonly draftId: string | null, readonly code: string | null }> {
+  const goal = input.goal.trim()
+  if (goal === '') return { ok: false, draftId: null, code: 'invalid-draft-request' }
+  try {
+    const createRes = await fetch('/.sage/draft/create', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ rawInput: goal.slice(0, 16_384) }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+    })
+    const createResult: unknown = await createRes.json().catch(() => undefined)
+    if (!createRes.ok || !isRecord(createResult) || createResult.state !== 'unlocked' || !Array.isArray(createResult.drafts)) {
+      return { ok: false, draftId: null, code: isRecord(createResult) && typeof createResult.code === 'string' ? createResult.code : 'draft-unavailable' }
+    }
+    const latest = createResult.drafts.at(-1)
+    if (!isRecord(latest) || typeof latest.draftId !== 'string' || latest.draftId === '') {
+      return { ok: false, draftId: null, code: 'draft-unavailable' }
+    }
+    const draftId = latest.draftId
+    const deliverable = input.deliverable?.trim()
+    const responsibility = input.responsibility?.trim()
+    const fields = {
+      goal: goal.slice(0, 4_096),
+      ...(deliverable === undefined || deliverable === '' ? {} : { deliverable: deliverable.slice(0, 4_096) }),
+      ...(responsibility === undefined || responsibility === '' ? {} : { responsibility: responsibility.slice(0, 4_096) }),
+    }
+    await fetch('/.sage/draft/update', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ draftId, fields }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+    }).catch(() => undefined)
+    return { ok: true, draftId, code: null }
+  } catch {
+    return { ok: false, draftId: null, code: 'draft-unavailable' }
+  }
+}
+
 
 /** R10: one notification as the desktop renders it. `readAt` is null until the user marks it. */
 export interface DesktopNotification {

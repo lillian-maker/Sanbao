@@ -135,6 +135,8 @@ export function useComposerKnowledgeState(input: {
   readonly readoutKnowledge?: DesktopReadoutKnowledge
   readonly inputSelections?: DesktopInputSelections
   readonly pendingBaseIds?: readonly string[]
+  readonly pendingExcludedBaseIds?: readonly string[]
+  readonly onTogglePendingBase?: (baseId: string, nextSelected: boolean) => void
   readonly onClearPendingBaseIds?: () => void
   readonly onRefreshState?: () => void
   readonly setNotice: (text: string) => void
@@ -167,7 +169,7 @@ export function useComposerKnowledgeState(input: {
   useEffect(() => {
     if (!input.hasSession) { flushedPendingRef.current = ''; return }
     const toSelect = [...new Set([...(input.pendingBaseIds ?? []), ...localSelectedIds])]
-    const toExclude = [...localExcludedIds]
+    const toExclude = [...new Set([...(input.pendingExcludedBaseIds ?? []), ...localExcludedIds])]
     if (toSelect.length === 0 && toExclude.length === 0) return
     const key = `${input.matterRef ?? ''}|${toSelect.join(',')}|${toExclude.join(',')}`
     if (flushedPendingRef.current === key) return
@@ -181,7 +183,11 @@ export function useComposerKnowledgeState(input: {
       input.onClearPendingBaseIds?.()
       input.onRefreshState?.()
     })
-  }, [input.hasSession, input.matterRef, input.pendingBaseIds, localSelectedIds, localExcludedIds])
+  }, [input.hasSession, input.matterRef, input.pendingBaseIds, input.pendingExcludedBaseIds, localSelectedIds, localExcludedIds])
+
+  const effectiveLocalExcludedIds = input.pendingExcludedBaseIds === undefined
+    ? localExcludedIds
+    : [...new Set([...input.pendingExcludedBaseIds, ...localExcludedIds])]
 
   const items = buildComposerKnowledgeItems({
     ...(input.readoutKnowledge === undefined ? {} : { readoutKnowledge: input.readoutKnowledge }),
@@ -189,7 +195,7 @@ export function useComposerKnowledgeState(input: {
     ...(input.activeExpert === undefined ? {} : { activeExpert: input.activeExpert }),
     hasSession: input.hasSession,
     localSelectedIds,
-    localExcludedIds,
+    localExcludedIds: effectiveLocalExcludedIds,
     ...(input.pendingBaseIds === undefined ? {} : { pendingBaseIds: input.pendingBaseIds }),
     sessionAddedIds,
     sessionRemovedIds,
@@ -198,6 +204,10 @@ export function useComposerKnowledgeState(input: {
 
   const toggleBase = (baseId: string, nextSelected: boolean): void => {
     if (!input.hasSession) {
+      if (input.onTogglePendingBase !== undefined) {
+        input.onTogglePendingBase(baseId, nextSelected)
+        return
+      }
       if (nextSelected) {
         setLocalExcludedIds((prev) => prev.filter((id) => id !== baseId))
         setLocalSelectedIds((prev) => (prev.includes(baseId) ? prev : [...prev, baseId]))

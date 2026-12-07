@@ -9,6 +9,7 @@
 import { useState, type ReactNode } from 'react'
 import type { InboxChannelEntry } from './inbox-directory.js'
 import type { InboxMessageEntry } from './inbox-messages.js'
+import { createDesktopDraftWithFields } from '../lifecycle-actions.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
 export interface InboxTriageSuggestion {
@@ -164,20 +165,15 @@ export function InboxMessageTriageBar({
         onClick={() => {
           setCreating(true)
           setLocalNote('')
-          void fetch('/.sage/draft/create', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({
-              goal: triage.draftGoal,
-              deliverable: '分诊处置方案与回复草稿',
-              responsibleParty: triage.recommendedExpert,
-            }),
-          }).then(async (res) => {
-            const out = await res.json().catch(() => null) as { state?: string; code?: string; draft?: { draftId?: string } } | null
+          void createDesktopDraftWithFields({
+            goal: triage.draftGoal,
+            deliverable: '分诊处置方案与回复草稿',
+            responsibility: triage.recommendedExpert,
+          }).then((outcome) => {
             setCreating(false)
-            const msg = out?.state === 'created'
-              ? `已生成分诊任务草稿 ${out.draft?.draftId ?? ''}（未自动外发，确认后才执行）。`
-              : explainRefusal('生成分诊草稿未生效', out?.code ?? 'draft-unavailable')
+            const msg = outcome.ok && outcome.draftId !== null
+              ? `已生成分诊任务草稿 ${outcome.draftId}（未自动外发，确认后才执行）。`
+              : explainRefusal('生成分诊草稿未生效', outcome.code ?? 'draft-unavailable')
             setLocalNote(msg)
             onDraftCreated?.(msg)
           }).catch(() => {

@@ -17,6 +17,7 @@ import {
   resolveExpertKnowledgeBases,
 } from './expert-kb-bindings.js'
 import { readKnowledgeBases, readKnowledgeEntries } from './knowledge-store.js'
+import { tokenizeRecallQuery } from '../memory/memory-recall.js'
 
 const MAX_ACTIVE_BASES = 4
 
@@ -89,7 +90,7 @@ function resolveActiveBases(
   const selectedIds: string[] = []
   const seen = new Set<string>()
   const pushBase = (base: KnowledgeBaseSummary | undefined): void => {
-    if (base === undefined || seen.has(base.baseId) || selectedIds.length >= MAX_ACTIVE_BASES) return
+    if (base === undefined || base.citationEnabled === false || seen.has(base.baseId) || selectedIds.length >= MAX_ACTIVE_BASES) return
     seen.add(base.baseId)
     selectedIds.push(base.baseId)
   }
@@ -156,7 +157,10 @@ export function resolveSessionKnowledgeInjection(input: {
   const mcpBlocks: KbProtocolBlockInput[] = []
   const activeMcpServerKeys = new Set<string>()
 
+  const queryTerms = tokenizeRecallQuery(input.combined)
+
   for (const base of activeBases) {
+    if (base.citationEnabled === false) continue
     if (base.kind === 'mcp' && base.mcpBinding !== undefined) {
       const serverKey = normalizeMcpServerKey(base.mcpBinding.mcpServerName)
       activeMcpServerKeys.add(serverKey)
@@ -189,7 +193,23 @@ export function resolveSessionKnowledgeInjection(input: {
       kbSources.push(`kb:${base.baseId}(unavailable)`)
       kbLines.push(`【知识注入失败：知识库「${base.name}」的 notebook.json 无法读取（knowledge-store-unavailable），本次未注入任何卡片】`)
     } else {
-      const injected = entries.filter((entry) => entry.citationEnabled !== false).slice(-5)
+      const citable = entries.filter((entry) => entry.citationEnabled !== false)
+      const injected = queryTerms.length === 0 || citable.length <= 5
+        ? citable.slice(-5)
+        : citable
+            .map((entry, idx) => {
+              const titleTerms = new Set(tokenizeRecallQuery(entry.title))
+              const bodyTerms = new Set(tokenizeRecallQuery(entry.content))
+              let score = 0
+              for (const term of queryTerms) {
+                if (titleTerms.has(term)) score += 2
+                else if (bodyTerms.has(term)) score += 1
+              }
+              return { entry, idx, score }
+            })
+            .sort((a, b) => (b.score - a.score) || (b.idx - a.idx))
+            .slice(0, 5)
+            .map((item) => item.entry)
       kbSources.push(`kb:${base.baseId}(${String(injected.length)}/${String(entries.length)})`)
       const body = input.sanitize(
         injected.map((entry) => `${entry.title}: ${entry.content}${entry.sourceRef !== undefined ? ` [来源:${entry.sourceRef}]` : ''}`).join('；'),

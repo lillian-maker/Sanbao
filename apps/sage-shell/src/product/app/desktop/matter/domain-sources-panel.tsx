@@ -47,7 +47,7 @@ function sourceIdentity(source: DesktopDomainSource): {
     id: source.sourceId,
     rowKey: `webhook:${source.sourceId}`,
     title: `Webhook ${source.sourceId}`,
-    detail: source.armed ? '已挂载监听' : `未挂载 · ${source.reason ?? ''}`,
+    detail: source.armed ? (source.endpointUrl ?? '已挂载监听') : `未挂载 · ${source.reason ?? ''}`,
   }
 }
 
@@ -162,8 +162,12 @@ export function DomainSourcesPanel({ sources, workspaces, onChanged }: {
     setNotice(outcome.kind === 'refused' ? explainSourceRefusal(outcome.code) : '领域触发器服务暂时不可用，请稍后重试。')
   }
 
-  const copyWebhookUrl = (id: string): void => {
-    const endpoint = `${typeof window !== 'undefined' && window.location?.origin && window.location.origin.startsWith('http') ? window.location.origin : 'http://127.0.0.1'}/.sage/webhook/${encodeURIComponent(id)}`
+  const copyWebhookUrl = (source: Extract<DesktopDomainSource, { kind: 'webhook' }>): void => {
+    const endpoint = source.endpointUrl?.trim()
+    if (!endpoint) {
+      setNotice('监听未启动，暂无法复制端点 URL。')
+      return
+    }
     const writeText = typeof navigator !== 'undefined' ? navigator.clipboard?.writeText : undefined
     if (typeof writeText === 'function') {
       void writeText.call(navigator.clipboard, endpoint).then(
@@ -189,8 +193,8 @@ export function DomainSourcesPanel({ sources, workspaces, onChanged }: {
             </div>
             {source.kind === 'webhook'
               ? <>
-                <button type="button" className="text-button" aria-label={`复制回调地址 ${info.id}`} disabled={busy}
-                  onClick={() => copyWebhookUrl(info.id)}>复制地址</button>
+                <button type="button" className="text-button" aria-label={`复制回调地址 ${info.id}`} disabled={busy || !source.endpointUrl}
+                  onClick={() => copyWebhookUrl(source)}>复制地址</button>
                 <button type="button" className="text-button" aria-label={`编辑监听源 ${info.id}`} disabled={busy}
                   onClick={() => {
                     setAdding(true)

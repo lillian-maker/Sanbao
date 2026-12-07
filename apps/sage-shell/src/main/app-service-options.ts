@@ -154,7 +154,7 @@ export interface SageAppServiceOptions {
   /** Ticket 012 (write half): main-owned workspace mutations; absent refuses with its own code. */
   readonly mutateWorkspace?: (request: WorkspaceMutationRequest) => Promise<WorkspaceMutationOutcome>
   /** Ticket 013: main-owned file candidates / references / use; absent refuses with its own code. */
-  readonly listFileCandidates?: (request: { readonly workspaceRoot: string, readonly path: string }) => Promise<FileCandidateStatus>
+  readonly listFileCandidates?: (request: { readonly workspaceRoot: string, readonly path: string, readonly includeDirectories?: boolean }) => Promise<FileCandidateStatus>
   readonly createFileReference?: (request: { readonly workspaceRoot: string, readonly path: string }) => Promise<FileReferenceOutcome>
   readonly useFileReference?: (request: { readonly referenceId: string }) => Promise<FileReferenceUse>
   readonly fileReferences?: () => readonly FileReferenceRecord[]

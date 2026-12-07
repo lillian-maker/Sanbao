@@ -9,10 +9,11 @@ import type { DesktopSession, DesktopSessionAction } from '../session/session.js
 import type { ComposerWorkspacePick } from './composer-workspace-pick.js'
 import type { QuickStartView } from '../desktop-home-content.js'
 import { prepareQuickStart, startQuickMatter, fetchKickoffPlan, QUICK_START_FIELDS, type KickoffPlanState, type QuickStartPrepared } from './quick-start.js'
+import { clearDesktopInput, selectDesktopInput } from '../session/session-family.js'
 import { describeReasonFamily, recordRefusal } from '../ui/reason-copy.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 
-export function useQuickStart({ state, session, actOnSession, refreshNow, setNotice, pendingWorkspace, clearWorkspacePick, agentPreset }: {
+export function useQuickStart({ state, session, actOnSession, refreshNow, setNotice, pendingWorkspace, clearWorkspacePick, agentPreset, pendingKbIds, pendingKbExcludedIds, clearPendingKb }: {
   readonly state: DesktopReadState
   readonly session: DesktopSession | undefined
   readonly actOnSession: (kind: DesktopSessionAction['kind'], options?: { readonly mode?: 'queue' | 'steer'; readonly agentPreset?: string }) => Promise<void>
@@ -21,6 +22,9 @@ export function useQuickStart({ state, session, actOnSession, refreshNow, setNot
   readonly pendingWorkspace: ComposerWorkspacePick | null
   readonly clearWorkspacePick: () => void
   readonly agentPreset?: string
+  readonly pendingKbIds?: readonly string[]
+  readonly pendingKbExcludedIds?: readonly string[]
+  readonly clearPendingKb?: () => void
 }): { readonly begin: (text: string) => Promise<void>, readonly view: QuickStartView | undefined } {
   const [quickStart, setQuickStart] = useState<{ readonly phase: 'preparing' } | { readonly phase: 'confirm', readonly prepared: QuickStartPrepared } | { readonly phase: 'starting' } | null>(null)
   const [kickoffFields, setKickoffFields] = useState<{ readonly deliverable: string, readonly responsibility: string }>({ deliverable: QUICK_START_FIELDS.deliverable, responsibility: QUICK_START_FIELDS.responsibility })
@@ -69,6 +73,15 @@ export function useQuickStart({ state, session, actOnSession, refreshNow, setNot
       recordRefusal(`开工受理 ${started.step}`, started.code)
       setNotice(`开工未受理：${describeReasonFamily(started.code)}。草稿已保留。`)
       return
+    }
+    const toSelect = pendingKbIds ?? []
+    const toExclude = pendingKbExcludedIds ?? []
+    if (toSelect.length > 0 || toExclude.length > 0) {
+      await Promise.all([
+        ...toSelect.map((ref) => selectDesktopInput({ kind: 'knowledge', ref }).catch(() => undefined)),
+        ...toExclude.map((ref) => clearDesktopInput('knowledge', ref).catch(() => undefined)),
+      ])
+      clearPendingKb?.()
     }
     clearWorkspacePick()
     quickSendPending.current = true

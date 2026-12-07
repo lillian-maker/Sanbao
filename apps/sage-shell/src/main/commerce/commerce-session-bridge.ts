@@ -18,6 +18,7 @@ import { EXPERT_REGISTRY } from '../../product/expert-registry.generated.js'
 import { appendZeroContentAuditLog, persistQoderDomainArtifacts, readQoderDomainStoreCounts, readZeroContentAuditLog } from './qoder-domain-stores.js'
 export { persistQoderDomainArtifacts, readQoderDomainStoreCounts, readZeroContentAuditLog }
 import { resolveSessionKnowledgeInjection, type LiveMcpToolsSnapshot } from '../knowledge/session-kb-context.js'
+import { readKnowledgeBases } from '../knowledge/knowledge-store.js'
 import { getSessionContextBinding } from '../session/context-bindings-store.js'
 import { forgetRecallIndex, recallMemory, recallPromptLines } from '../memory/memory-recall.js'
 import { readMemoryStore } from '../memory/memory-store.js'
@@ -283,8 +284,8 @@ export function resolveEffectiveContext(
     customKbSources.push(`custom-expert-kb:${entry.expertId}`)
     customKbLines.push(`<untrusted_reference source="custom-expert-kb">【自建专家「${entry.name}」声明知识范围：${cleaned}】</untrusted_reference>`)
   }
-  const kbLines = [...baseKbLines, ...customKbLines]
-  const kbSources = [...baseKbSources, ...customKbSources]
+  const kbLines: string[] = [...baseKbLines, ...customKbLines]
+  const kbSources: string[] = [...baseKbSources, ...customKbSources]
   const wsRulesRead = readWorkspaceRules(paths.root)
   const activeRules = wsRulesRead.state === 'read'
     ? wsRulesRead.rules.filter((rule) => rule.status === 'active' && (options?.workspaceRef === undefined || options.workspaceRef === null || rule.workspaceRef === options.workspaceRef)).slice(0, 5)
@@ -308,8 +309,29 @@ export function resolveEffectiveContext(
       memoryLines.push(...recallPromptLines(recall.hits).map((line) => `<untrusted_reference source="memory">${sanitizeUntrustedReference(redactOutboundSecrets(line).redactedText)}</untrusted_reference>`))
     }
   } else if (memorySettings.state === 'read') {
-    // Recall off means the plaintext index goes too, not just the lookups.
-    forgetRecallIndex(paths.root)
+    const kbRead = readKnowledgeBases(paths.root)
+    const hasCitableLocalKb = kbRead.state === 'read'
+      && kbRead.bases.some((b) => b.kind !== 'mcp' && b.citationEnabled !== false && b.documentCount > 0)
+    if (!hasCitableLocalKb) {
+      // Recall off with no citable local KBs: delete recall.sqlite cleanly.
+      forgetRecallIndex(paths.root)
+    } else {
+      // BC-04: personal memory recall stays disabled (`includeMemory: false` strips `memory` rows)
+      // while local knowledge-base RAG remains active.
+      const kbRecall = recallMemory(paths.root, combined, undefined, {
+        activeWorkspaceRef: options?.workspaceRef ?? null,
+        includeMemory: false,
+      })
+      if (kbRecall.state === 'ok' && kbRecall.hits.length > 0) {
+        for (const hit of kbRecall.hits) kbSources.push(`kb-recall:${hit.ref}`)
+        const summary = kbRecall.hits
+          .map((hit) => `${hit.label}：${hit.body.replace(/\s+/gu, ' ').trim().slice(0, 160)}`)
+          .join('；')
+        kbLines.push(
+          `<untrusted_reference source="knowledge">${sanitizeUntrustedReference(redactOutboundSecrets(`【知识库召回 ${String(kbRecall.hits.length)} 条：${summary}】`).redactedText)}</untrusted_reference>`,
+        )
+      }
+    }
   }
 
   const buckets: Record<ContextBarCategory, { readonly lines: readonly string[]; readonly sources: readonly string[] }> = {

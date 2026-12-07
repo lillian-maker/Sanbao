@@ -1446,12 +1446,12 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     if (contentType !== 'application/json') return transportDenial(415)
     const body = await readActionBodyWithinLimit(request)
     if (body === undefined) return transportDenial(413)
-    const parsed = parseFileRequest(body, url.pathname === SAGE_FILES_USE_PATH)
+    const parsed = parseFileRequest(body, url.pathname === SAGE_FILES_USE_PATH, url.pathname === SAGE_FILES_CANDIDATES_PATH)
     if (parsed === undefined) {
       return serviceJson({ code: 'invalid-file-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
     if (url.pathname === SAGE_FILES_CANDIDATES_PATH) {
-      const candidate = parsed as { workspaceRoot: string, path: string }
+      const candidate = parsed as { workspaceRoot: string, path: string, includeDirectories?: boolean }
       return runProjectionRead(
         deps,
         'workspace.files.list-candidates',
@@ -1985,13 +1985,14 @@ function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefin
     return { kind: 'artifact-restore-version', artifactId: artifactId.trim(), targetVersion: targetVersion.trim() }
   }
   if (record.kind === 'runtime-capabilities-update') {
-    const allowed = new Set(['kind', 'sandboxMode', 'agentTeamEnabled', 'worktreeIsolationEnabled', 'sessionSearchEnabled', 'commerceOperatorsMcpEnabled', 'companionBrowserEnabled', 'mobilePairingAction', 'mobilePairingAllowLan'])
+    const allowed = new Set(['kind', 'sandboxMode', 'agentTeamEnabled', 'worktreeIsolationEnabled', 'sessionSearchEnabled', 'commerceOperatorsMcpEnabled', 'knowledgeRecallMcpEnabled', 'companionBrowserEnabled', 'mobilePairingAction', 'mobilePairingAllowLan'])
     if (!Object.keys(record).every((k) => allowed.has(k))) return undefined
     if (record.sandboxMode !== undefined && record.sandboxMode !== 'workspace-write' && record.sandboxMode !== 'read-only') return undefined
     if (record.agentTeamEnabled !== undefined && typeof record.agentTeamEnabled !== 'boolean') return undefined
     if (record.worktreeIsolationEnabled !== undefined && typeof record.worktreeIsolationEnabled !== 'boolean') return undefined
     if (record.sessionSearchEnabled !== undefined && typeof record.sessionSearchEnabled !== 'boolean') return undefined
     if (record.commerceOperatorsMcpEnabled !== undefined && typeof record.commerceOperatorsMcpEnabled !== 'boolean') return undefined
+    if (record.knowledgeRecallMcpEnabled !== undefined && typeof record.knowledgeRecallMcpEnabled !== 'boolean') return undefined
     if (record.companionBrowserEnabled !== undefined && typeof record.companionBrowserEnabled !== 'boolean') return undefined
     if (record.mobilePairingAction !== undefined && record.mobilePairingAction !== 'mint' && record.mobilePairingAction !== 'revoke') return undefined
     if (record.mobilePairingAllowLan !== undefined && typeof record.mobilePairingAllowLan !== 'boolean') return undefined
@@ -2002,6 +2003,7 @@ function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefin
       ...(record.worktreeIsolationEnabled === undefined ? {} : { worktreeIsolationEnabled: record.worktreeIsolationEnabled }),
       ...(record.sessionSearchEnabled === undefined ? {} : { sessionSearchEnabled: record.sessionSearchEnabled }),
       ...(record.commerceOperatorsMcpEnabled === undefined ? {} : { commerceOperatorsMcpEnabled: record.commerceOperatorsMcpEnabled }),
+      ...(record.knowledgeRecallMcpEnabled === undefined ? {} : { knowledgeRecallMcpEnabled: record.knowledgeRecallMcpEnabled }),
       ...(record.companionBrowserEnabled === undefined ? {} : { companionBrowserEnabled: record.companionBrowserEnabled }),
       ...(record.mobilePairingAction === undefined ? {} : { mobilePairingAction: record.mobilePairingAction }),
       ...(record.mobilePairingAllowLan === undefined ? {} : { mobilePairingAllowLan: record.mobilePairingAllowLan }),
@@ -2740,7 +2742,7 @@ function parseScheduleWriteRequest(body: string): ScheduleWriteRequest | undefin
   try { value = JSON.parse(body) } catch { return undefined }
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
   const record = value as Record<string, unknown>
-  const ref = (v: unknown): v is string => typeof v === 'string' && v !== '' && v === v.trim() && !v.includes(' ') && v.length <= 256
+  const ref = (v: unknown): v is string => typeof v === 'string' && v !== '' && v === v.trim() && !v.includes('\u0000') && v.length <= 256
   if (record.action === 'delete') {
     const keys = Object.keys(record)
     if (keys.length !== 4 || !keys.every((key) => ['action', 'matterRef', 'sessionId', 'id'].includes(key))) return undefined
@@ -3318,8 +3320,8 @@ function parseDraftRequest(body: string, pathname: string): unknown {
   }
 }
 
-/** `{ workspaceRoot, path }` for candidates / reference, `{ referenceId }` for use. */
-function parseFileRequest(body: string, use: boolean): { readonly workspaceRoot: string, readonly path: string } | { readonly referenceId: string } | undefined {
+/** `{ workspaceRoot, path, includeDirectories? }` for candidates, `{ workspaceRoot, path }` for reference, `{ referenceId }` for use. */
+function parseFileRequest(body: string, use: boolean, allowIncludeDirs: boolean = false): { readonly workspaceRoot: string, readonly path: string, readonly includeDirectories?: boolean } | { readonly referenceId: string } | undefined {
   let value: unknown
   try { value = JSON.parse(body) } catch { return undefined }
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
@@ -3330,9 +3332,16 @@ function parseFileRequest(body: string, use: boolean): { readonly workspaceRoot:
     return { referenceId: record.referenceId }
   }
   const keys = Object.keys(record)
+  if (!keys.includes('workspaceRoot') || !keys.includes('path')) return undefined
+  if (!keys.every((key) => key === 'workspaceRoot' || key === 'path' || (allowIncludeDirs && key === 'includeDirectories'))) return undefined
   // `path` may be '' — the workspace root itself is a valid listing target.
-  if (keys.length !== 2 || !bounded(record.workspaceRoot, 4096) || typeof record.path !== 'string' || record.path.length > 4096) return undefined
-  return { workspaceRoot: record.workspaceRoot, path: record.path }
+  if (!bounded(record.workspaceRoot, 4096) || typeof record.path !== 'string' || record.path.length > 4096) return undefined
+  if (record.includeDirectories !== undefined && typeof record.includeDirectories !== 'boolean') return undefined
+  return {
+    workspaceRoot: record.workspaceRoot,
+    path: record.path,
+    ...(allowIncludeDirs && record.includeDirectories === true ? { includeDirectories: true } : {}),
+  }
 }
 
 /** Read one mutation request exactly: known kind, exact members, bounded literals — nothing else. */
