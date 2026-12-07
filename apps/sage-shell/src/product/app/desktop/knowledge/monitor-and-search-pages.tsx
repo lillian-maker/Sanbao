@@ -521,6 +521,12 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
       </div>
     </section>}
     {kind === '技能' ? <PresetSkillGroups query={query} onOpen={(skill) => setDetail({ kind: 'skill', skill })} {...(onUseSkill === undefined ? {} : { onUseSkill })} /> : null}
+    {kind === '连接器' && adding
+      ? <McpForm onClose={() => { setAdding(false); setEditingMcpServer(null); setMcpPrefillName(undefined) }}
+        onSaved={refreshMcpCatalog} onDeleted={refreshMcpCatalog}
+        {...(editingMcpServer === null ? {} : { editingServer: editingMcpServer })}
+        {...(editingMcpServer === null && mcpPrefillName !== undefined ? { initialName: mcpPrefillName } : {})} />
+      : null}
     {kind === '连接器'
       ? <>
         <BuiltinConnectorGrid query={query} onOpen={(id) => setDetail({ kind: 'builtin-connector', id })} />
@@ -559,12 +565,6 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
           : <div className="extensions-empty" role="status" data-reason={unavailableCode ?? 'extensions-store-unavailable'}>{extensionsUnavailableText(unavailableCode)}</div>}
       </>}
     </TabPanel>
-    {kind === '连接器' && adding
-      ? <McpForm onClose={() => { setAdding(false); setEditingMcpServer(null); setMcpPrefillName(undefined) }}
-        onSaved={refreshMcpCatalog} onDeleted={refreshMcpCatalog}
-        {...(editingMcpServer === null ? {} : { editingServer: editingMcpServer })}
-        {...(editingMcpServer === null && mcpPrefillName !== undefined ? { initialName: mcpPrefillName } : {})} />
-      : null}
   </section>
 }
 

@@ -43,7 +43,7 @@ export const SAGE_DESKTOP_STATIC_SURFACE_CSS: string = [
   `.sage-desktop .settings-pane-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }`,
   `.sage-desktop .settings-saved-pill { display: inline-flex; align-items: center; gap: 4px; font-size: var(--sage-fs-sm); font-weight: 500; color: var(--sage-success); }`,
   `.sage-desktop .settings-appearance fieldset { padding: 0; border: 0; border-radius: 0; background: transparent; }`,
-  `.sage-desktop .settings-appearance legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }`,
+  `.sage-desktop .settings-appearance fieldset > legend, .sage-desktop .settings-appearance legend { position: absolute; left: 0; top: 0; float: none; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }`,
   `.sage-desktop .settings-appearance .appearance-style-block { padding: 0 0 20px; gap: 12px; border-bottom: 1px solid var(--sage-divider-hairline); }`,
   `@media (min-width: 1024px) { .sage-desktop .settings-appearance .style-card-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; } }`,
   `.sage-desktop .settings-appearance .style-card { padding: 12px; gap: 8px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); align-content: start; transition: border-color var(--sage-motion), background-color var(--sage-motion); }`,

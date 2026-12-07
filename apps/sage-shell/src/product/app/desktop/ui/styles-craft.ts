@@ -99,6 +99,7 @@ export const SAGE_DESKTOP_CRAFT_CSS: string = [
   `.sage-desktop .composer-plan-toggle[aria-pressed="true"] { border-color: var(--sage-brand); color: var(--sage-brand); background: var(--sage-raised); }`,
   `.sage-desktop .user-message-edit textarea { width: 100%; min-height: 76px; resize: vertical; padding: 8px 10px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font: inherit; line-height: 1.5; }`,
   `.sage-desktop .sg-facet-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }`,
+  `.sage-desktop .sg-facet-row select { min-height: 28px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--sage-border); background: var(--sage-surface); color: var(--sage-ink); font-size: var(--sage-fs-sm); cursor: pointer; }`,
   `.sage-desktop .sg-facet-chip { min-height: 28px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--sage-border); background: var(--sage-surface); color: var(--sage-muted); font-size: var(--sage-fs-sm); cursor: pointer; }`,
   `.sage-desktop .sg-facet-chip[aria-pressed="true"] { border-color: var(--sage-ink); background: var(--sage-raised); color: var(--sage-ink); font-weight: 600; }`,
   `.sage-desktop .sidebar-tree-chevron { width: 22px; height: 22px; min-width: 22px; padding: 0; flex-shrink: 0; border-radius: 6px; }`,
