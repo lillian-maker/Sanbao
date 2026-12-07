@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { app } from 'electron'
+import { app, shell } from 'electron'
 
 import { isRuntimeEffectiveObservation } from '../protocol.js'
 
@@ -41,6 +41,7 @@ import { createTerminal } from './shell/terminal.js'
 import { createJobs } from './session/jobs.js'
 import { createSchedule, type ScheduleSelector } from './session/schedule.js'
 import { createMcpStore, type McpProbeRequest, type McpSaveRequest } from './extensions/mcp.js'
+import { createMcpOAuthCoordinator } from './extensions/mcp-oauth.js'
 import { createMcpKnowledgeBase, deleteKnowledgeBaseBinding, readKnowledgeBases } from './knowledge/knowledge-store.js'
 import { loadStaticExpertKbRecommendations, resolveExpertKnowledgeBases, setExpertKnowledgeBinding } from './knowledge/expert-kb-bindings.js'
 import { readLiveMcpToolsSnapshot } from './knowledge/session-kb-context.js'
@@ -476,6 +477,18 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
       deleteKnowledgeBaseBinding(paths.root, serverName)
     },
   })
+  const mcpOAuth = createMcpOAuthCoordinator({
+    sageRoot: paths.root,
+    openExternal: (url) => shell.openExternal(url),
+    setCredential: async (name, value) => {
+      try {
+        const answer = await host.bridgeCall('credentials/set', [{ name, value }]) as { readonly ok?: unknown } | null
+        return answer?.ok === true
+      } catch {
+        return false
+      }
+    },
+  })
   // T17 (ADR-0486): the generational install store — one owner for the busy flag, the
   // install ledger, the mount row and the whole-generation transaction. The pair-drift
   // read is informational: a successful install DOES move the artifact set, and the
@@ -634,6 +647,8 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
       }
       return { state: 'restarting' as const }
     },
+    mcpOAuth: (request: Extract<import('../appservice/contracts.js').McpRouteWriteRequest, { readonly action: 'oauth-start' | 'oauth-refresh' }>) =>
+      request.action === 'oauth-start' ? mcpOAuth.authorize(request) : mcpOAuth.refresh(request),
     // A11: the global tool catalog + the connector-grant footnote. The reader never consumes
     // grants (list() is the revocation surface); an absent ledger reports `grantsState:
     // unavailable`, never "no grants".

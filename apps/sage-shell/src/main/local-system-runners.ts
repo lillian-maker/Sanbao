@@ -45,6 +45,7 @@ import type { McpProbeRequest, McpSaveRequest, McpServersStatus, McpWriteOutcome
 import { isCredentialRefHeaderValue, isMcpProbeResultView, isSensitiveHeaderName } from './extensions/mcp-config-codec.js'
 import type { PluginInstallStatus, PluginInstallWriteOutcome } from './extensions/plugin-install.js'
 import { hasExactKeys, isCanonicalIsoTimestamp } from './dto-validation.js'
+import { isValidAutomationSchedule } from '../base/automation-schedule.js'
 import { isRecord } from '../base/record.js'
 
 /** The narrow option surface these runners read; `SageAppServiceOptions` satisfies it. */
@@ -86,6 +87,7 @@ export interface LocalSystemRunnerOptions {
   readonly mcpDelete?: (id: string, options?: { readonly clearCredentials?: boolean }) => Promise<McpWriteOutcome>
   readonly mcpProbe?: (request: McpProbeRequest) => Promise<McpWriteOutcome>
   readonly mcpRestartHost?: (request: { readonly force: boolean }) => Promise<McpWriteOutcome>
+  readonly mcpOAuth?: (request: Extract<McpRouteWriteRequest, { readonly action: 'oauth-start' | 'oauth-refresh' }>) => Promise<McpWriteOutcome>
   /** T17 (ADR-0486): the generational plugin-install store — status read + install write. */
   readonly pluginInstallStatus?: () => Promise<PluginInstallStatus>
   readonly pluginInstall?: (request: import('../appservice/contracts.js').PluginInstallLegacyRequest) => Promise<PluginInstallWriteOutcome>
@@ -379,21 +381,15 @@ function isNotificationWriteOutcome(value: unknown): value is NotificationWriteO
 }
 
 function isAutomationSchedule(value: unknown): boolean {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const record = value as Record<string, unknown>
-  if (record.kind === 'manual') return hasExactKeys(record, ['kind'])
-  return record.kind === 'minutes'
-    && hasExactKeys(record, ['everyMinutes', 'kind'])
-    && Number.isSafeInteger(record.everyMinutes)
-    && (record.everyMinutes as number) >= 1 && (record.everyMinutes as number) <= 10080
+  return isValidAutomationSchedule(value)
 }
 
 function isAutomationDefinition(value: unknown): boolean {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
-  // T9: `executor` is the definition's optional declared binding — strip it before the
-  // exact-keys check, then validate its own closed shape when present.
-  const { executor, ...rest } = record
+  // T9 + BC-15: `executor` and `misfirePolicy` are optional fields stripped before exact-keys check.
+  const { executor, misfirePolicy, ...rest } = record
+  const misfireOk = misfirePolicy === undefined || misfirePolicy === 'skip' || misfirePolicy === 'run-once'
   const executorOk = executor === undefined || executor === null
     || (isRecord(executor)
       && typeof executor.workspaceRoot === 'string' && executor.workspaceRoot !== ''
@@ -401,6 +397,7 @@ function isAutomationDefinition(value: unknown): boolean {
       && (executor.matterRef === undefined || executor.matterRef === null || typeof executor.matterRef === 'string')
       && Object.keys(executor).every((key) => ['workspaceRoot', 'expertRef', 'matterRef'].includes(key)))
   return hasExactKeys(rest, ['definitionId', 'enabled', 'name', 'nextRunAt', 'playbookRef', 'schedule'])
+    && misfireOk
     && executorOk
     && typeof record.definitionId === 'string' && record.definitionId !== ''
     && typeof record.name === 'string' && record.name !== ''
@@ -1022,6 +1019,13 @@ function isMcpWriteOutcome(value: unknown): value is McpWriteOutcome {
   if (record.state === 'restarting') {
     return hasExactKeys(record, ['state'])
   }
+  if (record.state === 'oauth-authorized') {
+    return hasExactKeys(record, ['credentialRef', 'expiresAt', 'resource', 'serverName', 'state'])
+      && typeof record.serverName === 'string' && record.serverName !== ''
+      && typeof record.credentialRef === 'string' && record.credentialRef !== ''
+      && typeof record.resource === 'string' && record.resource !== ''
+      && (record.expiresAt === null || typeof record.expiresAt === 'string')
+  }
   if (record.state === 'refused' || record.state === 'unavailable') {
     return hasExactKeys(record, ['code', 'state']) && typeof record.code === 'string' && record.code !== ''
   }
@@ -1069,7 +1073,9 @@ export function createMcpWriteRunner(options: LocalSystemRunnerOptions): (reques
               ? options.mcpDelete === undefined ? undefined : await options.mcpDelete(request.id, request.clearCredentials === undefined ? undefined : { clearCredentials: request.clearCredentials })
               : request.action === 'probe'
                 ? options.mcpProbe === undefined ? undefined : await options.mcpProbe(request)
-                : options.mcpRestartHost === undefined ? undefined : await options.mcpRestartHost({ force: request.force === true })
+                : request.action === 'restart-host'
+                  ? options.mcpRestartHost === undefined ? undefined : await options.mcpRestartHost({ force: request.force === true })
+                  : options.mcpOAuth === undefined ? undefined : await options.mcpOAuth(request)
           if (written === undefined
             || (beforeStatus !== undefined && options.vault?.status() !== beforeStatus)) {
             return { state: 'unavailable' as const }

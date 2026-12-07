@@ -66,6 +66,7 @@ import { createRunLogs } from './observability/run-logs.js'; import { createRunT
 import { createPlans } from './session/plans.js'
 import { createArtifactPreview } from './matter/artifact-preview.js'
 import { createPreviewContainer, createPreviewWindowContainer } from './shell/preview-window.js'
+import { createCompanionBrowserController } from './shell/companion-browser.js'
 import { createExternalLinks } from './shell/external-links.js'
 import { createSessionHistory } from './session/session-history.js'
 import { createClarifications } from './session/clarifications.js'
@@ -685,10 +686,11 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       return store.state === 'read' ? store : undefined
     },
     inboxMessagesStoreWrite: (request: Parameters<typeof mutateInboxMessages>[1]) => {
+      if (request.kind === 'message-reply' && inboxReplyRunner !== undefined) return inboxReplyRunner(request)
       const outcome = mutateInboxMessages(paths.root, request, inboxMessageDeps)
       return outcome.state === 'unavailable' ? undefined : outcome
     },
-  }
+  }; let inboxReplyRunner: ReturnType<typeof createInboxWiring>['replyMessage'] | undefined
   const attachmentWiring = {
     attachments: () => attachments.snapshot(scopedMatterRef()),
     attachmentsPick: () => attachments.pick(),
@@ -778,8 +780,10 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     openExternal: (url) => shell.openExternal(url),
     now: () => new Date().toISOString(),
   })
+  const companionBrowser = createCompanionBrowserController({ isEnabled: () => readRuntimeCapabilities(paths.root).companionBrowserEnabled, getParentWindow: () => sageWindow })
   const externalLinkWiring = {
     externalLinkOpen: (raw: string) => externalLinks.open(raw),
+    companionBrowserAction: companionBrowser.handle,
   }
   const sessionWiring = {
     sessionChannel: async () => {
@@ -1150,10 +1154,10 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     deliver: notificationDelivery.deliver,
     messageDeps: inboxMessageDeps,
   })
-  inboxPoller.start()
+  inboxPoller.start(); inboxReplyRunner = (req) => req.kind === 'message-reply' ? inboxPoller.replyMessage(req) : Promise.resolve({ state: 'unavailable' as const })
   bindInboxWebhookPort(() => inboxPoller.webhookPort())
   void inboxPoller.startWebhook().catch(() => undefined)
-  app.on('will-quit', () => inboxPoller.stop())
+  app.on('will-quit', () => { inboxPoller.stop(); companionBrowser.dispose() })
   const prepareEnsure = createSessionPromptPrepareEnsure({
     identityPolicy: createSessionCoreIdentityPort({
       vault,

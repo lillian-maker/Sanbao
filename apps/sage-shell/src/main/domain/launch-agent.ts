@@ -1,0 +1,174 @@
+/**
+ * BC-15: macOS opt-in LaunchAgent (`~/Library/LaunchAgents/com.sage.automation.<id>.plist`) generator
+ * and atomic user-consented installer/uninstaller.
+ *
+ * Never installs anything without explicit `userAuthorized === true`. Refuses symlink targets and writes
+ * atomically inside `homeDir/Library/LaunchAgents`.
+ */
+import { lstatSync, mkdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+
+import type { AutomationSchedule } from '../../appservice/contracts.js'
+import { parseCronExpression } from './automation-cron.js'
+
+const SAFE_ID_RE = /^[A-Za-z0-9_-]{1,80}$/u
+
+function escapeXml(raw: string): string {
+  return raw
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&apos;')
+}
+
+export function launchAgentLabel(definitionId: string): string | null {
+  const trimmed = definitionId.trim()
+  return SAFE_ID_RE.test(trimmed) ? `com.sage.automation.${trimmed}` : null
+}
+
+export function launchAgentPlistPath(homeDir: string, definitionId: string): string | null {
+  const label = launchAgentLabel(definitionId)
+  if (label === null || homeDir.trim() === '' || homeDir.includes('\u0000')) return null
+  return join(homeDir, 'Library', 'LaunchAgents', `${label}.plist`)
+}
+
+function calendarDictXml(entry: {
+  readonly Minute?: number
+  readonly Hour?: number
+  readonly Day?: number
+  readonly Month?: number
+  readonly Weekday?: number
+}): string {
+  const rows: string[] = []
+  for (const [k, v] of Object.entries(entry)) {
+    if (v !== undefined) rows.push(`    <key>${k}</key>\n    <integer>${String(v)}</integer>`)
+  }
+  return `  <dict>\n${rows.join('\n')}\n  </dict>`
+}
+
+export function buildLaunchAgentPlistXml(input: {
+  readonly definitionId: string
+  readonly executablePath: string
+  readonly args?: readonly string[]
+  readonly schedule: AutomationSchedule
+}): string | null {
+  const label = launchAgentLabel(input.definitionId)
+  if (label === null || input.executablePath.trim() === '') return null
+  if (input.schedule.kind === 'manual') return null
+
+  const argv = [input.executablePath.trim(), ...(input.args ?? ['--automation-wake', input.definitionId])]
+  const argvXml = argv.map((a) => `    <string>${escapeXml(a)}</string>`).join('\n')
+
+  let triggerXml = ''
+  if (input.schedule.kind === 'minutes') {
+    triggerXml = `  <key>StartInterval</key>\n  <integer>${String(input.schedule.everyMinutes * 60)}</integer>`
+  } else if (input.schedule.kind === 'daily') {
+    const [hh = '0', mm = '0'] = input.schedule.time.split(':')
+    triggerXml = `  <key>StartCalendarInterval</key>\n${calendarDictXml({ Hour: Number(hh), Minute: Number(mm) })}`
+  } else if (input.schedule.kind === 'weekly') {
+    const [hh = '0', mm = '0'] = input.schedule.time.split(':')
+    const dicts = input.schedule.weekdays.map((w) => calendarDictXml({ Weekday: w, Hour: Number(hh), Minute: Number(mm) })).join('\n')
+    triggerXml = `  <key>StartCalendarInterval</key>\n  <array>\n${dicts}\n  </array>`
+  } else {
+    const cron = parseCronExpression(input.schedule.expression)
+    if (cron === null) return null
+    const single = (set: ReadonlySet<number>, wildcard: boolean): number | undefined =>
+      wildcard || set.size !== 1 ? undefined : [...set][0]
+    const entry: { Minute?: number; Hour?: number; Day?: number; Month?: number; Weekday?: number } = {}
+    const m = single(cron.minute.values, cron.minute.isWildcard); if (m !== undefined) entry.Minute = m
+    const h = single(cron.hour.values, cron.hour.isWildcard); if (h !== undefined) entry.Hour = h
+    const d = single(cron.dayOfMonth.values, cron.dayOfMonth.isWildcard); if (d !== undefined) entry.Day = d
+    const mo = single(cron.month.values, cron.month.isWildcard); if (mo !== undefined) entry.Month = mo
+    const dw = single(cron.dayOfWeek.values, cron.dayOfWeek.isWildcard); if (dw !== undefined) entry.Weekday = dw
+    triggerXml = `  <key>StartCalendarInterval</key>\n${calendarDictXml(entry)}`
+  }
+
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
+    '<plist version="1.0">',
+    '<dict>',
+    '  <key>Label</key>',
+    `  <string>${escapeXml(label)}</string>`,
+    '  <key>ProgramArguments</key>',
+    '  <array>',
+    argvXml,
+    '  </array>',
+    triggerXml,
+    '  <key>RunAtLoad</key>',
+    '  <false/>',
+    '</dict>',
+    '</plist>',
+    '',
+  ].join('\n')
+}
+
+export async function installLaunchAgent(input: {
+  readonly homeDir: string
+  readonly definitionId: string
+  readonly executablePath: string
+  readonly schedule: AutomationSchedule
+  readonly userAuthorized: boolean
+  readonly runLaunchctl?: (args: readonly string[]) => Promise<boolean>
+}): Promise<{ readonly ok: true; readonly path: string; readonly label: string } | { readonly ok: false; readonly code: string }> {
+  if (input.userAuthorized !== true) {
+    return { ok: false, code: 'launch-agent-consent-required' }
+  }
+  const label = launchAgentLabel(input.definitionId)
+  const targetPath = launchAgentPlistPath(input.homeDir, input.definitionId)
+  if (label === null || targetPath === null) return { ok: false, code: 'launch-agent-invalid-target' }
+  const xml = buildLaunchAgentPlistXml({
+    definitionId: input.definitionId,
+    executablePath: input.executablePath,
+    schedule: input.schedule,
+  })
+  if (xml === null) return { ok: false, code: 'launch-agent-schedule-unsupported' }
+
+  const dir = dirname(targetPath)
+  mkdirSync(dir, { recursive: true, mode: 0o755 })
+  try {
+    if (lstatSync(targetPath).isSymbolicLink()) {
+      return { ok: false, code: 'launch-agent-symlink-refused' }
+    }
+  } catch {
+    // Absent target is expected on first install.
+  }
+  const tmpPath = `${targetPath}.tmp-${String(process.pid)}`
+  writeFileSync(tmpPath, xml, { encoding: 'utf8', mode: 0o644 })
+  renameSync(tmpPath, targetPath)
+  if (input.runLaunchctl !== undefined) {
+    const loaded = await input.runLaunchctl(['load', '-w', targetPath])
+    if (!loaded) return { ok: false, code: 'launch-agent-launchctl-failed' }
+  }
+  return { ok: true, path: targetPath, label }
+}
+
+export async function uninstallLaunchAgent(input: {
+  readonly homeDir: string
+  readonly definitionId: string
+  readonly userAuthorized: boolean
+  readonly runLaunchctl?: (args: readonly string[]) => Promise<boolean>
+}): Promise<{ readonly ok: true } | { readonly ok: false; readonly code: string }> {
+  if (input.userAuthorized !== true) {
+    return { ok: false, code: 'launch-agent-consent-required' }
+  }
+  const targetPath = launchAgentPlistPath(input.homeDir, input.definitionId)
+  if (targetPath === null) return { ok: false, code: 'launch-agent-invalid-target' }
+  try {
+    if (lstatSync(targetPath).isSymbolicLink()) {
+      return { ok: false, code: 'launch-agent-symlink-refused' }
+    }
+  } catch {
+    return { ok: true }
+  }
+  if (input.runLaunchctl !== undefined) {
+    await input.runLaunchctl(['unload', targetPath]).catch(() => false)
+  }
+  try {
+    unlinkSync(targetPath)
+  } catch {
+    return { ok: false, code: 'launch-agent-unlink-failed' }
+  }
+  return { ok: true }
+}

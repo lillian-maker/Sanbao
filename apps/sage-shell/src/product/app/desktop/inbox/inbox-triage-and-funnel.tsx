@@ -6,11 +6,12 @@
  * 2. `InboxWakeFunnelCard`: renders the 4-stage wake funnel (`监听范围 → 规则过滤 → 专家判断 → 主动程度`)
  *    and computes exact 7-day funnel counts from the real inbound message ledger.
  */
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { InboxChannelEntry } from './inbox-directory.js'
 import type { InboxMessageEntry } from './inbox-messages.js'
 import { createDesktopDraftWithFields } from '../lifecycle-actions.js'
 import { explainRefusal } from '../ui/reason-copy.js'
+import { isRecord } from '../../../../base/record.js'
 
 export interface InboxTriageSuggestion {
   readonly priority: 'high' | 'medium' | 'low'
@@ -87,7 +88,10 @@ export function computeSevenDayWakeFunnel(
 }
 
 type WakeTier = 'digest' | 'todo' | 'proactive'
-let sessionWakeTier: WakeTier = 'todo'
+
+function isWakeTier(value: unknown): value is WakeTier {
+  return value === 'digest' || value === 'todo' || value === 'proactive'
+}
 
 export function InboxWakeFunnelCard({
   channels,
@@ -96,10 +100,47 @@ export function InboxWakeFunnelCard({
   readonly channels: readonly InboxChannelEntry[]
   readonly messages: readonly InboxMessageEntry[]
 }): ReactNode {
-  const [proactivity, setProactivity] = useState<WakeTier>(() => sessionWakeTier)
+  const [proactivity, setProactivity] = useState<WakeTier>('todo')
+  const [persistNote, setPersistNote] = useState('')
+
+  useEffect(() => {
+    if (typeof fetch !== 'function') return
+    let cancelled = false
+    const req = fetch('/.sage/settings', { method: 'GET', cache: 'no-store' })
+    if (req === undefined || typeof req.then !== 'function') return
+    void req
+      .then((res) => (res != null && res.ok ? res.json() : null))
+      .then((body: unknown) => {
+        if (cancelled || !isRecord(body) || body.state !== 'read' || !isRecord(body.families)) return
+        const notifications = body.families.notifications
+        if (isRecord(notifications) && isWakeTier(notifications.inboxWakeTier)) {
+          setProactivity(notifications.inboxWakeTier)
+        }
+      })
+      .catch(() => undefined)
+    return () => { cancelled = true }
+  }, [])
+
   const chooseProactivity = (next: WakeTier): void => {
     setProactivity(next)
-    sessionWakeTier = next
+    setPersistNote('')
+    if (typeof fetch !== 'function') return
+    const req = fetch('/.sage/settings', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ family: 'notifications', patch: { inboxWakeTier: next } }),
+      cache: 'no-store',
+    })
+    if (req === undefined || typeof req.then !== 'function') return
+    void req
+      .then(async (res) => {
+        if (res == null) return
+        const body = await res.json().catch(() => null) as { readonly state?: unknown } | null
+        if (res.ok && body?.state === 'saved') {
+          setPersistNote('已持久化保存至设置。')
+        }
+      })
+      .catch(() => undefined)
   }
   const stats = computeSevenDayWakeFunnel(channels, messages)
 
@@ -119,6 +160,7 @@ export function InboxWakeFunnelCard({
           ))}
         </div>
       </header>
+      {persistNote !== '' ? <small className="page-note" role="status">{persistNote}</small> : null}
       <ol className="workspace-list inbox-funnel-steps" aria-label="唤醒漏斗四阶段">
         <li className="matter-row">
           <strong>1. 监听范围</strong>

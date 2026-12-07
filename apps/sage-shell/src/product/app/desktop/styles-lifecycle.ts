@@ -330,6 +330,8 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .search-page-hit:hover { background: var(--sage-raised); }
 .sage-desktop .search-page-hit[aria-selected="true"] { background: var(--sage-bubble); box-shadow: 0 0 0 1px var(--sage-brand-border); }
 .sage-desktop .companion-browser-frame { width: 100%; height: 320px; border: 1px solid var(--sage-border); border-radius: 10px; }
+.sage-desktop .companion-browser-slot { width: 100%; min-height: 280px; height: 320px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.sage-desktop .companion-browser-slot-placeholder { padding: 16px; text-align: center; font-size: 12px; color: var(--sage-muted); }
 .sage-desktop .search-pages-empty { margin: 0; font-size: 12px; color: var(--sage-faint); }
 
 /* ADR-0447: the usage alert. It sits inside the threshold card and must read as a statement about

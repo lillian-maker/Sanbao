@@ -143,6 +143,7 @@ export type DesktopMcpWriteOutcome =
   | { readonly kind: 'deleted'; readonly id: string }
   | { readonly kind: 'probed'; readonly result: McpProbeResultView }
   | { readonly kind: 'restarting' }
+  | { readonly kind: 'oauth-authorized'; readonly serverName: string; readonly credentialRef: string; readonly resource: string; readonly expiresAt: string | null }
   | { readonly kind: 'refused'; readonly code: string }
   | { readonly kind: 'unavailable'; readonly code: string }
 
@@ -256,6 +257,18 @@ export async function writeDesktopMcp(
       return probe === null ? { kind: 'unavailable', code: 'mcp-probe-unreadable' } : { kind: 'probed', result: probe }
     }
     if (result.state === 'restarting') return { kind: 'restarting' }
+    if (result.state === 'oauth-authorized'
+      && typeof result.serverName === 'string'
+      && typeof result.credentialRef === 'string'
+      && typeof result.resource === 'string') {
+      return {
+        kind: 'oauth-authorized',
+        serverName: result.serverName,
+        credentialRef: result.credentialRef,
+        resource: result.resource,
+        expiresAt: typeof result.expiresAt === 'string' ? result.expiresAt : null,
+      }
+    }
     const code = typeof result.code === 'string' && result.code !== '' ? result.code : 'mcp-store-unavailable'
     if (result.state === 'refused' || result.state === 'unavailable') return { kind: result.state, code }
     return { kind: 'unavailable', code }
@@ -271,6 +284,21 @@ export async function restartDesktopMcpHost(force = false): Promise<{ readonly o
   const outcome = await writeDesktopMcp({ action: 'restart-host', force })
   if (outcome.kind === 'restarting') return { ok: true }
   return { ok: false, code: outcome.kind === 'refused' || outcome.kind === 'unavailable' ? outcome.code : 'mcp-store-unavailable' }
+}
+
+export async function authorizeDesktopMcpOAuth(input: {
+  readonly serverName: string
+  readonly url: string
+  readonly clientId?: string
+  readonly scope?: string
+}): Promise<DesktopMcpWriteOutcome> {
+  return writeDesktopMcp({
+    action: 'oauth-start',
+    serverName: input.serverName.trim(),
+    url: input.url.trim(),
+    ...(input.clientId !== undefined && input.clientId.trim() !== '' ? { clientId: input.clientId.trim() } : {}),
+    ...(input.scope !== undefined && input.scope.trim() !== '' ? { scope: input.scope.trim() } : {}),
+  })
 }
 
 export async function probeDesktopMcpServer(server: DesktopMcpServer): Promise<McpProbeResultView | { readonly ok: false; readonly message: string; readonly durationMs: number }> {

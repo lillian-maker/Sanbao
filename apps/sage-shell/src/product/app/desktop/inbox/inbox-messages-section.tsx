@@ -50,12 +50,13 @@ function matterTitleOf(message: InboxMessageEntry, matters: readonly InboxMatter
   return matters.find((matter) => matter.matterRef === message.matterRef)?.title ?? message.matterRef
 }
 
-function MessageCard({ message, matters, busy, armed, annotating, onRead, onLink, onLinkDraft, onNavigate, onCloseDrawer, onAnnotate, onAnnotateSave, onRemoveArm, onRemoveConfirm, onRemoveCancel }: {
+function MessageCard({ message, matters, busy, armed, annotating, replying, onRead, onLink, onLinkDraft, onNavigate, onCloseDrawer, onAnnotate, onAnnotateSave, onReplyToggle, onReplyConfirm, onRemoveArm, onRemoveConfirm, onRemoveCancel }: {
   readonly message: InboxMessageEntry
   readonly matters: readonly InboxMatterOption[]
   readonly busy: boolean
   readonly armed: boolean
   readonly annotating: boolean
+  readonly replying: boolean
   readonly onRead: () => void
   readonly onLink: (matterRef: string | null) => void
   readonly onLinkDraft: (draftId: string) => Promise<boolean>
@@ -63,6 +64,8 @@ function MessageCard({ message, matters, busy, armed, annotating, onRead, onLink
   readonly onCloseDrawer?: () => void
   readonly onAnnotate: () => void
   readonly onAnnotateSave: (patch: { readonly assignee: string | null, readonly delegatedFrom: string | null, readonly handoverNote: string | null }) => void
+  readonly onReplyToggle: () => void
+  readonly onReplyConfirm: (text: string) => void
   readonly onRemoveArm: () => void
   readonly onRemoveConfirm: () => void
   readonly onRemoveCancel: () => void
@@ -74,6 +77,7 @@ function MessageCard({ message, matters, busy, armed, annotating, onRead, onLink
   const [converting, setConverting] = useState(false)
   const [convertNote, setConvertNote] = useState('')
   const [createdDraftId, setCreatedDraftId] = useState<string | null>(null)
+  const [replyDraft, setReplyDraft] = useState('')
   const [annotation, setAnnotation] = useState<AnnotationDraft>({
     assignee: message.assignee ?? '',
     delegatedFrom: message.delegatedFrom ?? '',
@@ -152,6 +156,9 @@ function MessageCard({ message, matters, busy, armed, annotating, onRead, onLink
         {message.delegatedFrom === null ? null : <span className="control-item-badge" title={message.handoverNote ?? undefined}>
           交接自 {message.delegatedFrom}
         </span>}
+        {message.repliedAt != null && message.repliedAt !== ''
+          ? <span className="control-item-badge" title={message.lastReplyText ?? undefined}>已回复</span>
+          : null}
       </span>
     </div>
     <div className="inbox-message-actions">
@@ -183,6 +190,12 @@ function MessageCard({ message, matters, busy, armed, annotating, onRead, onLink
         aria-label={`标注 ${message.senderName}`}
         aria-expanded={annotating}
         onClick={onAnnotate}>{annotating ? '收起标注' : '标注'}</button>
+      {message.channelType === 'feishu'
+        ? <button type="button" className="text-button" disabled={busy}
+          aria-label={`回复 ${message.senderName}`}
+          aria-expanded={replying}
+          onClick={onReplyToggle}>{replying ? '收起回复' : '回复'}</button>
+        : null}
       {armed
         ? <span className="inbox-message-remove-confirm" role="group" aria-label={`确认移除 ${message.senderName} 的消息`}>
           <span>确定移除这条消息？</span>
@@ -225,6 +238,21 @@ function MessageCard({ message, matters, busy, armed, annotating, onRead, onLink
         </div>
       </div>
       : null}
+    {replying
+      ? <div className="inbox-message-annotate" role="form" aria-label={`回复 ${message.senderName} 的飞书消息`}>
+        <label className="inbox-field">
+          <span>回复内容（人工确认后直达飞书原消息）</span>
+          <input type="text" value={replyDraft} aria-label="飞书回复内容" placeholder="输入回复正文…"
+            onChange={(event) => setReplyDraft(event.currentTarget.value)} />
+        </label>
+        <div className="inbox-channel-form-actions">
+          <button type="button" className="primary-button" disabled={busy || replyDraft.trim() === ''}
+            aria-label={`确认发送到飞书 ${message.senderName}`}
+            onClick={() => { onReplyConfirm(replyDraft.trim()); setReplyDraft('') }}>确认发送到飞书</button>
+          <button type="button" className="text-button" disabled={busy} onClick={onReplyToggle}>取消</button>
+        </div>
+      </div>
+      : null}
   </li>
 }
 
@@ -240,6 +268,7 @@ export function InboxMessagesSection({ matters = [], channels, onNavigate, onClo
   const [notice, setNotice] = useState<string | null>(null)
   const [armedRemove, setArmedRemove] = useState<string | null>(null)
   const [annotating, setAnnotating] = useState<string | null>(null)
+  const [replying, setReplying] = useState<string | null>(null)
 
   const reload = () => { void fetchInboxMessages().then(setSnapshot) }
   useEffect(() => {
@@ -262,6 +291,7 @@ export function InboxMessagesSection({ matters = [], channels, onNavigate, onClo
       if (result.state === 'saved') {
         setArmedRemove(null)
         setAnnotating(null)
+        setReplying(null)
         reload()
         return true
       }
@@ -302,14 +332,17 @@ export function InboxMessagesSection({ matters = [], channels, onNavigate, onClo
                 matters={matters} busy={busy}
                 armed={armedRemove === message.messageId}
                 annotating={annotating === message.messageId}
+                replying={replying === message.messageId}
                 onRead={() => { void write({ action: 'message-read', messageId: message.messageId }) }}
                 onLink={(matterRef) => { void write({ action: 'message-update', messageId: message.messageId, matterRef }) }}
                 onLinkDraft={(linkedDraftId) => write({ action: 'message-update', messageId: message.messageId, linkedDraftId })}
                 {...(onNavigate === undefined ? {} : { onNavigate })}
                 {...(onCloseDrawer === undefined ? {} : { onCloseDrawer })}
-                onAnnotate={() => { setAnnotating((open) => open === message.messageId ? null : message.messageId); setArmedRemove(null) }}
+                onAnnotate={() => { setAnnotating((open) => open === message.messageId ? null : message.messageId); setReplying(null); setArmedRemove(null) }}
                 onAnnotateSave={(patch) => { void write({ action: 'message-update', messageId: message.messageId, ...patch }) }}
-                onRemoveArm={() => { setArmedRemove(message.messageId); setAnnotating(null) }}
+                onReplyToggle={() => { setReplying((open) => open === message.messageId ? null : message.messageId); setAnnotating(null); setArmedRemove(null) }}
+                onReplyConfirm={(text) => { void write({ action: 'message-reply', messageId: message.messageId, text, confirmed: true }) }}
+                onRemoveArm={() => { setArmedRemove(message.messageId); setAnnotating(null); setReplying(null) }}
                 onRemoveConfirm={() => { void write({ action: 'message-remove', messageId: message.messageId }) }}
                 onRemoveCancel={() => setArmedRemove(null)} />)}
             </ul>

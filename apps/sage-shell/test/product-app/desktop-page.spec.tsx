@@ -1339,10 +1339,16 @@ describe('P7-O2 composer send readiness', () => {
     for (const label of ['自动化名称', '选择协作流程', '调度方式', '开启调度']) {
       expect(form.querySelector(`[aria-label="${label}"]`), label).not.toBeNull()
     }
-    // 手动触发 is the default schedule; 按间隔 reveals the minutes field.
+    // 手动触发 is the default schedule; BC-15 adds 每日 / 每周 / Cron 表达式 alongside 按间隔.
     const modes = [...form.querySelectorAll<HTMLButtonElement>('[aria-label="调度方式"] button')]
     expect(modes.map((item) => [item.textContent, item.getAttribute('aria-pressed')]))
-      .toEqual([['手动触发', 'true'], ['按间隔', 'false']])
+      .toEqual([
+        ['手动触发', 'true'],
+        ['按间隔', 'false'],
+        ['每日', 'false'],
+        ['每周', 'false'],
+        ['Cron 表达式', 'false'],
+      ])
     expect(node<HTMLButtonElement>(form, 'button[aria-label="保存自动化"]').disabled).toBe(true)
     expect(form.textContent).toContain('正在加载…')
     writeInto(form, '自动化名称', '每日依赖检查')

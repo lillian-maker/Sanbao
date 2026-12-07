@@ -6,6 +6,8 @@
  *  message. Types and parsers stay next to their calls so a wire change cannot update one half. */
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
 import { parseKnowledgeBase, type DesktopKnowledgeBase } from './client/client-readout-parsers.js'
+import type { AutomationMisfirePolicy, AutomationSchedule } from '../../../appservice/contracts.js'
+import { isValidAutomationSchedule } from '../../../base/automation-schedule.js'
 import { isRecord } from '../../../base/record.js'
 
 /** R5: one stored acceptance decision. `reason` is the user's own words (empty only on an
@@ -310,10 +312,11 @@ export function parseNotifications(input: unknown): DesktopNotifications | null 
 export interface DesktopAutomationDefinition {
   readonly definitionId: string
   readonly name: string
-  readonly schedule: { readonly kind: 'manual' } | { readonly kind: 'minutes'; readonly everyMinutes: number }
+  readonly schedule: AutomationSchedule
   readonly playbookRef: string | null
   readonly enabled: boolean
   readonly nextRunAt: string | null
+  readonly misfirePolicy?: AutomationMisfirePolicy
   /** T9: the Executor binding — absent means Tickets from this definition end
    *  `executor-unbound` on confirm, by name. */
   readonly executor?: {
@@ -346,13 +349,8 @@ export type DesktopAutomation =
   }
   | { readonly state: 'unavailable'; readonly reason: string }
 
-function parseAutomationSchedule(input: unknown): DesktopAutomationDefinition['schedule'] | null {
-  if (!isRecord(input)) return null
-  if (input.kind === 'manual') return Object.keys(input).length === 1 ? { kind: 'manual' } : null
-  if (input.kind !== 'minutes') return null
-  const everyMinutes = input.everyMinutes
-  if (typeof everyMinutes !== 'number' || !Number.isSafeInteger(everyMinutes) || everyMinutes < 1 || everyMinutes > 10080) return null
-  return { kind: 'minutes', everyMinutes }
+function parseAutomationSchedule(input: unknown): AutomationSchedule | null {
+  return isValidAutomationSchedule(input) ? input : null
 }
 
 function parseAutomationDefinition(input: unknown): DesktopAutomationDefinition | null {
@@ -364,6 +362,8 @@ function parseAutomationDefinition(input: unknown): DesktopAutomationDefinition 
     || (input.nextRunAt !== null && (typeof input.nextRunAt !== 'string' || input.nextRunAt === ''))) return null
   const schedule = parseAutomationSchedule(input.schedule)
   if (schedule === null) return null
+  const misfirePolicy = input.misfirePolicy
+  if (misfirePolicy !== undefined && misfirePolicy !== 'skip' && misfirePolicy !== 'run-once') return null
   const executor = parseAutomationExecutor(input.executor)
   if (executor === 'invalid') return null
   return {
@@ -373,6 +373,7 @@ function parseAutomationDefinition(input: unknown): DesktopAutomationDefinition 
     playbookRef: input.playbookRef,
     enabled: input.enabled,
     nextRunAt: input.nextRunAt,
+    ...(misfirePolicy === undefined ? {} : { misfirePolicy }),
     ...(executor === null ? {} : { executor }),
   }
 }
@@ -486,6 +487,7 @@ export type DesktopAutomationWriteRequest =
       readonly schedule: DesktopAutomationDefinition['schedule']
       readonly playbookRef: string | null
       readonly enabled: boolean
+      readonly misfirePolicy?: AutomationMisfirePolicy
       readonly executor?: DesktopAutomationDefinition['executor']
     }
   }

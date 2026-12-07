@@ -100,8 +100,9 @@ export function createInboxMessagesWriteRunner(options: SageAppServiceOptions): 
         ...createLocalSystemBasePorts(options),
         write: async () => {
           const written = options.inboxMessagesStoreWrite?.(request)
-          if (written === undefined) return { state: 'unavailable' as const }
-          return { state: 'allowed' as const, value: written }
+          const resolved = written === undefined ? undefined : await written
+          if (resolved === undefined) return { state: 'unavailable' as const }
+          return { state: 'allowed' as const, value: resolved }
         },
       },
     })

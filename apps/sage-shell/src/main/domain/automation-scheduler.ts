@@ -67,6 +67,8 @@ export interface AutomationTickOptions {
   readonly inFlight?: ReadonlySet<string>
   /** NA-03: true when today's local token limit has been reached or exceeded. */
   readonly dailyTokenLimitExceeded?: boolean
+  /** BC-15: grace window (ms) before an explicit `misfirePolicy: 'skip'` treats a late tick as missed. */
+  readonly misfireGraceMs?: number
 }
 
 /** Pure tick planner: same inputs, same output; the clock is a parameter, never read here. */
@@ -95,11 +97,11 @@ export function planAutomationTick(
       runs.push({ runId: `automation-run-${runId()}`, definitionId: definition.definitionId, startedAt: now, endedAt: now, outcome: 'failed', reason: MGT_ADVISORY_FORBIDDEN_CODE })
       next.push({
         ...definition,
-        ...(definition.schedule.kind === 'minutes' ? { nextRunAt: computeNextRunAt(definition.schedule, now) } : {}),
+        ...(definition.schedule.kind !== 'manual' ? { nextRunAt: computeNextRunAt(definition.schedule, now) } : {}),
       })
       continue
     }
-    if (definition.schedule.kind !== 'minutes' || definition.nextRunAt === null) {
+    if (definition.schedule.kind === 'manual' || definition.nextRunAt === null) {
       next.push(definition)
       continue
     }
@@ -116,6 +118,12 @@ export function planAutomationTick(
     }
     if (nextRunMs > nowMs) {
       next.push(definition)
+      continue
+    }
+    const graceMs = options.misfireGraceMs ?? 60_000
+    if (definition.misfirePolicy === 'skip' && nowMs - nextRunMs > graceMs) {
+      runs.push({ runId: `automation-run-${runId()}`, definitionId: definition.definitionId, startedAt: now, endedAt: now, outcome: 'skipped', reason: 'missed-window' })
+      next.push({ ...definition, nextRunAt: computeNextRunAt(definition.schedule, now) })
       continue
     }
     if (options.dailyTokenLimitExceeded === true) {
@@ -264,10 +272,15 @@ export function createAutomationScheduler(deps: AutomationSchedulerDeps): Automa
       const ledger = deps.ledger.read()
       if (ledger !== null) {
         const now = deps.now()
-        const definitions = ledger.definitions.map((definition) =>
-          definition.enabled && definition.schedule.kind === 'minutes'
-            ? { ...definition, nextRunAt: computeNextRunAt(definition.schedule, now) }
-            : definition)
+        const definitions = ledger.definitions.map((definition) => {
+          if (!definition.enabled || definition.schedule.kind === 'manual') return definition
+          if (definition.misfirePolicy === 'run-once'
+            && definition.nextRunAt !== null
+            && Date.parse(definition.nextRunAt) <= Date.parse(now)) {
+            return definition
+          }
+          return { ...definition, nextRunAt: computeNextRunAt(definition.schedule, now) }
+        })
         deps.ledger.commit({ definitions, runs: ledger.runs })
       }
       schedulerState = 'running'

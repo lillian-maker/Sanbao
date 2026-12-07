@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react'
 
+import type { AutomationMisfirePolicy, AutomationSchedule } from '../../../../appservice/contracts.js'
+import { isValidClockTime, parseCronExpression } from '../../../../base/automation-schedule.js'
 import { writeDesktopAutomation, type DesktopAutomationDefinition } from '../lifecycle-actions.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { explainRefusal } from '../ui/reason-copy.js'
@@ -8,6 +10,19 @@ import { Icon } from '../ui/icons.js'
 import { ConfirmDialog, Modal } from '../ui/dialog.js'
 
 const INTERVAL_MINUTES_ERROR = '间隔分钟数需填写 1 到 10080 的整数。'
+const DAILY_TIME_ERROR = '每日执行时间须符合 HH:MM（00:00–23:59）。'
+const WEEKLY_SCHEDULE_ERROR = '请至少选择一天并填写合法的 HH:MM 执行时间。'
+const CRON_EXPR_ERROR = 'Cron 表达式须包含 5 段有效字段（分 时 日 月 周）。'
+
+const WEEKDAY_OPTIONS = [
+  { day: 1, label: '一' },
+  { day: 2, label: '二' },
+  { day: 3, label: '三' },
+  { day: 4, label: '四' },
+  { day: 5, label: '五' },
+  { day: 6, label: '六' },
+  { day: 0, label: '日' },
+] as const
 
 export const BUILTIN_AUTOMATION_TEMPLATES: readonly {
   readonly id: string
@@ -37,12 +52,11 @@ export interface AutomationPlaybookOption {
 }
 
 /**
- * R11/AUTO-IA + Wave 5 F08 (Figma 帧 58–59 · 2818:43..3156:714):
- * - Dual-mode execution content (`运行 Playbook` vs `运行一段指令`): switching modes preserves both
- *   `playbookRef` and `instructionText` in memory so toggling never discards user input.
- * - `运行一段指令` saves a governed 1-step Playbook first (`POST /.sage/playbook`), then binds the
- *   automation definition to that `playbookRef`.
- * - Unsaved-changes exit confirmation modal (`296×200`, `role="alertdialog"`) when closing a dirty form.
+ * R11/AUTO-IA + Wave 5 F08 + BC-15:
+ * - Dual-mode execution content (`运行 Playbook` vs `运行一段指令`): preserves inputs across mode switch.
+ * - Unified schedule modes (`manual | minutes | daily | weekly | cron`) + optional `misfirePolicy` (`skip | run-once`),
+ *   working cleanly without requiring an active matter.
+ * - Unsaved-changes exit confirmation modal (`role="alertdialog"`) when closing a dirty form.
  */
 export function AutomationForm({ onClose, playbooks, initialName, editingDefinition, onSaved }: {
   readonly onClose: () => void
@@ -53,15 +67,25 @@ export function AutomationForm({ onClose, playbooks, initialName, editingDefinit
 }): ReactNode {
   const seedName = editingDefinition?.name ?? initialName ?? ''
   const seedPlaybookRef = editingDefinition?.playbookRef ?? ''
-  const seedScheduleKind = editingDefinition?.schedule.kind === 'minutes' ? 'minutes' : 'manual'
-  const seedMinutes = editingDefinition?.schedule.kind === 'minutes' ? String(editingDefinition.schedule.everyMinutes) : '60'
+  const seedSchedule = editingDefinition?.schedule
+  const seedScheduleKind: AutomationSchedule['kind'] = seedSchedule?.kind ?? 'manual'
+  const seedMinutes = seedSchedule?.kind === 'minutes' ? String(seedSchedule.everyMinutes) : '60'
+  const seedTime = seedSchedule?.kind === 'daily' || seedSchedule?.kind === 'weekly' ? seedSchedule.time : '09:00'
+  const seedWeekdays = seedSchedule?.kind === 'weekly' ? [...seedSchedule.weekdays] : [1, 2, 3, 4, 5]
+  const seedCron = seedSchedule?.kind === 'cron' ? seedSchedule.expression : '0 9 * * 1-5'
+  const seedMisfire: AutomationMisfirePolicy | '' = editingDefinition?.misfirePolicy ?? ''
   const seedEnabled = editingDefinition?.enabled ?? true
+
   const [name, setName] = useState(seedName)
   const [contentMode, setContentMode] = useState<'playbook' | 'instruction'>('playbook')
   const [playbookRef, setPlaybookRef] = useState(seedPlaybookRef)
   const [instructionText, setInstructionText] = useState('')
-  const [scheduleKind, setScheduleKind] = useState<'manual' | 'minutes'>(seedScheduleKind)
+  const [scheduleKind, setScheduleKind] = useState<AutomationSchedule['kind']>(seedScheduleKind)
   const [everyMinutes, setEveryMinutes] = useState(seedMinutes)
+  const [timeOfDay, setTimeOfDay] = useState(seedTime)
+  const [weekdays, setWeekdays] = useState<readonly number[]>(seedWeekdays)
+  const [cronExpression, setCronExpression] = useState(seedCron)
+  const [misfirePolicy, setMisfirePolicy] = useState<AutomationMisfirePolicy | ''>(seedMisfire)
   const [enabled, setEnabled] = useState(seedEnabled)
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
@@ -72,6 +96,10 @@ export function AutomationForm({ onClose, playbooks, initialName, editingDefinit
     || instructionText.trim() !== ''
     || scheduleKind !== seedScheduleKind
     || everyMinutes !== seedMinutes
+    || timeOfDay !== seedTime
+    || weekdays.join(',') !== seedWeekdays.join(',')
+    || cronExpression !== seedCron
+    || misfirePolicy !== seedMisfire
     || enabled !== seedEnabled
   const requestClose = () => {
     if (isDirty && !busy) {
@@ -82,7 +110,16 @@ export function AutomationForm({ onClose, playbooks, initialName, editingDefinit
   }
 
   const minutes = Number.parseInt(everyMinutes, 10)
-  const scheduleValid = scheduleKind === 'manual' || (Number.isSafeInteger(minutes) && minutes >= 1 && minutes <= 10080)
+  const scheduleError = scheduleKind === 'minutes'
+    ? (!Number.isSafeInteger(minutes) || minutes < 1 || minutes > 10080 ? INTERVAL_MINUTES_ERROR : null)
+    : scheduleKind === 'daily'
+      ? (!isValidClockTime(timeOfDay) ? DAILY_TIME_ERROR : null)
+      : scheduleKind === 'weekly'
+        ? (weekdays.length === 0 || !isValidClockTime(timeOfDay) ? WEEKLY_SCHEDULE_ERROR : null)
+        : scheduleKind === 'cron'
+          ? (parseCronExpression(cronExpression) === null ? CRON_EXPR_ERROR : null)
+          : null
+  const scheduleValid = scheduleError === null
   const intervalInvalid = scheduleKind === 'minutes' && !scheduleValid
   const playbookReady = playbooks !== undefined && playbooks.length > 0
   const blocked = busy
@@ -96,15 +133,15 @@ export function AutomationForm({ onClose, playbooks, initialName, editingDefinit
                 : DESKTOP_COPY.automation.noWorkflows)
             : playbookRef === ''
               ? '请选择要定时运行的协作流程。'
-              : !scheduleValid
-                ? INTERVAL_MINUTES_ERROR
-                : null)
+              : scheduleError)
         : instructionText.trim() === ''
           ? '请填写到点要执行的指令内容。'
-          : !scheduleValid
-            ? INTERVAL_MINUTES_ERROR
-            : null
+          : scheduleError
   const canSave = blocked === null
+
+  const toggleWeekday = (day: number): void => {
+    setWeekdays((prev) => prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day].sort((a, b) => a - b))
+  }
 
   return <Modal onClose={requestClose} closeOnBackdrop={false} closeOnEsc={!busy}
     label={editingDefinition === undefined ? '新建自动化' : '编辑自动化'} className="automation-dialog"
@@ -137,10 +174,16 @@ export function AutomationForm({ onClose, playbooks, initialName, editingDefinit
             onChange={(event) => setInstructionText(event.target.value)} />
         </FormField>}
     <fieldset className="page-tools" aria-label="调度方式">
-      <button type="button" aria-pressed={scheduleKind === 'manual'} className={scheduleKind === 'manual' ? 'active' : ''}
-        disabled={busy} onClick={() => setScheduleKind('manual')}>手动触发</button>
-      <button type="button" aria-pressed={scheduleKind === 'minutes'} className={scheduleKind === 'minutes' ? 'active' : ''}
-        disabled={busy} onClick={() => setScheduleKind('minutes')}>按间隔</button>
+      {([
+        ['manual', '手动触发'],
+        ['minutes', '按间隔'],
+        ['daily', '每日'],
+        ['weekly', '每周'],
+        ['cron', 'Cron 表达式'],
+      ] as const).map(([kind, label]) => (
+        <button key={kind} type="button" aria-pressed={scheduleKind === kind} className={scheduleKind === kind ? 'active' : ''}
+          disabled={busy} onClick={() => setScheduleKind(kind)}>{label}</button>
+      ))}
     </fieldset>
     {scheduleKind === 'minutes'
       ? <FormField label="每多少分钟运行一次" variant="mcp">
@@ -149,7 +192,42 @@ export function AutomationForm({ onClose, playbooks, initialName, editingDefinit
             aria-describedby={blocked === INTERVAL_MINUTES_ERROR ? 'automation-interval-error' : undefined}
             onChange={(event) => setEveryMinutes(event.target.value)} />
         </FormField>
-      : <p className="page-note">手动触发的自动化不会到点运行，只能在定义列表里点「立即运行」。</p>}
+      : scheduleKind === 'daily'
+        ? <FormField label="每日执行时间（HH:MM）" variant="mcp">
+            <input aria-label="每日执行时间" type="time" value={timeOfDay} disabled={busy}
+              onChange={(event) => setTimeOfDay(event.target.value)} />
+          </FormField>
+        : scheduleKind === 'weekly'
+          ? <>
+              <fieldset className="page-tools" aria-label="选择每周运行日">
+                {WEEKDAY_OPTIONS.map((item) => (
+                  <button key={item.day} type="button" aria-pressed={weekdays.includes(item.day)}
+                    className={weekdays.includes(item.day) ? 'active' : ''}
+                    aria-label={`周${item.label}`}
+                    disabled={busy} onClick={() => toggleWeekday(item.day)}>周{item.label}</button>
+                ))}
+              </fieldset>
+              <FormField label="执行时间（HH:MM）" variant="mcp">
+                <input aria-label="每周执行时间" type="time" value={timeOfDay} disabled={busy}
+                  onChange={(event) => setTimeOfDay(event.target.value)} />
+              </FormField>
+            </>
+          : scheduleKind === 'cron'
+            ? <FormField label="5 段 Cron 表达式（分 时 日 月 周）" variant="mcp">
+                <input aria-label="Cron 表达式" type="text" value={cronExpression} placeholder="例如：0 9 * * 1-5" disabled={busy}
+                  onChange={(event) => setCronExpression(event.target.value)} />
+              </FormField>
+            : <p className="page-note">手动触发的自动化不会到点运行，只能在定义列表里点「立即运行」。</p>}
+    {scheduleKind !== 'manual'
+      ? <FormField label="漏跑策略" variant="mcp">
+          <select aria-label="漏跑策略" value={misfirePolicy} disabled={busy}
+            onChange={(event) => setMisfirePolicy(event.target.value as AutomationMisfirePolicy | '')}>
+            <option value="">默认策略（按窗口推进）</option>
+            <option value="skip">跳过错过窗口</option>
+            <option value="run-once">恢复后补跑一次</option>
+          </select>
+        </FormField>
+      : null}
     <label className="automation-check"><input type="checkbox" aria-label="开启调度" checked={enabled} disabled={busy}
       onChange={(event) => setEnabled(event.target.checked)} />开启调度（关闭后保留定义但不会触发）</label>
     <p className="page-note">保存后进入「规则」列表；到点或手动运行都会记入「运行记录」。</p>
@@ -195,7 +273,13 @@ export function AutomationForm({ onClose, playbooks, initialName, editingDefinit
             }
             const schedule: DesktopAutomationDefinition['schedule'] = scheduleKind === 'manual'
               ? { kind: 'manual' }
-              : { kind: 'minutes', everyMinutes: minutes }
+              : scheduleKind === 'minutes'
+                ? { kind: 'minutes', everyMinutes: minutes }
+                : scheduleKind === 'daily'
+                  ? { kind: 'daily', time: timeOfDay }
+                  : scheduleKind === 'weekly'
+                    ? { kind: 'weekly', weekdays, time: timeOfDay }
+                    : { kind: 'cron', expression: cronExpression.trim() }
             const outcome = await writeDesktopAutomation({
               operation: 'save',
               definition: {
@@ -204,6 +288,7 @@ export function AutomationForm({ onClose, playbooks, initialName, editingDefinit
                 schedule,
                 playbookRef: targetPlaybookRef,
                 enabled,
+                ...(misfirePolicy === '' ? {} : { misfirePolicy }),
               },
             })
             setBusy(false)

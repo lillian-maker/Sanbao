@@ -43,9 +43,9 @@ const STATUS_TONE: Record<string, string> = {
 const INBOX_CHANNELS_POLL_MS = 15_000
 
 function pollLabel(channel: InboxChannelEntry): string {
-  return channel.wakePolicy.mode === 'webhook'
-    ? 'Webhook 回调（本机）'
-    : `本地轮询 · 每 ${String(channel.wakePolicy.intervalSec)} 秒`
+  if (channel.wakePolicy.mode === 'webhook') return 'Webhook 回调（本机）'
+  if (channel.wakePolicy.mode === 'websocket') return '飞书长连接（WebSocket）'
+  return `本地轮询 · 每 ${String(channel.wakePolicy.intervalSec)} 秒`
 }
 
 function deliveryLabel(channel: InboxChannelEntry): string {
@@ -83,6 +83,7 @@ export function InboxChannelsSection({
   const [draftName, setDraftName] = useState('')
   const [draftChatId, setDraftChatId] = useState('')
   const [draftInterval, setDraftInterval] = useState('300')
+  const [draftFeishuWakeMode, setDraftFeishuWakeMode] = useState<'poll' | 'websocket'>('poll')
   const [draftDelivery, setDraftDelivery] = useState<InboxDeliveryMode>('realtime')
   const [credential, setCredential] = useState<PlatformCredentialRead | 'loading'>('loading')
   const [credentialOpen, setCredentialOpen] = useState(false)
@@ -131,6 +132,7 @@ export function InboxChannelsSection({
     const interval = Number.parseInt(draftInterval, 10)
     const platform = draftSource === 'platform'
     const isWecomWebhook = platform && draftType === 'wecom'
+    const isFeishuWs = platform && draftType === 'feishu' && draftFeishuWakeMode === 'websocket'
     const ok = await write({
       action: 'channel-create',
       type: draftType,
@@ -138,13 +140,15 @@ export function InboxChannelsSection({
       source: draftSource,
       ...(platform
         ? {
-            ...(isWecomWebhook && draftChatId.trim() === '' ? {} : { chatId: draftChatId.trim() }),
+            ...((isWecomWebhook || isFeishuWs) && draftChatId.trim() === '' ? {} : { chatId: draftChatId.trim() }),
             credentialsRef: platformCredentialNameFor(draftType),
           }
         : {}),
       wakePolicy: isWecomWebhook
         ? { mode: 'webhook', intervalSec: 300 }
-        : { mode: 'poll', intervalSec: Number.isSafeInteger(interval) ? interval : 300 },
+        : isFeishuWs
+          ? { mode: 'websocket', intervalSec: 300 }
+          : { mode: 'poll', intervalSec: Number.isSafeInteger(interval) ? interval : 300 },
       deliveryMode: draftDelivery,
     })
     if (ok) {
@@ -153,6 +157,7 @@ export function InboxChannelsSection({
       setDraftChatId('')
       setDraftSource('file')
       setDraftInterval('300')
+      setDraftFeishuWakeMode('poll')
       setDraftDelivery('realtime')
     }
   }
@@ -222,6 +227,7 @@ export function InboxChannelsSection({
 
   const channels = snapshot !== 'loading' && snapshot.state === 'read' ? snapshot.channels : []
   const isWecomWebhook = draftType === 'wecom' && draftSource === 'platform'
+  const isFeishuWs = draftType === 'feishu' && draftSource === 'platform' && draftFeishuWakeMode === 'websocket'
 
   return <section className="inbox-channels" aria-label="消息渠道">
     <header className="inbox-channels-header">
@@ -333,17 +339,27 @@ export function InboxChannelsSection({
               {`企业微信平台接入采用本机 Webhook 回调（127.0.0.1），使用密钥 ${WECOM_PLATFORM_CREDENTIAL} 验签，保存后生成回调端点。`}
             </p>
             : <>
+              {draftType === 'feishu'
+                ? <label className="inbox-field">
+                  <span>接收方式</span>
+                  <select value={draftFeishuWakeMode} aria-label="飞书接收方式"
+                    onChange={(event) => setDraftFeishuWakeMode(event.currentTarget.value as 'poll' | 'websocket')}>
+                    <option value="poll">定时轮询</option>
+                    <option value="websocket">飞书长连接（WebSocket，免公网）</option>
+                  </select>
+                </label>
+                : null}
               <label className="inbox-field">
-                <span>会话 ID（chatId）</span>
-                <input type="text" value={draftChatId} aria-label="平台会话 ID" aria-required="true" placeholder="例如：oc_xxxxxxxxxxxxxxxx"
+                <span>{isFeishuWs ? '会话 ID（可选）' : '会话 ID（chatId）'}</span>
+                <input type="text" value={draftChatId} aria-label="平台会话 ID" aria-required={isFeishuWs ? undefined : 'true'} placeholder="例如：oc_xxxxxxxxxxxxxxxx"
                   onChange={(event) => setDraftChatId(event.currentTarget.value)} />
               </label>
               <p className="page-note">
-                {`凭据：${platformCredentialNameFor(draftType)}（在上方「平台授权」中配置；未配置时轮询具名报未配置授权）。`}
+                {`凭据：${platformCredentialNameFor(draftType)}（在上方「平台授权」中配置；${isFeishuWs ? '长连接模式下无需公网回调域名' : '未配置时轮询具名报未配置授权'}）。`}
               </p>
             </>
           : null}
-        {isWecomWebhook ? null : (
+        {isWecomWebhook || isFeishuWs ? null : (
           <label className="inbox-field">
             <span>轮询间隔（秒）</span>
             <input type="number" min={30} max={3600} step={30} value={draftInterval} aria-label="轮询间隔秒数"
@@ -361,13 +377,13 @@ export function InboxChannelsSection({
         </label>
         <div className="inbox-channel-form-actions">
           <button type="button" className="primary-button"
-            disabled={busy || draftName.trim() === '' || (draftSource === 'platform' && !isWecomWebhook && draftChatId.trim() === '')}
+            disabled={busy || draftName.trim() === '' || (draftSource === 'platform' && !isWecomWebhook && !isFeishuWs && draftChatId.trim() === '')}
             aria-label="保存新渠道" aria-describedby="inbox-channel-required-note" onClick={() => { void submitCreate() }}>保存渠道</button>
           <button type="button" className="text-button" disabled={busy}
             aria-label="取消新建渠道" onClick={() => setAdding(false)}>取消</button>
         </div>
         <p id="inbox-channel-required-note" className="page-note">{draftSource === 'platform'
-          ? `${isWecomWebhook ? '名称必填' : '名称与会话 ID 必填'}。填好后才能保存渠道。授权信息只保存在系统密钥库里，不会出现在渠道列表里。`
+          ? `${isWecomWebhook || isFeishuWs ? '名称必填' : '名称与会话 ID 必填'}。填好后才能保存渠道。授权信息只保存在系统密钥库里，不会出现在渠道列表里。`
           : '名称必填。填好后才能保存渠道。把消息文件放进这个渠道对应的本地文件夹，Sage 会定时读取。'}</p>
       </div>
       : null}

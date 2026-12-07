@@ -1,3 +1,7 @@
+import type {
+  CompanionBrowserOutcome,
+  CompanionBrowserRequest,
+} from '../../../../appservice/contracts.js'
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
 import { identityRefusal } from '../client/client-request.js'
@@ -102,6 +106,30 @@ export async function openDesktopExternalLink(url: string): Promise<DesktopExter
   const response = await postGovernance(PATHS.externalLink, { url }, EXTERNAL_LINK_TRANSPORT_REFUSALS)
   if (response.kind !== 'body') return response
   return classifyExternalLinkOutcome(response.body)
+}
+
+export async function runCompanionBrowserAction(
+  request: CompanionBrowserRequest,
+): Promise<CompanionBrowserOutcome> {
+  const response = await postGovernance(PATHS.externalLink, request, EXTERNAL_LINK_TRANSPORT_REFUSALS)
+  if (response.kind !== 'body') {
+    return { state: 'refused', code: response.kind === 'refused' ? response.code : 'companion-unavailable' }
+  }
+  const body = response.body
+  if (!isRecord(body)) return { state: 'refused', code: 'companion-unavailable' }
+  const identity = identityRefusal(body)
+  if (identity !== null) return { state: 'refused', code: identity }
+  if (body.state === 'refused') return { state: 'refused', code: nonEmpty(body.code) ? body.code : 'companion-refused' }
+  if (body.state === 'closed') return { state: 'closed' }
+  if (body.state === 'updated') return { state: 'updated' }
+  if (body.state === 'ready' && typeof body.url === 'string' && typeof body.title === 'string') {
+    return { state: 'ready', url: body.url, title: body.title }
+  }
+  if (body.state === 'extracted' && typeof body.url === 'string' && typeof body.title === 'string'
+    && typeof body.markdown === 'string' && typeof body.excerpt === 'string') {
+    return { state: 'extracted', url: body.url, title: body.title, markdown: body.markdown, excerpt: body.excerpt }
+  }
+  return { state: 'refused', code: 'companion-unavailable' }
 }
 
 function classifyFeedbackReceipt(input: unknown): DesktopFeedbackOutcome {

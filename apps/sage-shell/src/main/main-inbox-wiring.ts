@@ -13,11 +13,13 @@ import { isRecord } from '../base/record.js'
 import type { InboxChannelType, InboxChannelRecord } from './inbox/inbox-channel-store.js'
 import { mutateInboxChannels, readInboxChannels } from './inbox/inbox-channel-store.js'
 import { createInboxArrivalDelivery } from './inbox/inbox-delivery.js'
-import { mutateInboxMessages } from './inbox/inbox-message-store.js'
+import { mutateInboxMessages, readInboxMessages, recordInboxMessageReply, type InboxMessageWriteOutcome } from './inbox/inbox-message-store.js'
 import { createInboxFileDropProvider } from './inbox/inbox-provider-file.js'
-import { createInboxPlatformProvider } from './inbox/inbox-provider-platform.js'
+import { createInboxPlatformProvider, sendFeishuMessageReply, type InboxPlatformFetch } from './inbox/inbox-provider-platform.js'
+import { createFeishuWsManager, type FeishuWsClientLike } from './inbox/inbox-provider-feishu-ws.js'
 import { createWecomWebhookReceiver, type WecomChannelBinding } from './inbox/inbox-provider-wecom-webhook.js'
 import type { CredentialResolveOutcome } from './authority/instance-credential.js'
+import type { InboxMessageWriteRequest } from '../appservice/contracts.js'
 import {
   createInboxPoller,
   type InboxCredentialPresence,
@@ -44,6 +46,9 @@ export interface InboxWiringDeps {
   }
   /** Test seam: the poller's clock. Production passes nothing and uses Date.now. */
   readonly now?: () => number
+  /** Test seam: injectable HTTP/WebSocket factories for Feishu WSClient + reply. */
+  readonly fetchImpl?: InboxPlatformFetch
+  readonly createWebSocket?: (url: string) => FeishuWsClientLike
 }
 
 function parseWecomCredential(raw: string): { readonly verifyKey: string; readonly hmacSecret?: string } | null {
@@ -130,13 +135,51 @@ export function createInboxWiring(deps: InboxWiringDeps) {
       recordPoll(channelId, true)
     },
   })
+  const feishuWs = createFeishuWsManager({
+    channels: () => readInboxChannels(deps.root),
+    resolveCredential,
+    recordPoll,
+    recordMessage,
+    deliverArrival,
+    ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }),
+    ...(deps.createWebSocket === undefined ? {} : { createWebSocket: deps.createWebSocket }),
+  })
+  const replyMessage = async (
+    request: Extract<InboxMessageWriteRequest, { kind: 'message-reply' }>,
+  ): Promise<InboxMessageWriteOutcome> => {
+    if (request.confirmed !== true) {
+      return { state: 'rejected', code: 'reply-confirmation-required', message: '外发回复须人工确认后发送。' }
+    }
+    const messages = readInboxMessages(deps.root)
+    if (messages.state !== 'read') return { state: 'unavailable' }
+    const message = messages.messages.find((item) => item.messageId === request.messageId)
+    if (message === undefined) return { state: 'rejected', code: 'message-not-found', message: '收件消息不存在。' }
+    const channels = readInboxChannels(deps.root)
+    if (channels.state !== 'read') return { state: 'unavailable' }
+    const channel = channels.channels.find((item) => item.channelId === message.channelId)
+    if (channel === undefined) return { state: 'rejected', code: 'channel-not-found', message: '来源渠道不存在。' }
+    const sent = await sendFeishuMessageReply(
+      { resolveCredential, ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }) },
+      { channel, externalId: message.externalId, text: request.text },
+    )
+    if (!sent.ok) return { state: 'rejected', code: sent.code, message: sent.message }
+    return recordInboxMessageReply(deps.root, request.messageId, request.text)
+  }
   return {
     ...poller,
+    start: () => {
+      poller.start()
+      feishuWs.start()
+    },
     startWebhook: () => receiver.start(),
     stopWebhook: () => receiver.stop(),
     webhookPort: () => receiver.port(),
+    syncFeishuWs: () => feishuWs.sync(),
+    activeFeishuWsChannels: () => feishuWs.activeChannelIds(),
+    replyMessage,
     stop: () => {
       poller.stop()
+      feishuWs.stop()
       void receiver.stop()
     },
   }

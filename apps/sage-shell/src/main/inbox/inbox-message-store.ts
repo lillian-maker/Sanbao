@@ -49,6 +49,8 @@ export interface InboxMessageRecord {
   readonly delegatedFrom: string | null
   readonly handoverNote: string | null
   readonly linkedDraftId?: string | null
+  readonly repliedAt?: string | null
+  readonly lastReplyText?: string | null
   readonly createdAt: string
 }
 
@@ -80,7 +82,7 @@ const MAX_NOTE = 300
 
 function parseMessage(value: unknown): InboxMessageRecord | null {
   if (!isRecord(value)) return null
-  const { messageId, channelId, channelType, externalId, senderName, text, receivedAt, readAt, matterRef, assignee, delegatedFrom, handoverNote, linkedDraftId, createdAt } = value
+  const { messageId, channelId, channelType, externalId, senderName, text, receivedAt, readAt, matterRef, assignee, delegatedFrom, handoverNote, linkedDraftId, repliedAt, lastReplyText, createdAt } = value
   if (typeof messageId !== 'string' || !SAFE_MESSAGE_ID.test(messageId)) return null
   if (typeof channelId !== 'string' || !SAFE_CHANNEL_ID.test(channelId)) return null
   if (typeof channelType !== 'string' || !CHANNEL_TYPES.includes(channelType as InboxChannelType)) return null
@@ -92,6 +94,8 @@ function parseMessage(value: unknown): InboxMessageRecord | null {
   if (!(matterRef === null || boundedText(matterRef, 200))) return null
   if (!nullableText(assignee, MAX_NAME) || !nullableText(delegatedFrom, MAX_NAME) || !nullableText(handoverNote, MAX_NOTE)) return null
   if (!(linkedDraftId === undefined || linkedDraftId === null || boundedText(linkedDraftId, 128))) return null
+  if (!(repliedAt === undefined || repliedAt === null || isIso(repliedAt))) return null
+  if (!(lastReplyText === undefined || lastReplyText === null || (typeof lastReplyText === 'string' && lastReplyText.length <= 500))) return null
   return {
     messageId, channelId, channelType: channelType as InboxChannelType, externalId,
     senderName, text, receivedAt, readAt: readAt as string | null,
@@ -99,6 +103,8 @@ function parseMessage(value: unknown): InboxMessageRecord | null {
     assignee: assignee as string | null, delegatedFrom: delegatedFrom as string | null,
     handoverNote: handoverNote as string | null,
     linkedDraftId: (linkedDraftId ?? null) as string | null,
+    ...(repliedAt == null ? {} : { repliedAt }),
+    ...(lastReplyText == null ? {} : { lastReplyText }),
     createdAt,
   }
 }
@@ -210,5 +216,26 @@ export function mutateInboxMessages(root: string, request: InboxMessageWriteRequ
       const failure = persist(current.messages.filter((message) => message.messageId !== request.messageId))
       return failure ?? { state: 'saved', entity: 'message', id: request.messageId, deduplicated: false, savedAt: now }
     }
+    case 'message-reply': {
+      return reject('reply-runner-not-wired', '飞书回复执行器未连接。')
+    }
   }
+}
+
+export function recordInboxMessageReply(root: string, messageId: string, replyText: string): InboxMessageWriteOutcome {
+  const current = readInboxMessages(root)
+  if (current.state !== 'read') return { state: 'unavailable' }
+  const target = current.messages.find((message) => message.messageId === messageId)
+  if (target === undefined) return reject('message-not-found', '收件消息不存在。')
+  const now = new Date().toISOString()
+  const updated: InboxMessageRecord = {
+    ...target,
+    readAt: target.readAt ?? now,
+    repliedAt: now,
+    lastReplyText: replyText.trim().slice(0, 500),
+  }
+  const ok = writeMessages(root, current.messages.map((message) => message.messageId === messageId ? updated : message))
+  return ok
+    ? { state: 'saved', entity: 'message', id: messageId, deduplicated: false, savedAt: now }
+    : { state: 'unavailable' }
 }

@@ -28,8 +28,15 @@ function formatMoment(value: string): string {
   return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString('zh-CN', { hour12: false })
 }
 
+const WEEKDAY_NAMES = ['日', '一', '二', '三', '四', '五', '六'] as const
+
 function scheduleText(definition: DesktopAutomationDefinition): string {
-  return definition.schedule.kind === 'minutes' ? `每 ${String(definition.schedule.everyMinutes)} 分钟` : '手动'
+  const s = definition.schedule
+  if (s.kind === 'minutes') return `每 ${String(s.everyMinutes)} 分钟`
+  if (s.kind === 'daily') return `每日 ${s.time}`
+  if (s.kind === 'weekly') return `每周${s.weekdays.map((d) => WEEKDAY_NAMES[d] ?? String(d)).join('·')} ${s.time}`
+  if (s.kind === 'cron') return `Cron ${s.expression}`
+  return '手动'
 }
 
 /** An enabled definition without a Playbook must never read as scheduled: it cannot fire. */
@@ -43,6 +50,7 @@ function scheduleStatus(definition: DesktopAutomationDefinition): string {
 function runNote(run: DesktopAutomationRun): string | null {
   if (run.outcome === 'skipped' && run.reason === 'executor-not-wired') return '历史跳过记录（触发时未接通执行器）'
   if (run.outcome === 'skipped' && run.reason === 'previous-run-in-flight') return '上一次运行还没结束，本次跳过'
+  if (run.outcome === 'skipped' && run.reason === 'missed-window') return '已错过执行窗口，按漏跑跳过策略跳过'
   if (run.reason === 'no-playbook') return '还没有绑定流程模板，没有可运行的内容'
   if (run.outcome === 'failed' && run.reason?.startsWith('step-') === true) return `流程步骤未完成：${run.reason}`
   if (run.outcome === 'failed' && run.reason === 'executor-interrupted') return '上次运行被应用退出中断'

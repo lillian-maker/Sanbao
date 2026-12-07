@@ -5,6 +5,7 @@ import { ConfirmDialog } from '../ui/dialog.js'
 import { FormField } from '../ui/form-field.js'
 import { SegmentedControl } from '../ui/choice-controls.js'
 import { explainRefusal } from '../ui/reason-copy.js'
+import { authorizeDesktopMcpOAuth, type DesktopMcpWriteOutcome } from './mcp-actions.js'
 import {
   MCP_PRESET_TEMPLATES,
   isSensitiveHeaderKey,
@@ -39,6 +40,7 @@ export interface McpFormV2Props {
   readonly onSave: (draft: McpFormV2Draft) => Promise<McpSaveV2Outcome>
   readonly onDelete?: (serverName: string) => Promise<{ readonly ok: boolean; readonly code?: string }>
   readonly onRestartHost?: () => Promise<{ readonly ok: boolean; readonly code?: string }>
+  readonly onOAuthAuthorize?: (input: { readonly serverName: string; readonly url: string; readonly clientId?: string; readonly scope?: string }) => Promise<DesktopMcpWriteOutcome>
 }
 
 const EMPTY_DRAFT: McpFormV2Draft = {
@@ -64,6 +66,7 @@ export function McpFormV2({
   onSave,
   onDelete,
   onRestartHost,
+  onOAuthAuthorize,
 }: McpFormV2Props): ReactNode {
   const initialDraft: McpFormV2Draft = editingServer ?? {
     ...EMPTY_DRAFT,
@@ -83,6 +86,7 @@ export function McpFormV2({
   const [envMode, setEnvMode] = useState(initialDraft.envMode)
   const [writableRootsText, setWritableRootsText] = useState(initialDraft.additionalWritableRoots.join('\n'))
   const [url, setUrl] = useState(initialDraft.url)
+  const [oauthClientId, setOauthClientId] = useState('')
   const [headerRows, setHeaderRows] = useState<readonly McpHeaderRowDraft[]>(initialDraft.headers)
   const [autoCreateKb, setAutoCreateKb] = useState(initialDraft.autoCreateKnowledgeBase)
   const [jsonInput, setJsonInput] = useState('')
@@ -162,6 +166,55 @@ export function McpFormV2({
     try {
       const outcome = await onProbe(buildCurrentDraft())
       setProbeResult(outcome)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleOAuthAuthorize = async (): Promise<void> => {
+    setNotice('')
+    setNoticeReason(null)
+    const cleanName = serverName.trim()
+    const cleanUrl = url.trim()
+    if (!/^[A-Za-z0-9_-]{1,32}$/u.test(cleanName)) {
+      setNoticeReason('mcp-name-invalid')
+      setNotice('请先填写 1 至 32 位连接器标识，再发起 OAuth 2.1 授权。')
+      return
+    }
+    if (cleanUrl === '') {
+      setNoticeReason('mcp-oauth-url-invalid')
+      setNotice('请先填写 Streamable HTTP 服务端点 URL。')
+      return
+    }
+    setBusy(true)
+    try {
+      const outcome = await (onOAuthAuthorize ?? authorizeDesktopMcpOAuth)({
+        serverName: cleanName,
+        url: cleanUrl,
+        ...(oauthClientId.trim() === '' ? {} : { clientId: oauthClientId.trim() }),
+      })
+      if (outcome.kind === 'oauth-authorized') {
+        const authRow: McpHeaderRowDraft = {
+          id: nextDraftRowId(),
+          name: 'Authorization',
+          value: '',
+          credentialRef: outcome.credentialRef,
+          configured: true,
+        }
+        setHeaderRows((rows) => {
+          const existingIndex = rows.findIndex((r) => r.name.trim().toLowerCase() === 'authorization')
+          return existingIndex >= 0
+            ? rows.map((r, idx) => (idx === existingIndex ? { ...authRow, id: r.id } : r))
+            : [...rows, authRow]
+        })
+        setNotice(`已完成 OAuth 2.1（PKCE S256）授权并写入凭据库 ${outcome.credentialRef}（资源：${outcome.resource}）。`)
+      } else if (outcome.kind === 'refused' || outcome.kind === 'unavailable') {
+        setNoticeReason(outcome.code)
+        setNotice(explainRefusal('OAuth 2.1 授权失败', outcome.code))
+      } else {
+        setNoticeReason('mcp-oauth-failed')
+        setNotice(explainRefusal('OAuth 2.1 授权失败', 'mcp-oauth-failed'))
+      }
     } finally {
       setBusy(false)
     }
@@ -326,6 +379,16 @@ export function McpFormV2({
               <input className="sg-field" value={url} placeholder="https://example.com/kb/mcp/"
                 onChange={(e) => setUrl(e.target.value)} />
             </FormField>
+            <div className="sg-mcp-kv-row">
+              <input className="sg-field" aria-label="OAuth Client ID（可选）" value={oauthClientId}
+                placeholder="OAuth Client ID（留空时尝试动态注册）"
+                onChange={(e) => setOauthClientId(e.target.value)} />
+              <span className="sg-mcp-preset-desc">OAuth 2.1 · PKCE S256 · RFC 8707</span>
+              <Button variant="secondary" disabled={busy || url.trim() === ''}
+                onClick={() => { void handleOAuthAuthorize() }}>
+                OAuth 2.1 授权
+              </Button>
+            </div>
             <div className="sg-mcp-kv-list">
               <span className="sg-field-label">HTTP 请求头</span>
               {headerRows.map((row) => (

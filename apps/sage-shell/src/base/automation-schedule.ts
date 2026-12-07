@@ -1,0 +1,141 @@
+/**
+ * BC-15: Shared pure 5-field Cron, daily, and weekly schedule parser/validator (zero Node imports).
+ * Safe to import from `appservice/route-skeleton.ts`, `product/app/desktop/`, and `main/domain/`.
+ */
+import { isRecord } from './record.js'
+
+export type AutomationScheduleShape =
+  | { readonly kind: 'manual' }
+  | { readonly kind: 'minutes'; readonly everyMinutes: number }
+  | { readonly kind: 'daily'; readonly time: string; readonly timeZone?: string }
+  | {
+    readonly kind: 'weekly'
+    readonly weekdays: readonly number[]
+    readonly time: string
+    readonly timeZone?: string
+  }
+  | { readonly kind: 'cron'; readonly expression: string; readonly timeZone?: string }
+
+const CLOCK_RE = /^(?:[01]\d|2[0-3]):[0-5]\d$/u
+const MAX_TZ_LEN = 64
+const MAX_CRON_LEN = 120
+
+export function isValidClockTime(value: unknown): value is string {
+  return typeof value === 'string' && CLOCK_RE.test(value)
+}
+
+export function isValidTimeZone(value: unknown): value is string {
+  if (typeof value !== 'string' || value.trim() === '' || value.length > MAX_TZ_LEN) return false
+  try {
+    Intl.DateTimeFormat('en-US', { timeZone: value }).format(new Date(0))
+    return true
+  } catch {
+    return false
+  }
+}
+
+export interface ParsedCronField {
+  readonly values: ReadonlySet<number>
+  readonly isWildcard: boolean
+}
+
+export interface ParsedCronExpression {
+  readonly minute: ParsedCronField
+  readonly hour: ParsedCronField
+  readonly dayOfMonth: ParsedCronField
+  readonly month: ParsedCronField
+  readonly dayOfWeek: ParsedCronField
+}
+
+function parseCronField(
+  token: string,
+  min: number,
+  max: number,
+  mapValue: (n: number) => number = (n) => n,
+): ParsedCronField | null {
+  const trimmed = token.trim()
+  if (trimmed === '') return null
+  const out = new Set<number>()
+  for (const part of trimmed.split(',')) {
+    const seg = part.trim()
+    if (seg === '') return null
+    const slashParts = seg.split('/')
+    if (slashParts.length > 2) return null
+    const rangeSpec = slashParts[0]!
+    const step = slashParts.length === 2 ? Number(slashParts[1]) : 1
+    if (!Number.isSafeInteger(step) || step < 1 || step > max - min + 1) return null
+
+    let start: number
+    let end: number
+    if (rangeSpec === '*') {
+      start = min
+      end = max
+    } else if (rangeSpec.includes('-')) {
+      const bounds = rangeSpec.split('-')
+      if (bounds.length !== 2) return null
+      start = Number(bounds[0])
+      end = Number(bounds[1])
+      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < min || end > max || start > end) {
+        return null
+      }
+    } else {
+      start = Number(rangeSpec)
+      if (!Number.isSafeInteger(start) || start < min || start > max) return null
+      end = slashParts.length === 2 ? max : start
+    }
+    for (let v = start; v <= end; v += step) {
+      out.add(mapValue(v))
+    }
+  }
+  return out.size > 0 ? { values: out, isWildcard: trimmed === '*' } : null
+}
+
+export function parseCronExpression(raw: string): ParsedCronExpression | null {
+  if (typeof raw !== 'string') return null
+  const trimmed = raw.trim()
+  if (trimmed === '' || trimmed.length > MAX_CRON_LEN) return null
+  const parts = trimmed.split(/\s+/u)
+  if (parts.length !== 5) return null
+  const minute = parseCronField(parts[0]!, 0, 59)
+  const hour = parseCronField(parts[1]!, 0, 23)
+  const dayOfMonth = parseCronField(parts[2]!, 1, 31)
+  const month = parseCronField(parts[3]!, 1, 12)
+  const dayOfWeek = parseCronField(parts[4]!, 0, 7, (n) => (n === 7 ? 0 : n))
+  if (minute === null || hour === null || dayOfMonth === null || month === null || dayOfWeek === null) {
+    return null
+  }
+  return { minute, hour, dayOfMonth, month, dayOfWeek }
+}
+
+export function isValidAutomationSchedule(value: unknown): value is AutomationScheduleShape {
+  if (!isRecord(value)) return false
+  const keys = Object.keys(value)
+  if (value.kind === 'manual') return keys.length === 1
+  if (value.kind === 'minutes') {
+    return keys.length === 2 && keys.every((k) => k === 'kind' || k === 'everyMinutes')
+      && typeof value.everyMinutes === 'number' && Number.isSafeInteger(value.everyMinutes)
+      && value.everyMinutes >= 1 && value.everyMinutes <= 10080
+  }
+  if (value.kind === 'daily') {
+    if (!keys.every((k) => k === 'kind' || k === 'time' || k === 'timeZone')) return false
+    if (!isValidClockTime(value.time)) return false
+    return value.timeZone === undefined || isValidTimeZone(value.timeZone)
+  }
+  if (value.kind === 'weekly') {
+    if (!keys.every((k) => k === 'kind' || k === 'weekdays' || k === 'time' || k === 'timeZone')) return false
+    if (!isValidClockTime(value.time)) return false
+    if (!Array.isArray(value.weekdays) || value.weekdays.length < 1 || value.weekdays.length > 7) return false
+    const seen = new Set<number>()
+    for (const day of value.weekdays) {
+      if (typeof day !== 'number' || !Number.isSafeInteger(day) || day < 0 || day > 6 || seen.has(day)) return false
+      seen.add(day)
+    }
+    return value.timeZone === undefined || isValidTimeZone(value.timeZone)
+  }
+  if (value.kind === 'cron') {
+    if (!keys.every((k) => k === 'kind' || k === 'expression' || k === 'timeZone')) return false
+    if (typeof value.expression !== 'string' || parseCronExpression(value.expression) === null) return false
+    return value.timeZone === undefined || isValidTimeZone(value.timeZone)
+  }
+  return false
+}

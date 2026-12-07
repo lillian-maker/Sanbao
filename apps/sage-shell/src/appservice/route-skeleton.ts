@@ -4,10 +4,13 @@ import type {
   ApprovalAnswerRequest,
   AttachmentAdoptRequest,
   ApprovalGrantScope,
+  AutomationMisfirePolicy,
   AutomationSchedule,
   AutomationDefinition,
   AutomationWriteRequest,
+  CompanionBrowserBounds,
   DisplayPreferenceValues,
+  ExternalLinkRouteRequest,
   InputSelectionKind,
   NotificationWriteRequest,
   ProjectionReadCandidate,
@@ -27,6 +30,7 @@ import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts
 import { MAX_SAGE_ACTION_BYTES, serviceJson } from './errors.js'
 import type { ProjectionReadOperation, ProjectionReadScope } from './projection-read-admission.js'
 import { isIso } from '../base/time.js'
+import { isValidAutomationSchedule } from '../base/automation-schedule.js'
 
 const BUSINESS_LIFECYCLE_PATHS: ReadonlySet<string> = new Set([
   '/.sage/state',
@@ -1699,16 +1703,18 @@ function parseNotificationWrite(body: string): NotificationWriteRequest | undefi
   return { operation: 'record', kind: record.kind, title, body: bodyText }
 }
 
-/** R11: the two closed schedule shapes. The minute grain is capped at a week so a typo cannot
- *  turn into a permanently overdue definition. */
+/** R11 + BC-15: closed schedule union (`manual | minutes | daily | weekly | cron`). */
 function parseAutomationScheduleValue(value: unknown): AutomationSchedule | undefined {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
-  const record = value as Record<string, unknown>
-  if (record.kind === 'manual') return sortedKeys(record) === 'kind' ? { kind: 'manual' } : undefined
-  if (record.kind !== 'minutes' || sortedKeys(record) !== 'everyMinutes,kind') return undefined
-  const everyMinutes = record.everyMinutes
-  if (!Number.isSafeInteger(everyMinutes) || (everyMinutes as number) < 1 || (everyMinutes as number) > 10080) return undefined
-  return { kind: 'minutes', everyMinutes: everyMinutes as number }
+  if (!isValidAutomationSchedule(value)) return undefined
+  if (value.kind === 'manual') return { kind: 'manual' }
+  if (value.kind === 'minutes') return { kind: 'minutes', everyMinutes: value.everyMinutes }
+  if (value.kind === 'daily') {
+    return { kind: 'daily', time: value.time, ...(value.timeZone === undefined ? {} : { timeZone: value.timeZone }) }
+  }
+  if (value.kind === 'weekly') {
+    return { kind: 'weekly', weekdays: [...value.weekdays], time: value.time, ...(value.timeZone === undefined ? {} : { timeZone: value.timeZone }) }
+  }
+  return { kind: 'cron', expression: value.expression.trim(), ...(value.timeZone === undefined ? {} : { timeZone: value.timeZone }) }
 }
 
 /** R11: one closed automation write. `save` carries the definition without `nextRunAt` — the
@@ -1724,8 +1730,11 @@ function parseAutomationWrite(body: string): AutomationWriteRequest | undefined 
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
     const definition = raw as Record<string, unknown>
     const keys = Object.keys(definition)
-    if (!keys.every((key) => ['definitionId', 'name', 'schedule', 'playbookRef', 'enabled', 'executor'].includes(key))) return undefined
+    if (!keys.every((key) => ['definitionId', 'name', 'schedule', 'playbookRef', 'enabled', 'misfirePolicy', 'executor'].includes(key))) return undefined
     if (!keys.includes('name') || !keys.includes('schedule') || !keys.includes('playbookRef') || !keys.includes('enabled')) return undefined
+    const misfireRaw = definition.misfirePolicy
+    if (misfireRaw !== undefined && misfireRaw !== 'skip' && misfireRaw !== 'run-once') return undefined
+    const misfirePolicy = misfireRaw as AutomationMisfirePolicy | undefined
     const name = definition.name
     if (typeof name !== 'string' || name.trim() === '' || name.length > 200) return undefined
     const schedule = parseAutomationScheduleValue(definition.schedule)
@@ -1764,6 +1773,7 @@ function parseAutomationWrite(body: string): AutomationWriteRequest | undefined 
         schedule,
         playbookRef,
         enabled: definition.enabled,
+        ...(misfirePolicy === undefined ? {} : { misfirePolicy }),
         ...(executor === undefined ? {} : { executor }),
       },
     }
@@ -2877,6 +2887,34 @@ function parseMcpWriteRequest(body: string): McpRouteWriteRequest | undefined {
       ...(record.force === undefined ? {} : { force: record.force }),
     }
   }
+  if (record.action === 'oauth-start' || record.action === 'oauth-refresh') {
+    const keys = Object.keys(record)
+    const allowed = record.action === 'oauth-start'
+      ? ['action', 'serverName', 'url', 'clientId', 'scope']
+      : ['action', 'serverName', 'url', 'clientId']
+    if (!keys.every((key) => allowed.includes(key))) return undefined
+    if (typeof record.serverName !== 'string' || !readBoundedTextField(record.serverName, 64)) return undefined
+    if (typeof record.url !== 'string' || !readBoundedTextField(record.url, 512)) return undefined
+    if (record.clientId !== undefined && !readBoundedTextField(record.clientId, 256)) return undefined
+    if (record.action === 'oauth-start' && record.scope !== undefined && !readBoundedTextField(record.scope, 512)) return undefined
+    const clientId = typeof record.clientId === 'string' ? record.clientId : undefined
+    const scope = typeof record.scope === 'string' ? record.scope : undefined
+    if (record.action === 'oauth-start') {
+      return {
+        action: 'oauth-start',
+        serverName: record.serverName,
+        url: record.url,
+        ...(clientId === undefined ? {} : { clientId }),
+        ...(scope === undefined ? {} : { scope }),
+      }
+    }
+    return {
+      action: 'oauth-refresh',
+      serverName: record.serverName,
+      url: record.url,
+      ...(clientId === undefined ? {} : { clientId }),
+    }
+  }
   if (record.action !== 'save' && record.action !== 'probe') return undefined
   const baseAllowed = [
     'action', 'serverName', 'transport', 'command', 'args', 'env', 'cwd',
@@ -3177,13 +3215,43 @@ function parseArtifactRequest(body: string, pathname: string): Record<string, un
   return { matterRef: record.matterRef, workspaceRoot: record.workspaceRoot }
 }
 
-/** Ticket 033: `{url}` — exact member, bounded length; the scheme allowlist is the module's job. */
-function parseExternalLinkRequest(body: string): { readonly url: string } | undefined {
+function parseCompanionBounds(value: unknown): CompanionBrowserBounds | undefined {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  if (Object.keys(record).sort().join() !== 'height,width,x,y') return undefined
+  const { x, y, width, height } = record
+  if (typeof x !== 'number' || !Number.isFinite(x) || x < 0 || x > 16_384) return undefined
+  if (typeof y !== 'number' || !Number.isFinite(y) || y < 0 || y > 16_384) return undefined
+  if (typeof width !== 'number' || !Number.isFinite(width) || width < 0 || width > 16_384) return undefined
+  if (typeof height !== 'number' || !Number.isFinite(height) || height < 0 || height > 16_384) return undefined
+  return { x, y, width, height }
+}
+
+/** Ticket 033: `{url}` — exact member; plus BC-11 companion WebContentsView actions. */
+function parseExternalLinkRequest(body: string): ExternalLinkRouteRequest | undefined {
   let value: unknown
   try { value = JSON.parse(body) } catch { return undefined }
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
   const record = value as Record<string, unknown>
   const keys = Object.keys(record)
+  if (record.action === 'companion-navigate') {
+    if (!keys.every((key) => ['action', 'url', 'bounds'].includes(key))) return undefined
+    if (typeof record.url !== 'string' || record.url === '' || record.url.length > 2048) return undefined
+    if (record.bounds !== undefined) {
+      const bounds = parseCompanionBounds(record.bounds)
+      if (bounds === undefined) return undefined
+      return { action: 'companion-navigate', url: record.url, bounds }
+    }
+    return { action: 'companion-navigate', url: record.url }
+  }
+  if (record.action === 'companion-bounds') {
+    if (keys.length !== 2 || !keys.every((key) => ['action', 'bounds'].includes(key))) return undefined
+    const bounds = parseCompanionBounds(record.bounds)
+    return bounds === undefined ? undefined : { action: 'companion-bounds', bounds }
+  }
+  if (record.action === 'companion-extract' || record.action === 'companion-close') {
+    return keys.length === 1 ? { action: record.action } : undefined
+  }
   if (keys.length !== 1 || keys[0] !== 'url') return undefined
   if (typeof record.url !== 'string' || record.url === '' || record.url.length > 2048) return undefined
   return { url: record.url }
@@ -3992,13 +4060,13 @@ function parseInboxChannelWriteRequest(body: string): InboxChannelWriteRequest |
   const isInterval = (candidate: unknown): candidate is number =>
     Number.isSafeInteger(candidate) && (candidate as number) >= 30 && (candidate as number) <= 3600
   const parseWake = (candidate: unknown):
-    | { readonly ok: true, readonly value?: { readonly mode: 'poll' | 'webhook', readonly intervalSec: number } }
+    | { readonly ok: true, readonly value?: { readonly mode: 'poll' | 'webhook' | 'websocket', readonly intervalSec: number } }
     | { readonly ok: false } => {
     if (candidate === undefined) return { ok: true }
     if (candidate === null || typeof candidate !== 'object' || Array.isArray(candidate)) return { ok: false }
     const wake = candidate as Record<string, unknown>
     if (!Object.keys(wake).every((key) => ['mode', 'intervalSec'].includes(key))) return { ok: false }
-    if ((wake.mode !== 'poll' && wake.mode !== 'webhook') || !isInterval(wake.intervalSec)) return { ok: false }
+    if ((wake.mode !== 'poll' && wake.mode !== 'webhook' && wake.mode !== 'websocket') || !isInterval(wake.intervalSec)) return { ok: false }
     return { ok: true, value: { mode: wake.mode, intervalSec: wake.intervalSec } }
   }
   const isDeliveryMode = (candidate: unknown): candidate is 'realtime' | 'digest' | 'silent' =>
@@ -4018,6 +4086,7 @@ function parseInboxChannelWriteRequest(body: string): InboxChannelWriteRequest |
     const wake = parseWake(record.wakePolicy)
     if (!wake.ok) return undefined
     if (wake.value?.mode === 'webhook' && record.type !== 'wecom') return undefined
+    if (wake.value?.mode === 'websocket' && record.type !== 'feishu') return undefined
     return {
       kind: 'channel-create', type: record.type, name: record.name,
       ...(record.source === undefined ? {} : { source: record.source }),
@@ -4123,6 +4192,11 @@ function parseInboxMessageWriteRequest(body: string): InboxMessageWriteRequest |
   if (record.action === 'message-remove') {
     if (keys.length !== 2 || !isMessageId(record.messageId)) return undefined
     return { kind: 'message-remove', messageId: record.messageId }
+  }
+  if (record.action === 'message-reply') {
+    if (Object.keys(record).sort().join() !== 'action,confirmed,messageId,text') return undefined
+    if (!isMessageId(record.messageId) || !boundedText(record.text, 2000) || record.confirmed !== true) return undefined
+    return { kind: 'message-reply', messageId: record.messageId, text: record.text, confirmed: true }
   }
   return undefined
 }

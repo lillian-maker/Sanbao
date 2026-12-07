@@ -35,7 +35,7 @@ function mount(node: ReturnType<typeof createElement>): HTMLElement {
 }
 
 describe('Phase 2 UI: B03b+ Sandboxed Companion Browser + A22+ Commerce MCP Settings Toggle', () => {
-  it('enforces strict URL safety (blocking file/javascript/metadata SSRF) and fences excerpts inside <untrusted_reference>', () => {
+  it('enforces strict URL safety (blocking file/javascript/metadata SSRF), mounts WebContentsView host slot, and fences excerpts inside <untrusted_reference>', async () => {
     expect(validateCompanionBrowserUrl('https://sellercentral.amazon.com/').ok).toBe(true)
     expect(validateCompanionBrowserUrl('http://127.0.0.1:3000/').ok).toBe(true)
     expect(validateCompanionBrowserUrl('file:///etc/passwd').ok).toBe(false)
@@ -46,6 +46,12 @@ describe('Phase 2 UI: B03b+ Sandboxed Companion Browser + A22+ Commerce MCP Sett
     expect(fenced).toContain('<untrusted_reference source="companion-browser" url="https://example.com">')
     expect(fenced).toContain('[tag-stripped]')
 
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({
+      state: 'ready',
+      url: 'https://sellercentral.amazon.com/',
+      title: 'Seller Central',
+    }), { status: 200, headers: { 'content-type': 'application/json' } }))
+
     const inserted: string[] = []
     const railDom = mount(createElement(ArtifactRail, {
       title: '伴随浏览测试',
@@ -55,12 +61,19 @@ describe('Phase 2 UI: B03b+ Sandboxed Companion Browser + A22+ Commerce MCP Sett
     expect(browserTab).not.toBeNull()
     act(() => { browserTab.click() })
 
-    // Navigate to safe HTTPS URL -> mounts sandboxed iframe
+    // Navigate to safe HTTPS URL -> delegates to Electron WebContentsView host slot (zero iframe)
     const goBtn = railDom.querySelector<HTMLButtonElement>('button[aria-label="在伴随浏览器打开"]')!
-    act(() => { goBtn.click() })
-    const iframe = railDom.querySelector<HTMLIFrameElement>('iframe[title="受控沙盒伴随浏览视图"]')!
-    expect(iframe).not.toBeNull()
-    expect(iframe.getAttribute('sandbox')).toBe('allow-scripts allow-forms allow-same-origin')
+    await act(async () => { goBtn.click(); await Promise.resolve() })
+    expect(railDom.querySelector('iframe')).toBeNull()
+    const slot = railDom.querySelector<HTMLElement>('[data-companion-slot="true"]')!
+    expect(slot).not.toBeNull()
+    expect(slot.getAttribute('data-active')).toBe('true')
+    const navCall = fetchMock.mock.calls.find(([url]) => url === '/.sage/external-link')
+    expect(navCall).toBeDefined()
+    expect(JSON.parse(String((navCall?.[1] as RequestInit | undefined)?.body ?? '{}'))).toMatchObject({
+      action: 'companion-navigate',
+      url: 'https://sellercentral.amazon.com/',
+    })
 
     // Excerpt submission wraps text in <untrusted_reference>
     const area = railDom.querySelector<HTMLTextAreaElement>('textarea[aria-label="待摘录的网页文本"]')!

@@ -1119,7 +1119,7 @@ export type InboxChannelWriteRequest =
      *  which conversation to poll. */
     readonly chatId?: string | null
     readonly credentialsRef?: string | null
-    readonly wakePolicy?: { readonly mode: 'poll' | 'webhook'; readonly intervalSec: number }
+    readonly wakePolicy?: { readonly mode: 'poll' | 'webhook' | 'websocket'; readonly intervalSec: number }
     readonly deliveryMode?: InboxDeliveryMode
   }
   | {
@@ -1130,7 +1130,7 @@ export type InboxChannelWriteRequest =
     readonly chatId?: string | null
     readonly credentialsRef?: string | null
     readonly status?: 'active' | 'paused' | 'error'
-    readonly wakePolicy?: { readonly mode: 'poll' | 'webhook'; readonly intervalSec: number }
+    readonly wakePolicy?: { readonly mode: 'poll' | 'webhook' | 'websocket'; readonly intervalSec: number }
     readonly deliveryMode?: InboxDeliveryMode
   }
   | { readonly kind: 'channel-remove'; readonly channelId: string }
@@ -1161,6 +1161,7 @@ export type InboxMessageWriteRequest =
     readonly linkedDraftId?: string | null
   }
   | { readonly kind: 'message-remove'; readonly messageId: string }
+  | { readonly kind: 'message-reply'; readonly messageId: string; readonly text: string; readonly confirmed: true }
 
 /** Figma billing domain (S064/S066, DB-3, Q-L1): local-estimate records. `billing-generate`
  *  recomputes a YYYY-MM period from the device-local usage ledgers; `price-book-update`
@@ -1457,9 +1458,14 @@ export type NotificationWriteOutcome =
 
 /** R11: a definition's trigger. `manual` fires only through `run-now`; `minutes` is the one real
  *  timer this batch wires. */
+export type AutomationMisfirePolicy = 'skip' | 'run-once'
+
 export type AutomationSchedule =
   | { readonly kind: 'manual' }
   | { readonly kind: 'minutes'; readonly everyMinutes: number }
+  | { readonly kind: 'daily'; readonly time: string; readonly timeZone?: string }
+  | { readonly kind: 'weekly'; readonly weekdays: readonly number[]; readonly time: string; readonly timeZone?: string }
+  | { readonly kind: 'cron'; readonly expression: string; readonly timeZone?: string }
 
 /** R11: one saved automation. `nextRunAt` is computed by the store from `schedule` and the
  *  enable/disable act — the caller never supplies it, so "scheduled" cannot be faked. */
@@ -1470,6 +1476,7 @@ export interface AutomationDefinition {
   readonly playbookRef: string | null
   readonly enabled: boolean
   readonly nextRunAt: string | null
+  readonly misfirePolicy?: AutomationMisfirePolicy
   /** T9: the Executor binding the domain layer stamps into each Trigger's Mandate
    *  scope. Absent means the definition declares no executor — Tickets it produces
    *  answer `executor-unbound` on confirm, never a guessed workspace or expert.
@@ -1522,6 +1529,7 @@ export type AutomationWriteRequest =
       readonly schedule: AutomationSchedule
       readonly playbookRef: string | null
       readonly enabled: boolean
+      readonly misfirePolicy?: AutomationMisfirePolicy
       readonly executor?: {
         readonly workspaceRoot: string
         readonly expertRef: string
@@ -2325,6 +2333,7 @@ export interface NotificationSettingsValues {
   readonly dndStart: string
   readonly dndEnd: string
   readonly badgeNeedsAction: boolean
+  readonly inboxWakeTier?: 'digest' | 'todo' | 'proactive'
 }
 
 export const NOTIFICATION_MATRIX_TYPES = ['needsAction', 'taskDone', 'mention', 'billing'] as const
@@ -2334,7 +2343,7 @@ export const NOTIFICATION_KEYS = [
   'taskDoneInApp', 'taskDonePush', 'taskDoneEmail',
   'mentionInApp', 'mentionPush', 'mentionEmail',
   'billingInApp', 'billingPush', 'billingEmail',
-  'dndEnabled', 'dndStart', 'dndEnd', 'badgeNeedsAction',
+  'dndEnabled', 'dndStart', 'dndEnd', 'badgeNeedsAction', 'inboxWakeTier',
 ] as const
 
 /** Defaults: in-app reminders on (the notification center exists), push/email off (no delivery
@@ -2357,8 +2366,11 @@ function isClockTime(value: unknown): value is string {
 export function readNotificationSettingsValues(value: unknown): NotificationSettingsValues {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return NOTIFICATION_DEFAULTS
   const record = value as Record<string, unknown>
-  const pick = (key: Exclude<keyof NotificationSettingsValues, 'dndStart' | 'dndEnd'>): boolean =>
+  const pick = (key: Exclude<keyof NotificationSettingsValues, 'dndStart' | 'dndEnd' | 'inboxWakeTier'>): boolean =>
     typeof record[key] === 'boolean' ? record[key] as boolean : NOTIFICATION_DEFAULTS[key]
+  const wakeTier = record.inboxWakeTier === 'digest' || record.inboxWakeTier === 'todo' || record.inboxWakeTier === 'proactive'
+    ? record.inboxWakeTier
+    : undefined
   return {
     needsActionInApp: pick('needsActionInApp'), needsActionPush: pick('needsActionPush'), needsActionEmail: pick('needsActionEmail'),
     taskDoneInApp: pick('taskDoneInApp'), taskDonePush: pick('taskDonePush'), taskDoneEmail: pick('taskDoneEmail'),
@@ -2368,11 +2380,11 @@ export function readNotificationSettingsValues(value: unknown): NotificationSett
     dndStart: isClockTime(record.dndStart) ? record.dndStart : NOTIFICATION_DEFAULTS.dndStart,
     dndEnd: isClockTime(record.dndEnd) ? record.dndEnd : NOTIFICATION_DEFAULTS.dndEnd,
     badgeNeedsAction: pick('badgeNeedsAction'),
+    ...(wakeTier === undefined ? {} : { inboxWakeTier: wakeTier }),
   }
 }
 
-/** The closed write grammar: the sixteen notification keys, at least one. Clock strings must be
- *  HH:MM in 00:00–23:59; every other key is a boolean. */
+/** The closed write grammar: the sixteen notification keys, at least one, plus optional inboxWakeTier. */
 export function parseNotificationPatch(value: unknown): Partial<NotificationSettingsValues> | undefined {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
   const record = value as Record<string, unknown>
@@ -2382,6 +2394,8 @@ export function parseNotificationPatch(value: unknown): Partial<NotificationSett
   for (const key of keys) {
     if (key === 'dndStart' || key === 'dndEnd') {
       if (!isClockTime(record[key])) return undefined
+    } else if (key === 'inboxWakeTier') {
+      if (record[key] !== 'digest' && record[key] !== 'todo' && record[key] !== 'proactive') return undefined
     } else if (typeof record[key] !== 'boolean') return undefined
   }
   return record as Partial<NotificationSettingsValues>
@@ -3209,6 +3223,8 @@ export type McpRouteWriteRequest =
   }
   | { readonly action: 'delete', readonly id: string, readonly clearCredentials?: boolean }
   | { readonly action: 'restart-host', readonly force?: boolean }
+  | { readonly action: 'oauth-start', readonly serverName: string, readonly url: string, readonly clientId?: string, readonly scope?: string }
+  | { readonly action: 'oauth-refresh', readonly serverName: string, readonly url: string, readonly clientId?: string }
 
 /** T17 (ADR-0486): the closed `/.sage/extensions/install` write grammar — one third-party
  *  dependency plus its mount-row id. `peerRange` is the card's declared engines.dsh claim
@@ -3626,6 +3642,30 @@ export type ArtifactFullscreenOutcome =
 /** Ticket 033 (US-172, D-036): the one controlled external-link entry. Sage validates the target
  *  and hands it to the injected opener (system browser); the projection echoes scheme + host only
  *  — never the full URL with its query or credentials. */
+export interface CompanionBrowserBounds {
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly height: number
+}
+
+export type CompanionBrowserRequest =
+  | { readonly action: 'companion-navigate'; readonly url: string; readonly bounds?: CompanionBrowserBounds }
+  | { readonly action: 'companion-bounds'; readonly bounds: CompanionBrowserBounds }
+  | { readonly action: 'companion-extract' }
+  | { readonly action: 'companion-close' }
+
+export type ExternalLinkRouteRequest =
+  | { readonly url: string }
+  | CompanionBrowserRequest
+
+export type CompanionBrowserOutcome =
+  | { readonly state: 'ready'; readonly url: string; readonly title: string }
+  | { readonly state: 'updated' }
+  | { readonly state: 'extracted'; readonly url: string; readonly title: string; readonly markdown: string; readonly excerpt: string }
+  | { readonly state: 'closed' }
+  | { readonly state: 'refused'; readonly code: string }
+
 export type ExternalLinkOutcome =
   | { readonly state: 'opened', readonly target: { readonly scheme: 'http' | 'https', readonly host: string } }
   | { readonly state: 'refused', readonly code: string }
@@ -4579,8 +4619,8 @@ export interface ServiceProviders {
   readonly acceptPlan: (request: { readonly planId: string }) => Promise<Response>
   readonly preparePlanStep: (request: { readonly planId: string, readonly stepNo: number }) => Promise<Response>
   readonly executePlanStep: (request: { readonly planId: string, readonly stepNo: number, readonly confirmationId?: string }) => Promise<Response>
-  /** Ticket 033: the controlled external-link entry (validate, then hand to the injected opener). */
-  readonly openExternalLink: (request: { readonly url: string }) => Promise<Response>
+  /** Ticket 033: the controlled external-link entry + BC-11 companion WebContentsView actions. */
+  readonly openExternalLink: (request: ExternalLinkRouteRequest) => Promise<Response>
   /** Ticket 033: move the SAME loaded preview between panel and full view (no reload). */
   readonly fullscreenArtifact: (request: { readonly on: boolean }) => Promise<Response>
   /** Ticket 044: open/close the separate preview window (the same loaded version, explicit only). */

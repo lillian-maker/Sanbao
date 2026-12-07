@@ -25,6 +25,7 @@ import { createDeviceSealer, readSealedDocument } from '../matter/draft-store.js
 import { isRecord, parseArrayStrict } from '../../base/record.js'
 import { isMgtAdvisoryRef, MGT_ADVISORY_FORBIDDEN_CODE } from '../../product/experts/mgt-advisory.js'
 import { TOKEN_LIMIT_EXCEEDED_CODE } from '../observability/token-limit-store.js'
+import { computeNextScheduleRunAt, isValidAutomationSchedule } from './automation-cron.js'
 
 const DEFINITIONS_VERSION = 'sage.automation.definitions.v1'
 const RUNS_VERSION = 'sage.automation.runs.v1'
@@ -67,12 +68,7 @@ const isOutcome = (value: unknown): value is AutomationRunOutcome =>
   value === 'running' || value === 'succeeded' || value === 'failed' || value === 'skipped'
 
 function parseSchedule(value: unknown): AutomationSchedule | null {
-  if (!isRecord(value)) return null
-  if (value.kind === 'manual') return Object.keys(value).length === 1 ? { kind: 'manual' } : null
-  if (value.kind !== 'minutes') return null
-  const { everyMinutes } = value
-  if (!Number.isSafeInteger(everyMinutes) || (everyMinutes as number) < 1 || (everyMinutes as number) > 10080) return null
-  return { kind: 'minutes', everyMinutes: everyMinutes as number }
+  return isValidAutomationSchedule(value) ? value : null
 }
 
 type AutomationExecutor = NonNullable<AutomationDefinition['executor']>
@@ -104,7 +100,18 @@ function parseDefinition(value: unknown): AutomationDefinition | null {
   if (nextRunAt !== null && (typeof nextRunAt !== 'string' || nextRunAt === '')) return null
   const executor = parseExecutor(value.executor)
   if (executor === 'invalid') return null
-  return { definitionId, name, schedule: parsedSchedule, playbookRef, enabled, nextRunAt, ...(executor === null ? {} : { executor }) }
+  const misfirePolicy = value.misfirePolicy
+  if (misfirePolicy !== undefined && misfirePolicy !== 'skip' && misfirePolicy !== 'run-once') return null
+  return {
+    definitionId,
+    name,
+    schedule: parsedSchedule,
+    playbookRef,
+    enabled,
+    nextRunAt,
+    ...(misfirePolicy === undefined ? {} : { misfirePolicy }),
+    ...(executor === null ? {} : { executor }),
+  }
 }
 
 function parseRun(value: unknown): AutomationRun | null {
@@ -135,8 +142,7 @@ function parseRun(value: unknown): AutomationRun | null {
 
 /** The next tick after `from`, from the definition's own schedule. Manual schedules have none. */
 export function computeNextRunAt(schedule: AutomationSchedule, from: string): string | null {
-  if (schedule.kind !== 'minutes') return null
-  return new Date(Date.parse(from) + schedule.everyMinutes * 60_000).toISOString()
+  return computeNextScheduleRunAt(schedule, from)
 }
 
 const instantRun = (runId: string, definitionId: string, now: string, outcome: AutomationRunOutcome, reason: string | null): AutomationRun =>
@@ -196,12 +202,10 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
     if (typeof incoming.name !== 'string' || incoming.name.trim() === '' || incoming.name.length > 200) {
       return { state: 'refused', code: 'automation-invalid' }
     }
-    if (incoming.schedule.kind === 'minutes'
-      && (!Number.isSafeInteger(incoming.schedule.everyMinutes)
-        || incoming.schedule.everyMinutes < 1 || incoming.schedule.everyMinutes > 10080)) {
+    if (!isValidAutomationSchedule(incoming.schedule)) {
       return { state: 'refused', code: 'automation-invalid' }
     }
-    if (incoming.schedule.kind !== 'manual' && incoming.schedule.kind !== 'minutes') {
+    if (incoming.misfirePolicy !== undefined && incoming.misfirePolicy !== 'skip' && incoming.misfirePolicy !== 'run-once') {
       return { state: 'refused', code: 'automation-invalid' }
     }
     if (incoming.playbookRef !== null && (typeof incoming.playbookRef !== 'string' || incoming.playbookRef === '' || incoming.playbookRef.length > 256)) {
@@ -229,6 +233,7 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
       playbookRef: incoming.playbookRef,
       enabled: incoming.enabled,
       nextRunAt: nextRunAtFor(incoming, now),
+      ...(incoming.misfirePolicy === undefined ? {} : { misfirePolicy: incoming.misfirePolicy }),
       // A save is a full replacement of the declared shape: absent clears an
       // earlier executor rather than keeping a binding the caller removed.
       ...(executor === null ? {} : { executor }),

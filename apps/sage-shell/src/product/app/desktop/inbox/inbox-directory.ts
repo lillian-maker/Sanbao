@@ -15,7 +15,7 @@ export interface InboxChannelEntry {
   /** ADR-0515: the platform chat/container the provider polls — identifier, not secret. */
   readonly chatId: string | null
   readonly credentialsRef: string | null
-  readonly wakePolicy: { readonly mode: 'poll' | 'webhook', readonly intervalSec: number }
+  readonly wakePolicy: { readonly mode: 'poll' | 'webhook' | 'websocket', readonly intervalSec: number }
   readonly deliveryMode: InboxDeliveryMode
   readonly status: InboxChannelStatus
   readonly lastPollAt: string | null

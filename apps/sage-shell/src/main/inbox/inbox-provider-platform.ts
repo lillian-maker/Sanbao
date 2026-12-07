@@ -204,3 +204,72 @@ export function createInboxPlatformProvider(deps: {
     return { state: 'unavailable', code: 'inbox-provider-not-wired' }
   }
 }
+
+export async function sendFeishuMessageReply(
+  deps: {
+    readonly resolveCredential: (name: string) => Promise<CredentialResolveOutcome>
+    readonly fetchImpl?: InboxPlatformFetch
+  },
+  input: {
+    readonly channel: InboxChannelRecord
+    readonly externalId: string
+    readonly text: string
+  },
+): Promise<{ readonly ok: true; readonly replyId: string } | { readonly ok: false; readonly code: string; readonly message: string }> {
+  if (input.channel.type !== 'feishu' || input.channel.source !== 'platform') {
+    return { ok: false, code: 'reply-unsupported-channel', message: '仅支持已接入飞书平台渠道回复消息。' }
+  }
+  if (input.channel.credentialsRef === null) {
+    return { ok: false, code: 'credentials-missing', message: '未配置飞书应用授权凭据。' }
+  }
+  const resolved = await deps.resolveCredential(input.channel.credentialsRef)
+  if (resolved.state !== 'resolved') {
+    return { ok: false, code: resolved.code, message: '无法读取飞书应用授权凭据。' }
+  }
+  const app = parseAppCredential(resolved.value)
+  if (app === null) {
+    return { ok: false, code: 'inbox-credential-malformed', message: '飞书应用授权格式无效。' }
+  }
+  const fetchImpl: InboxPlatformFetch = deps.fetchImpl ?? ((url, init) => fetch(url, init))
+  let tokenBody: unknown
+  try {
+    const tokenRes = await fetchImpl(`${FEISHU_BASE}/auth/v3/tenant_access_token/internal`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ app_id: app.appId, app_secret: app.appSecret }),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    })
+    if (!tokenRes.ok) return { ok: false, code: 'inbox-provider-auth-failed', message: '获取飞书访问令牌失败。' }
+    tokenBody = await tokenRes.json()
+  } catch {
+    return { ok: false, code: 'feishu-reply-network-error', message: '连接飞书鉴权接口失败。' }
+  }
+  if (!isRecord(tokenBody) || tokenBody.code !== 0 || typeof tokenBody.tenant_access_token !== 'string') {
+    return { ok: false, code: 'inbox-provider-auth-failed', message: '飞书应用鉴权被拒绝。' }
+  }
+  let replyBody: unknown
+  try {
+    const replyRes = await fetchImpl(
+      `${FEISHU_BASE}/im/v1/messages/${encodeURIComponent(input.externalId)}/reply`,
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${tokenBody.tenant_access_token}`,
+        },
+        body: JSON.stringify({ msg_type: 'text', content: JSON.stringify({ text: input.text }) }),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      },
+    )
+    if (!replyRes.ok) return { ok: false, code: 'feishu-reply-http-error', message: '飞书消息回复接口返回 HTTP 异常。' }
+    replyBody = await replyRes.json()
+  } catch {
+    return { ok: false, code: 'feishu-reply-network-error', message: '发送飞书回复时网络请求失败。' }
+  }
+  if (!isRecord(replyBody) || replyBody.code !== 0) {
+    return { ok: false, code: 'feishu-reply-rejected', message: '飞书拒绝了该条回复（请检查机器人权限与消息编号）。' }
+  }
+  const replyData = isRecord(replyBody.data) ? replyBody.data : null
+  const replyId = typeof replyData?.message_id === 'string' && replyData.message_id !== '' ? replyData.message_id : 'replied'
+  return { ok: true, replyId }
+}

@@ -15,7 +15,7 @@ source: human+ai
 - 决策：[ADR-0633](../../../adr/ADR-0633.md)（accepted，D1–D4）。
 - 规格：[后端闭环与知识中心 RAG 规格](../../../specs/2026-12-07-backend-closure-knowledge-rag-and-runtime-spec.md)。
 - 票据：[后端闭环与知识中心 RAG 票据](../../../plans/2026-12-07-backend-closure-knowledge-rag-tickets.md)。
-- 状态：Phase 0、Wave A（`BC-01`–`BC-06`）、Wave B（`BC-07`–`BC-10`）与 Wave C1（`BC-12`、`BC-16`、`BC-17`）已完成并入库；Wave C2（`BC-11`、`BC-13`–`BC-15`）待执行。
+- 状态：Phase 0、Wave A（`BC-01`–`BC-06`）、Wave B（`BC-07`–`BC-10`）、Wave C1（`BC-12`、`BC-16`、`BC-17`）与 Wave C2（`BC-11`、`BC-13`–`BC-15`）已完成并验收通过；Wave D（`BC-18`–`BC-22`）按规格 §5 保持阻塞或外部前置待建。
 
 ## Problem
 
@@ -51,3 +51,7 @@ source: human+ai
   - 构建与行数：`pnpm --dir apps/sage-shell build` 通过（`desktop-bundle.js` = `2,307,213` 字节 <= `3,600,000` 字节；`main/index.ts` = `1,653` 行 `< 1,680` 行；桌面端 TSX 修改文件最大 `692` 行 `< 800` 行）。
   - 单测：`pnpm --dir apps/sage-shell test test/wave-c1-estimator-workspace-chat.spec.ts test/product-app/wave-c1-ui.spec.tsx` `2 passed (2)` / `6 passed (6)`；`node --test scripts/gates/sage-route-authority.test.mjs` `72/72` 通过；`sage-shell-quality` 全量 Vitest 与 `test:electron` 全部通过。
   - 门禁：`node scripts/gate.mjs --scope sage --mode quick` 62/62 通过（`objects: expected=940, discovered=940, checked=940, skipped=0, failed=0`；本次未覆盖 2 条仅 `full/strict`：`sage-release-worktree-clean`、`sage-idle-render`）。
+- **Wave C2（`BC-11`、`BC-13`–`BC-15`）**：
+  - 构建与行数：`pnpm --dir apps/sage-shell build` 通过（`desktop-bundle.js` = `2,321,566` 字节 <= `3,600,000` 字节；`main/index.ts` = `1,657` 行 `< 1,680` 行；`src/product/app/desktop/**/*.tsx` 最大 `790` 行 `< 800` 行）。
+  - 架构与契约单测：`node --test scripts/gates/sage-architecture-rules.test.mjs` `34/34` 通过；`node --test scripts/gates/sage-route-authority.test.mjs` `72/72` 通过；定向 Vitest 5 套件（`desktop-page`、`desktop-copy-voice`、`wave-c2-companion-inbox-oauth-cron`、`wave-c2-ui`、`desktop-orphan-classes`）`5 passed (5)`、`112 passed (112)`。
+  - 门禁：`node scripts/gate.mjs --scope sage --mode quick` 62/62 通过（`objects: expected=946, discovered=946, checked=946, skipped=0, failed=0`；`sage-shell-quality` 全量 Vitest 与 `test:electron` 通过；本次未覆盖 2 条仅 `full/strict`：`sage-release-worktree-clean`、`sage-idle-render`）。

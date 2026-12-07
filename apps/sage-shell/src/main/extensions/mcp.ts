@@ -85,6 +85,7 @@ export type McpWriteOutcome =
   | { readonly state: 'deleted', readonly id: string }
   | { readonly state: 'probed', readonly result: McpProbeResultView }
   | { readonly state: 'restarting' }
+  | { readonly state: 'oauth-authorized', readonly serverName: string, readonly credentialRef: string, readonly resource: string, readonly expiresAt: string | null }
   | { readonly state: 'refused' | 'unavailable', readonly code: string }
 
 export interface McpStoreDeps {

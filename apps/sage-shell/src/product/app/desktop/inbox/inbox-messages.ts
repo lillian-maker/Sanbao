@@ -24,6 +24,8 @@ export interface InboxMessageEntry {
   readonly delegatedFrom: string | null
   readonly handoverNote: string | null
   readonly linkedDraftId?: string | null
+  readonly repliedAt?: string | null
+  readonly lastReplyText?: string | null
   readonly createdAt: string
 }
 
