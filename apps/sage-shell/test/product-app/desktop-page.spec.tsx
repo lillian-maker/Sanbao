@@ -756,7 +756,8 @@ describe('T02 account entry reads the local-system bootstrap', () => {
     })
     expect(container.querySelector('[aria-label="外观模式"] [role="radio"][aria-checked="true"]')?.textContent).toBe('深色')
     expect(container.querySelector('[aria-label="界面密度"] [role="radio"][aria-checked="true"]')?.textContent).toBe('紧凑')
-    expect(container.textContent).toContain('选择主题风格、明暗和界面松紧，点「保存」生效')
+    expect(document.documentElement.lang).toBe('en')
+    expect(container.textContent).toContain('Pick a theme style, color mode, and density, then click Save; preview updates live.')
 
     // Figma final pins sidebar rows to fixed 34px/10px geometry, so nav-item-padding stays
     // declared in the density contract but is intentionally not consumed by the stylesheet.

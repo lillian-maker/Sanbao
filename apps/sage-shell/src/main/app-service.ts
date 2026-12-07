@@ -1354,6 +1354,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     ...(options.artifactWindowClose === undefined ? {} : { artifactWindowClose: options.artifactWindowClose }),
     ...(options.externalLinkOpen === undefined ? {} : { externalLinkOpen: options.externalLinkOpen }),
     ...(options.companionBrowserAction === undefined ? {} : { companionBrowserAction: options.companionBrowserAction }),
+    ...(options.appUpdaterAction === undefined ? {} : { appUpdaterAction: options.appUpdaterAction }),
     ...(options.search === undefined ? {} : { search: options.search }),
     ...(options.matterList === undefined ? {} : { matterList: options.matterList }),
     // R5/R10/R11/T9: the state-slot read halves. Their write ports ride the local-system

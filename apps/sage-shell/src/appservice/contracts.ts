@@ -673,7 +673,39 @@ export interface ReadoutBuildStamp {
   readonly trialBuild: boolean
   readonly signingMode: string
   readonly notarized: boolean
+  readonly updateFeedUrl?: string
 }
+
+export type AppUpdaterState =
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'downloading'
+  | 'downloaded'
+  | 'up-to-date'
+  | 'error'
+  | 'unconfigured'
+  | 'disabled-unnotarized'
+  | 'unsupported'
+
+export interface AppUpdaterStatus {
+  readonly state: AppUpdaterState
+  readonly currentVersion: string
+  readonly availableVersion: string | null
+  readonly releaseNotes: string | null
+  readonly feedUrl: string | null
+  readonly checkedAt: string | null
+  readonly reason: string | null
+}
+
+export type AppUpdaterActionRequest =
+  | { readonly action: 'status' }
+  | { readonly action: 'check' }
+  | { readonly action: 'install' }
+
+export type AppUpdaterActionOutcome =
+  | { readonly state: 'ok'; readonly status: AppUpdaterStatus }
+  | { readonly state: 'refused'; readonly code: string; readonly status?: AppUpdaterStatus }
 
 /** Ticket 026 (US-137~139): version identity from a verifiable source, plus the data root. */
 export interface ReadoutDiagnostics {
@@ -689,6 +721,7 @@ export interface ReadoutDiagnostics {
   readonly manifestVerified: boolean
   readonly dataRoot: string
   readonly lastError: { readonly code: string, readonly correlation: string } | null
+  readonly updater?: AppUpdaterStatus
 }
 
 /** Ticket 026 / T09 knowledge family: a real local readout or a named unavailable state.
@@ -3658,6 +3691,7 @@ export type CompanionBrowserRequest =
 export type ExternalLinkRouteRequest =
   | { readonly url: string }
   | CompanionBrowserRequest
+  | { readonly updater: AppUpdaterActionRequest }
 
 export type CompanionBrowserOutcome =
   | { readonly state: 'ready'; readonly url: string; readonly title: string }

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { DESKTOP_COPY } from './ui/copy-catalog.js'
+import { useDesktopCopy } from './ui/i18n.js'
 import { Icon, SageBrandLogo, type DesktopIconName } from './ui/icons.js'
 
 /** What Sage does, in the user's words. Each line is backed by a shipped capability: the
@@ -19,11 +19,12 @@ export function FirstRunFrame({ screen, className, children }: {
   readonly className: string
   readonly children: ReactNode
 }): ReactNode {
+  const copy = useDesktopCopy()
   return <div className={`sage-desktop first-run ${className}`} data-sage-screen={screen}>
     <aside className="first-run-brand" aria-label="Sage 简介">
       <SageBrandLogo width={110} height={48} />
       {/* Two spans keep the sentence contiguous in text while breaking it at a phrase boundary. */}
-      <p className="first-run-tagline"><span>{DESKTOP_COPY.firstRun.brandTaglineTop}</span><span>{DESKTOP_COPY.firstRun.brandTaglineBottom}</span></p>
+      <p className="first-run-tagline"><span>{copy.firstRun.brandTaglineTop}</span><span>{copy.firstRun.brandTaglineBottom}</span></p>
       <ul className="first-run-points">
         {POINTS.map((point) => <li key={point.title}>
           <Icon name={point.icon} size={18} />

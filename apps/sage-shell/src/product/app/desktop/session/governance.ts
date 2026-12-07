@@ -1,4 +1,7 @@
 import type {
+  AppUpdaterActionOutcome,
+  AppUpdaterActionRequest,
+  AppUpdaterStatus,
   CompanionBrowserOutcome,
   CompanionBrowserRequest,
 } from '../../../../appservice/contracts.js'
@@ -130,6 +133,33 @@ export async function runCompanionBrowserAction(
     return { state: 'extracted', url: body.url, title: body.title, markdown: body.markdown, excerpt: body.excerpt }
   }
   return { state: 'refused', code: 'companion-unavailable' }
+}
+
+export async function runDesktopUpdaterAction(
+  request: AppUpdaterActionRequest,
+): Promise<AppUpdaterActionOutcome> {
+  const response = await postGovernance(PATHS.externalLink, { updater: request }, EXTERNAL_LINK_TRANSPORT_REFUSALS)
+  if (response.kind !== 'body') {
+    return { state: 'refused', code: response.kind === 'refused' ? response.code : 'updater-unavailable' }
+  }
+  const body = response.body
+  if (!isRecord(body)) return { state: 'refused', code: 'updater-unavailable' }
+  const identity = identityRefusal(body)
+  if (identity !== null) return { state: 'refused', code: identity }
+  const status = isRecord(body.status) && isRecord({ s: body.status.state }) && typeof body.status.currentVersion === 'string'
+    ? (body.status as unknown as AppUpdaterStatus)
+    : undefined
+  if (body.state === 'ok' && status !== undefined) {
+    return { state: 'ok', status }
+  }
+  if (body.state === 'refused') {
+    return {
+      state: 'refused',
+      code: nonEmpty(body.code) ? body.code : 'updater-refused',
+      ...(status === undefined ? {} : { status }),
+    }
+  }
+  return { state: 'refused', code: 'updater-unavailable' }
 }
 
 function classifyFeedbackReceipt(input: unknown): DesktopFeedbackOutcome {

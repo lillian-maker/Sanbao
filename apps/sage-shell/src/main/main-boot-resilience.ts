@@ -158,7 +158,7 @@ export function bindMainQuitLifecycle(input: {
   readonly closePersistenceStores: () => void
   readonly releaseStartupLock: () => void
   readonly readQuitActivity: () => Promise<QuitActivity>
-}): { readonly scheduleHostRestart: () => void } {
+}): { readonly scheduleHostRestart: () => void; readonly drainForUpdate: () => Promise<unknown> } {
   let quitGuard: QuitGuardState = INITIAL_QUIT_GUARD
   const stopCoordinator = createQuitDrain({
     stopInbox: input.stopInbox,
@@ -221,6 +221,7 @@ export function bindMainQuitLifecycle(input: {
       quitGuard = { asked: true, decided: 'proceed' }
       finishQuit(true)
     },
+    drainForUpdate: () => stopCoordinator.stop('quit'),
   }
 }
 

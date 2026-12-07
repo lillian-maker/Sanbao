@@ -102,6 +102,16 @@ export const SAGE_ENV_REGISTRY = Object.freeze({
     scrubbed: true,
     owner: 'main/index.ts',
   },
+  SAGE_UPDATE_FEED_URL: {
+    layer: 'main',
+    category: 'direct',
+    defaultValue: null,
+    parser: 'validated https:// Squirrel.Mac static JSON feed URL',
+    secret: false,
+    passedToHost: false,
+    scrubbed: true,
+    owner: 'main/shell/auto-updater.ts',
+  },
   DSH_TELEMETRY_DISABLED: {
     layer: 'host',
     category: 'direct',

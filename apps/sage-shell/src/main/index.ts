@@ -11,7 +11,7 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { app, BrowserWindow, dialog, nativeTheme, protocol, session, shell } from 'electron'
 import { acquireStartupLock, releaseStartupLock } from './shell/root-lock-startup.js'
-import { evaluateStartupRootActivation } from './shell/root-boot-controller.js'
+import { evaluateStartupRootActivation } from './shell/root-boot-controller.js'; import { createMainAutoUpdater } from './shell/auto-updater.js'
 import { createRootLifecycleController, handleBootFailureShutdown } from './shell/root-lifecycle.js'; import { createIdentitySessionManager } from './authority/identity-session-manager.js'; import { createRootEligibility } from '../base/root-eligibility.js'
 import { ensureSageDirectoriesSync, readActiveProfile, resolveSagePaths, type SagePaths } from '../profile/paths.js'
 import { reconcileGenerationPairingAtBoot } from './runtime/generation-remint.js'
@@ -783,9 +783,12 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     now: () => new Date().toISOString(),
   })
   const companionBrowser = createCompanionBrowserController({ isEnabled: () => readRuntimeCapabilities(paths.root).companionBrowserEnabled, getParentWindow: () => sageWindow })
+  let drainForUpdateImpl: (() => Promise<unknown>) | null = null
+  const appUpdater = createMainAutoUpdater({ isPackaged: app.isPackaged, currentVersion: app.getVersion(), resourcesPath: process.resourcesPath, beforeQuitAndInstall: async () => { await drainForUpdateImpl?.() } })
   const externalLinkWiring = {
     externalLinkOpen: (raw: string) => externalLinks.open(raw),
     companionBrowserAction: companionBrowser.handle,
+    appUpdaterAction: appUpdater.handle,
   }
   const sessionWiring = {
     sessionChannel: async () => {
@@ -1464,7 +1467,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         collaboration: collaboration.state === 'read' ? { state: 'read' as const, projects: collaboration.projects, issues: collaboration.issues, discussions: collaboration.discussions, workItems: collaboration.workItems } : collaboration,
         diagnostics: classifyDiagnostics({
           snapshot: snapshot.kind === 'active' ? { kind: 'active', harnessVersion: snapshot.harnessVersion, hostProtocolVersion: snapshot.hostProtocolVersion, activeGeneration: snapshot.activeGeneration, manifestSha256: snapshot.manifestSha256, bootId: snapshot.bootId, runtimeGeneration: snapshot.runtimeGeneration } : { kind: 'unavailable' },
-          dataRoot: paths.root, appVersion: app.getVersion(), lastCommand: context.lastCommand,
+          dataRoot: paths.root, appVersion: app.getVersion(), lastCommand: context.lastCommand, updater: appUpdater.status(),
         }),
       }
     },
@@ -1578,6 +1581,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     readQuitActivity,
   })
   scheduleHostRestartImpl = quitLifecycle.scheduleHostRestart
+  drainForUpdateImpl = quitLifecycle.drainForUpdate
 }
 
 let sageBootPaths: SagePaths | null = null

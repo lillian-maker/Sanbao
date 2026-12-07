@@ -42,8 +42,8 @@ source: human+ai
 | BC-17 | Wave C | 记忆 LLM 真提炼与衰减、Chat 重生成/直存 KB 与产物导出下载 | P1 | done | BC-05, BC-09 |
 | BC-18 | Wave D | 完成 ADR-0543 单数据根归属 O01–O22 全链验收并解锁 BR-06..46 | P2 | blocked | 独立安全批 |
 | BC-19 | Wave D | 对接生产云端网关（auth.oidc-cloud / billing.* / notifications.email） | P2 | blocked | 云端上线 |
-| BC-20 | Wave D | 接入 macOS 公证链自动更新器（app.auto-updater / Squirrel.Mac） | P2 | pending | Wave C |
-| BC-21 | Wave D | 交付全量 i18n 英文语言包词典（i18n.english-pack） | P2 | pending | Wave C |
+| BC-20 | Wave D | 接入 macOS 公证链自动更新器（app.auto-updater / Squirrel.Mac） | P2 | done | Wave C |
+| BC-21 | Wave D | 交付全量 i18n 英文语言包词典（i18n.english-pack） | P2 | done | Wave C |
 | BC-22 | Wave D | 长线跟踪 ADR-0629 Sub-100MB 原生壳与 ADR-0500 Computer Use | P2 | blocked | 独立立项 |
 
 ---
@@ -99,4 +99,4 @@ source: human+ai
 ## Wave C–D · 核心交互与长期演进票据索引
 
 - **Wave C（`BC-11`–`BC-17`）**：已完成 Wave C1（`BC-12`、`BC-16`、`BC-17`）与 Wave C2（`BC-11`、`BC-13`–`BC-15`）；规格详述见规格 §4。
-- **Wave D（`BC-18`–`BC-22`）**：规格详述见规格 §5；依赖独立安全批、生产云网关与长线评估立项。
+- **Wave D（`BC-18`–`BC-22`）**：已完成 `BC-20`、`BC-21` 与 `BC-18` 代码接线批（`BR-72`–`78` 本地接线）；`BC-18`（待签名 App `BR-58` / `O01`–`O22`）、`BC-19`、`BC-22` 保持 `blocked`，规格详述见规格 §5。

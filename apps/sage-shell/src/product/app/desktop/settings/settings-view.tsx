@@ -24,7 +24,9 @@ import type { SettingsController } from './settings-controller.js'
 import type { InstanceCredentialController } from './instance-credential.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { FeatureGateNotice } from '../ui/feature-gate-banner.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { PRODUCT_CLAIMS } from '../product-claims.js'
+import { SettingsUpdaterSection } from './settings-updater-section.js'
 import type { ModelRoutesController } from './model-routes.js'
 import {
   SETTINGS_MISSING_PAGES,
@@ -176,6 +178,7 @@ function AppearancePane({ controller: suppliedController, leaves, settings }: {
   readonly leaves?: readonly DesktopSettingsLeaf[]
   readonly settings?: SettingsController
 }): ReactNode {
+  const copy = useDesktopCopy()
   const [controller] = useState(() => suppliedController ?? createDevicePreferencesController())
   const [snapshot, setSnapshot] = useState(() => controller.snapshot())
   const [draft, setDraft] = useState<DevicePreferenceValues | null>(() => draftFrom(controller.snapshot()))
@@ -265,11 +268,11 @@ function AppearancePane({ controller: suppliedController, leaves, settings }: {
   return <section className="settings-appearance" aria-labelledby="device-preferences-title">
     <header>
       <div className="settings-pane-head">
-        <h2 id="device-preferences-title">{DESKTOP_COPY.settings.appearanceTitle}</h2>
+        <h2 id="device-preferences-title">{copy.settings.appearanceTitle}</h2>
         {snapshot.lastSave === 'saved' ? <span className="settings-saved-pill">✓ 已保存</span> : null}
       </div>
-      <p>{DESKTOP_COPY.settings.appearanceSubtitle}</p>
-      {snapshot.read.kind === 'read' ? <small className="settings-language-note" data-sage-language={snapshot.read.value.requested.language}>{snapshot.read.value.requested.language === 'en' ? 'Active locale: English (UI bilingual hints enabled)' : '当前界面语言：简体中文'}</small> : null}
+      <p>{copy.settings.appearanceSubtitle}</p>
+      {snapshot.read.kind === 'read' ? <small className="settings-language-note" data-sage-language={snapshot.read.value.requested.language}>{snapshot.read.value.requested.language === 'en' ? 'Active locale: English' : '当前界面语言：简体中文'}</small> : null}
       {isLegacyDark(snapshot) ? <p className="settings-observed-note" role="status">当前使用的是旧版深色外观，保存后会自动切到新外观设置。</p> : null}
     </header>
     <form onSubmit={save} aria-busy={snapshot.saving}>
@@ -357,7 +360,6 @@ function AppearancePane({ controller: suppliedController, leaves, settings }: {
       </fieldset>
     </form>
     <p role="status" aria-live="polite">{statusText(snapshot)}</p>
-    <FeatureGateNotice gateId="i18n.english-pack" variant="inline" compact />
     <details className="settings-leaves matter-admin-details" aria-label="风格矩阵说明">
       <summary>风格说明</summary>
       <p className="settings-observed-note">上方五种预置风格（商务 · 稳重、新锐 · 电光、时尚 · 编辑、舒适 · 易读、极简 · 专注）实时预览并保存，明暗由「外观模式」独立控制，其余参数组合继续独立可调。</p>
@@ -660,6 +662,7 @@ function DiagnosticsPane({ diagnostics, activeSession }: {
 function AboutPane({ diagnostics }: {
   readonly diagnostics?: DesktopReadoutDiagnostics
 }): ReactNode {
+  const copy = useDesktopCopy()
   const build = diagnostics?.build ?? null
   const buildLabel = build === null
     ? (diagnostics === undefined ? '未读到' : '开发构建')
@@ -678,8 +681,8 @@ function AboutPane({ diagnostics }: {
           ? PRODUCT_CLAIMS.developerIdDisclosure
           : build.signingMode
   return <section className="settings-pane" aria-label={DESKTOP_COPY.settings.aboutTitle}>
-    <h1>{DESKTOP_COPY.settings.aboutTitle}</h1>
-    <p className="page-note">{DESKTOP_COPY.settings.aboutSubtitle}</p>
+    <h1>{copy.settings.aboutTitle}</h1>
+    <p className="page-note">{copy.settings.aboutSubtitle}</p>
     <ul className="workspace-list" aria-label="版本信息">
       <li className="matter-row partition-row"><div className="partition-row-main"><strong>版本</strong><small>{diagnostics?.appVersion ?? '未读到'}</small></div></li>
       <li className="matter-row partition-row"><div className="partition-row-main"><strong>构建</strong><small>{buildLabel}</small></div></li>
@@ -693,6 +696,6 @@ function AboutPane({ diagnostics }: {
         ? `这是内测构建：${PRODUCT_CLAIMS.gatekeeperWarning}按 DMG 窗口里的说明操作即可。`
         : `${PRODUCT_CLAIMS.gatekeeperWarning}${PRODUCT_CLAIMS.gatekeeperReason}`}</p>
     ) : null}
-    <FeatureGateNotice gateId="app.auto-updater" variant="inline" compact />
+    <SettingsUpdaterSection updater={diagnostics?.updater} />
   </section>
 }

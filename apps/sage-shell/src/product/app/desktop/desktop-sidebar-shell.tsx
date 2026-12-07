@@ -9,8 +9,11 @@ import { DEVICE_PREFERENCE_OPTIONS, DEVICE_PREFERENCE_OPTION_LABELS, type Device
 import { Icon, SageBrandLogo, SageBrandMark } from './ui/icons.js'
 import { Modal } from './ui/dialog.js'
 import { MenuSurface } from './ui/menu-surface.js'
+import type { DesktopAppUpdaterStatus } from './client/client-readout-parsers.js'
 import type { DesktopReadState } from './session/session-controller.js'
+import { runDesktopUpdaterAction } from './session/governance.js'
 import { DESKTOP_COPY } from './ui/copy-catalog.js'
+import { useDesktopCopy, useDesktopLocale } from './ui/i18n.js'
 import { explainRefusal } from './ui/reason-copy.js'
 import { SidebarNavGroups, type SidebarNavItemSpec } from './ui/sidebar-nav-groups.js'
 import { attentionBadgeForMatter, SidebarAttention, type DesktopAttentionItem, type DesktopAttentionSummary } from './ui/sidebar-attention.js'
@@ -134,9 +137,11 @@ const QUICK_APPEARANCE_FIELDS = [
   { key: 'contentWidth', label: '内容宽度' },
 ] as const
 
-export function AccountEntry({ account, navigate, preferences, diagnostics }: { readonly account: DesktopAccountState, readonly navigate: (page: Page) => void, readonly preferences: DevicePreferencesController, readonly diagnostics?: { readonly appVersion?: string | null; readonly build?: { readonly distribution: string; readonly trialBuild: boolean } | null; readonly dataRoot?: string | null; readonly harnessVersion: string | null; readonly profileGeneration: string | null; readonly manifestSha256Short: string | null } }): ReactNode {
+export function AccountEntry({ account, navigate, preferences, diagnostics }: { readonly account: DesktopAccountState, readonly navigate: (page: Page) => void, readonly preferences: DevicePreferencesController, readonly diagnostics?: { readonly appVersion?: string | null; readonly build?: { readonly distribution: string; readonly trialBuild: boolean } | null; readonly dataRoot?: string | null; readonly harnessVersion: string | null; readonly profileGeneration: string | null; readonly manifestSha256Short: string | null; readonly updater?: DesktopAppUpdaterStatus | undefined } }): ReactNode {
   const [open, setOpen] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false)
+  const locale = useDesktopLocale()
+  const copy = useDesktopCopy()
   const [aboutOpen, setAboutOpen] = useState(false)
   const [updateNote, setUpdateNote] = useState<string | null>(null)
   const [preferenceState, setPreferenceState] = useState(() => preferences.snapshot())
@@ -226,7 +231,51 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
           </label>)}
       </div>}
       <button type="button" className="sg-menu-item" aria-label="检查更新"
-        onClick={() => setUpdateNote(DESKTOP_COPY.shell.updateUnavailable)}><Icon name="refresh" size={18} />检查更新</button>
+        onClick={() => {
+          const updater = diagnostics?.updater
+          if (
+            updater === undefined
+            || updater.state === 'disabled-unnotarized'
+            || updater.state === 'unconfigured'
+            || updater.state === 'unsupported'
+          ) {
+            setUpdateNote(copy.shell.updateUnavailable)
+            return
+          }
+          setUpdateNote(locale === 'en' ? 'Checking for updates…' : '正在检查更新…')
+          void runDesktopUpdaterAction({ action: 'check' }).then((outcome) => {
+            if (outcome.state === 'refused') {
+              setUpdateNote(copy.shell.updateUnavailable)
+              return
+            }
+            const status = outcome.status
+            if (status === undefined) {
+              setUpdateNote(locale === 'en' ? 'Check complete.' : '已完成更新检查。')
+              return
+            }
+            if (status.state === 'available' || status.state === 'downloading') {
+              setUpdateNote(locale === 'en'
+                ? `Update ${status.availableVersion ?? ''} found — open Settings → About Sage`
+                : `发现可用更新${status.availableVersion ? ` ${status.availableVersion}` : ''}，请在 设置 → 关于 Sage 安装`)
+              return
+            }
+            if (status.state === 'downloaded') {
+              setUpdateNote(locale === 'en'
+                ? `Update ${status.availableVersion ?? ''} ready — restart in Settings → About Sage`
+                : `新版本${status.availableVersion ? ` ${status.availableVersion}` : ''} 已就绪，请在 设置 → 关于 Sage 重启安装`)
+              return
+            }
+            if (status.state === 'up-to-date') {
+              setUpdateNote(locale === 'en'
+                ? `Up to date (${status.currentVersion})`
+                : `当前已是最新版本（${status.currentVersion}）`)
+              return
+            }
+            setUpdateNote(locale === 'en'
+              ? 'Update check could not complete. Retry shortly.'
+              : '检查更新未完成，请稍后重试。')
+          })
+        }}><Icon name="refresh" size={18} />{locale === 'en' ? 'Check for Updates' : '检查更新'}</button>
       {updateNote !== null && <p className="account-menu-status" role="status">{updateNote}</p>}
       <button type="button" className="sg-menu-item" aria-label="关于 Sage"
         onClick={openAbout}><Icon name="info" size={18} />关于 Sage</button>
@@ -251,7 +300,7 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
   </div>
 }
 
-export function Sidebar({ page, navigate, account, preferences, workspaceId, workspaceTitle, searchTrigger, monitor, diagnostics, inboxCount, inProgressCount, attention, onSelectAttention, onOpenUsage, matterGroups, onOpenMatter, onOpenWorkspace, onWorkspaceMutate, onMatterAction, onMatterBatch, onNewInWorkspace }: { readonly page: Page; readonly navigate: (page: Page) => void; readonly account: DesktopAccountState; readonly preferences: DevicePreferencesController; readonly workspaceId?: string; /** P7-O3: the bound workspace's real title; undefined = not yet read (never the literal fallback). */ readonly workspaceTitle?: string; readonly searchTrigger?: RefObject<HTMLButtonElement | null>; readonly monitor?: DesktopMonitorSummary; readonly diagnostics?: { readonly appVersion?: string | null; readonly build?: { readonly distribution: string; readonly trialBuild: boolean } | null; readonly dataRoot?: string | null; readonly harnessVersion: string | null; readonly profileGeneration: string | null; readonly manifestSha256Short: string | null }; /** ADR-0438 D8: the 收件 badge is the待处理 total and the 进行中 badge is the in-progress count. Both are the SAME `matterList.counts` the workspace page shows — one source, so the two surfaces can never disagree. `null` = not read yet, which renders no badge rather than a fabricated 0. */ readonly inboxCount?: number | null; readonly inProgressCount?: number | null; readonly attention?: DesktopAttentionSummary | null; readonly onSelectAttention?: (item: DesktopAttentionItem) => void; readonly onOpenUsage?: () => void; /** Frame 03 workspace tree; undefined = matter list unread (bound-workspace row fallback stays). */ readonly matterGroups?: readonly SidebarMatterGroup[]; readonly onOpenMatter?: (matterRef: string) => void; readonly onOpenWorkspace?: (workspaceId: string) => void
+export function Sidebar({ page, navigate, account, preferences, workspaceId, workspaceTitle, searchTrigger, monitor, diagnostics, inboxCount, inProgressCount, attention, onSelectAttention, onOpenUsage, matterGroups, onOpenMatter, onOpenWorkspace, onWorkspaceMutate, onMatterAction, onMatterBatch, onNewInWorkspace }: { readonly page: Page; readonly navigate: (page: Page) => void; readonly account: DesktopAccountState; readonly preferences: DevicePreferencesController; readonly workspaceId?: string; /** P7-O3: the bound workspace's real title; undefined = not yet read (never the literal fallback). */ readonly workspaceTitle?: string; readonly searchTrigger?: RefObject<HTMLButtonElement | null>; readonly monitor?: DesktopMonitorSummary; readonly diagnostics?: { readonly appVersion?: string | null; readonly build?: { readonly distribution: string; readonly trialBuild: boolean } | null; readonly dataRoot?: string | null; readonly harnessVersion: string | null; readonly profileGeneration: string | null; readonly manifestSha256Short: string | null; readonly updater?: DesktopAppUpdaterStatus | undefined }; /** ADR-0438 D8: the 收件 badge is the待处理 total and the 进行中 badge is the in-progress count. Both are the SAME `matterList.counts` the workspace page shows — one source, so the two surfaces can never disagree. `null` = not read yet, which renders no badge rather than a fabricated 0. */ readonly inboxCount?: number | null; readonly inProgressCount?: number | null; readonly attention?: DesktopAttentionSummary | null; readonly onSelectAttention?: (item: DesktopAttentionItem) => void; readonly onOpenUsage?: () => void; /** Frame 03 workspace tree; undefined = matter list unread (bound-workspace row fallback stays). */ readonly matterGroups?: readonly SidebarMatterGroup[]; readonly onOpenMatter?: (matterRef: string) => void; readonly onOpenWorkspace?: (workspaceId: string) => void
   /** Figma 24 「…」菜单的真实写路径：rename/delete 走 workspace/mutate；未提供时菜单不渲染。 */
   readonly onWorkspaceMutate?: (request: WorkspaceMutationRequest) => Promise<DesktopWorkspaceMutationOutcome>
   /** Figma 25 任务行交互：右键菜单/双击重命名/悬停归档/置顶分区的写路径；未提供时全部不渲染。 */

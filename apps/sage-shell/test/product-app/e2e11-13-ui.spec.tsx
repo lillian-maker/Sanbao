@@ -128,11 +128,13 @@ describe('E2E-11 UI: QR SVG, LAN opt-in, notification dedup, FeatureGateNotice &
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'read', experts: [] })))
 
     const settingsRoot = await mount(createElement(DesktopSettingsView, {}))
-    expect(settingsRoot.querySelector('[data-feature-gate-id="i18n.english-pack"]')).not.toBeNull()
+    expect(settingsRoot.querySelector('[data-feature-gate-id="i18n.english-pack"]')).toBeNull()
+    expect(settingsRoot.querySelector('#device-preferences-language')).not.toBeNull()
     await act(async () => { settingsRoot.querySelector<HTMLButtonElement>('button[aria-label="设置项 个人资料"]')!.click() })
     expect(settingsRoot.querySelector('[data-feature-gate-id="billing.cloud-quota"]')).not.toBeNull()
     await act(async () => { settingsRoot.querySelector<HTMLButtonElement>('button[aria-label="设置项 关于 Sage"]')!.click() })
-    expect(settingsRoot.querySelector('[data-feature-gate-id="app.auto-updater"]')).not.toBeNull()
+    expect(settingsRoot.querySelector('[data-feature-gate-id="app.auto-updater"]')).toBeNull()
+    expect(settingsRoot.querySelector('[data-updater-panel="true"]')).not.toBeNull()
     await act(async () => { settingsRoot.querySelector<HTMLButtonElement>('button[aria-label="设置项 安全"]')!.click() })
     expect(settingsRoot.querySelector('[aria-label="安全"]')?.textContent).toContain('已默认开启')
 

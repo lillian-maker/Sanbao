@@ -13,7 +13,7 @@
  *   snapshot — relayed from the pinned host, which was accepted only after its manifest matched
  *   the pin — and never a value the renderer supplied.
  */
-import type { ReadoutBuildStamp, ReadoutDiagnostics, ReadoutPlugins, ReadoutVisibility } from '../../appservice/contracts.js'
+import type { AppUpdaterStatus, ReadoutBuildStamp, ReadoutDiagnostics, ReadoutPlugins, ReadoutVisibility } from '../../appservice/contracts.js'
 import type { RuntimeInventoryResult } from '../runtime/runtime-inventory-provider.js'
 import { isInventoryObservationCurrent } from '../runtime/runtime-inventory-currency.js'
 import { readArtifactBuildStamp } from '../shell/build-stamp.js'
@@ -100,6 +100,7 @@ export interface DiagnosticsInput {
   /** Sage's own data root, as resolved at boot; never a value the renderer supplies. */
   readonly dataRoot: string
   readonly lastCommand: { readonly code: string | null, readonly correlation: string } | null
+  readonly updater?: AppUpdaterStatus
 }
 
 export function classifyDiagnostics(input: DiagnosticsInput): ReadoutDiagnostics {
@@ -119,5 +120,6 @@ export function classifyDiagnostics(input: DiagnosticsInput): ReadoutDiagnostics
     manifestVerified: active,
     dataRoot: input.dataRoot,
     lastError,
+    ...(input.updater === undefined ? {} : { updater: input.updater }),
   }
 }

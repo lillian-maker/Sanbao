@@ -32,11 +32,13 @@ function parseBuildStamp(resourcesPath: string): ReadoutBuildStamp | null {
     || signing === null || typeof signing !== 'object' || Array.isArray(signing)) return null
   const distribution = (product as { distribution?: unknown }).distribution
   const trialBuild = (product as { trialBuild?: unknown }).trialBuild
+  const rawFeedUrl = (product as { updateFeedUrl?: unknown }).updateFeedUrl
   const signingMode = (signing as { mode?: unknown }).mode
   const notarized = (signing as { notarized?: unknown }).notarized
   if (typeof distribution !== 'string' || distribution === ''
     || typeof trialBuild !== 'boolean'
     || typeof signingMode !== 'string' || signingMode === ''
     || typeof notarized !== 'boolean') return null
-  return { distribution, trialBuild, signingMode, notarized }
+  const updateFeedUrl = typeof rawFeedUrl === 'string' && rawFeedUrl.trim() !== '' ? rawFeedUrl.trim() : undefined
+  return { distribution, trialBuild, signingMode, notarized, ...(updateFeedUrl === undefined ? {} : { updateFeedUrl }) }
 }

@@ -64,11 +64,11 @@ export const FEATURE_GATES: Readonly<Record<FeatureGateId, FeatureGateSpec>> = O
   },
   'app.auto-updater': {
     id: 'app.auto-updater',
-    state: 'deferred',
-    ownerAdr: 'ADR-0538 / ADR-0539 / ADR-0590',
+    state: 'wired',
+    ownerAdr: 'ADR-0538 / ADR-0539 / ADR-0590 / BC-20',
     title: '应用内自动更新',
-    honestSummary: '当前内测版暂未启用应用内在线更新。',
-    fallbackGuidance: '请通过安装包渠道获取新版本并覆盖安装。',
+    honestSummary: '已接入 macOS 公证发行版 Squirrel.Mac 更新通道（非公证/内测构建自动降级为只读说明）。',
+    fallbackGuidance: '公证正式版可在 设置 → 关于 Sage 检查并重启安装更新；开发与内测包请通过新安装包覆盖升级。',
   },
   'notifications.email': {
     id: 'notifications.email',
@@ -104,11 +104,11 @@ export const FEATURE_GATES: Readonly<Record<FeatureGateId, FeatureGateSpec>> = O
   },
   'i18n.english-pack': {
     id: 'i18n.english-pack',
-    state: 'deferred',
-    ownerAdr: 'ADR-0590',
+    state: 'wired',
+    ownerAdr: 'ADR-0590 / BC-21',
     title: '英文界面语言包',
-    honestSummary: '当前版本仅提供简体中文界面。',
-    fallbackGuidance: '所有菜单、按钮与状态说明均按简体中文展示。',
+    honestSummary: '已接入全量中英双语语言包（简体中文 / English），可直接在外观设置实时切换。',
+    fallbackGuidance: '在 设置 → 外观与显示 中选择语言即可切换界面与状态说明语言。',
   },
 })
 

@@ -10,12 +10,17 @@ const nonEmptyOrNull = (value: unknown): string | null => (isNonEmptyString(valu
 const parseUnavailableReason = (input: Record<string, unknown>): { readonly state: 'unavailable'; readonly reason: string } | null =>
   isNonEmptyString(input.reason) ? { state: 'unavailable', reason: input.reason } : null
 
+import type { AppUpdaterState, AppUpdaterStatus } from '../../../../appservice/contracts.js'
+
 export interface DesktopReadoutBuildStamp {
   readonly distribution: string
   readonly trialBuild: boolean
   readonly signingMode: string
   readonly notarized: boolean
+  readonly updateFeedUrl?: string
 }
+
+export type DesktopAppUpdaterStatus = AppUpdaterStatus
 
 export interface DesktopReadoutDiagnostics {
   readonly appVersion: string | null
@@ -26,6 +31,36 @@ export interface DesktopReadoutDiagnostics {
   readonly profileGeneration: string | null
   readonly manifestSha256Short: string | null
   readonly manifestVerified: boolean
+  readonly updater?: DesktopAppUpdaterStatus
+}
+
+const VALID_UPDATER_STATES = new Set<AppUpdaterState>([
+  'idle',
+  'checking',
+  'available',
+  'downloading',
+  'downloaded',
+  'up-to-date',
+  'error',
+  'unconfigured',
+  'disabled-unnotarized',
+  'unsupported',
+])
+
+function parseUpdaterStatus(value: unknown): DesktopAppUpdaterStatus | undefined {
+  if (!isRecord(value) || typeof value.state !== 'string' || !VALID_UPDATER_STATES.has(value.state as AppUpdaterState)) {
+    return undefined
+  }
+  if (!isNonEmptyString(value.currentVersion)) return undefined
+  return {
+    state: value.state as AppUpdaterState,
+    currentVersion: value.currentVersion,
+    availableVersion: nonEmptyOrNull(value.availableVersion),
+    releaseNotes: typeof value.releaseNotes === 'string' && value.releaseNotes.trim() !== '' ? value.releaseNotes : null,
+    feedUrl: nonEmptyOrNull(value.feedUrl),
+    checkedAt: nonEmptyOrNull(value.checkedAt),
+    reason: nonEmptyOrNull(value.reason),
+  }
 }
 
 export function parseReadoutDiagnostics(value: unknown): DesktopReadoutDiagnostics | null {
@@ -35,18 +70,35 @@ export function parseReadoutDiagnostics(value: unknown): DesktopReadoutDiagnosti
   const b = value.build
   const build = isRecord(b) && isNonEmptyString(b.distribution) && typeof b.trialBuild === 'boolean'
     && isNonEmptyString(b.signingMode) && typeof b.notarized === 'boolean'
-    ? { distribution: b.distribution, trialBuild: b.trialBuild, signingMode: b.signingMode, notarized: b.notarized }
+    ? {
+        distribution: b.distribution,
+        trialBuild: b.trialBuild,
+        signingMode: b.signingMode,
+        notarized: b.notarized,
+        ...(isNonEmptyString(b.updateFeedUrl) ? { updateFeedUrl: b.updateFeedUrl } : {}),
+      }
     : null
   const harnessVersion = nonEmptyOrNull(value.harnessVersion)
   const protocolVersion = nonEmptyOrNull(value.protocolVersion)
   const profileGeneration = nonEmptyOrNull(value.profileGeneration)
   const manifestSha256Short = nonEmptyOrNull(value.manifestSha256Short)
   const manifestVerified = value.manifestVerified === true
+  const updater = parseUpdaterStatus(value.updater)
   if (appVersion === null && build === null && dataRoot === null
-    && harnessVersion === null && protocolVersion === null && profileGeneration === null && manifestSha256Short === null && !manifestVerified) {
+    && harnessVersion === null && protocolVersion === null && profileGeneration === null && manifestSha256Short === null && !manifestVerified && updater === undefined) {
     return null
   }
-  return { appVersion, build, dataRoot, harnessVersion, protocolVersion, profileGeneration, manifestSha256Short, manifestVerified }
+  return {
+    appVersion,
+    build,
+    dataRoot,
+    harnessVersion,
+    protocolVersion,
+    profileGeneration,
+    manifestSha256Short,
+    manifestVerified,
+    ...(updater === undefined ? {} : { updater }),
+  }
 }
 
 /** QDR.P07: one collaboration record as the desktop displays it. Mirrors the domain shape exactly;

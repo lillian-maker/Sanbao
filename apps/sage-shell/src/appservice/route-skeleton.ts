@@ -3261,6 +3261,14 @@ function parseExternalLinkRequest(body: string): ExternalLinkRouteRequest | unde
   if (record.action === 'companion-extract' || record.action === 'companion-close') {
     return keys.length === 1 ? { action: record.action } : undefined
   }
+  if (keys.length === 1 && keys[0] === 'updater' && record.updater !== null && typeof record.updater === 'object' && !Array.isArray(record.updater)) {
+    const u = record.updater as Record<string, unknown>
+    const uKeys = Object.keys(u)
+    if (uKeys.length === 1 && (u.action === 'status' || u.action === 'check' || u.action === 'install')) {
+      return { updater: { action: u.action } }
+    }
+    return undefined
+  }
   if (keys.length !== 1 || keys[0] !== 'url') return undefined
   if (typeof record.url !== 'string' || record.url === '' || record.url.length > 2048) return undefined
   return { url: record.url }
