@@ -15,7 +15,7 @@ import { createDomainWebhookSource } from './domain/webhook-source.js'
 import { installLaunchAgent, parseAutomationWakeArgv, runSystemLaunchctl, uninstallLaunchAgent } from './domain/launch-agent.js'
 import { handleDomainSourceWrite } from './domain/domain-source-mutations.js'
 import type { DomainScope, DomainTicket } from './domain/types.js'
-import type { AutomationWriteRequest, DomainStatus, DomainTicketRecord, DomainTicketWriteRequest, DomainTicketWriteOutcome, PlaybookOutcome, SessionChannelStatus, WorkspaceListStatus } from '../appservice/contracts.js'
+import type { AutomationWriteOutcome, AutomationWriteRequest, DomainStatus, DomainTicketRecord, DomainTicketWriteRequest, DomainTicketWriteOutcome, PlaybookOutcome, SessionChannelStatus, WorkspaceListStatus } from '../appservice/contracts.js'
 import { isRuntimeEffectiveObservation, type RuntimeEffectiveObservation } from '../protocol.js'
 import type { ShellHostProcess } from './runtime/host-process.js'
 import type { SagePaths } from '../profile/paths.js'
@@ -116,7 +116,7 @@ function toTicketRecord(ticket: DomainTicket): DomainTicketRecord {
   return { ...ticket, mandate: { ...ticket.mandate, scope: { ...ticket.mandate.scope } } }
 }
 
-export function createDomainAutomationWiring(deps: DomainAutomationDeps) {
+export function createDomainAutomationWiring<TDeps extends DomainAutomationDeps>(deps: TDeps) {
   let stopped = false
   const activeTimers = new Set<ReturnType<typeof setTimeout>>()
   const pollIntervalMs = deps.pollIntervalMs ?? 500
@@ -271,39 +271,63 @@ export function createDomainAutomationWiring(deps: DomainAutomationDeps) {
     deps.execute,
     deps.tokenLimits,
   )
-  const syncLaunchAgentForWrite = (request: AutomationWriteRequest, outcome: ReturnType<typeof automationWiring.providers.automationWrite>): void => {
+  const writeWithLaunchAgentSync = async (request: AutomationWriteRequest): Promise<AutomationWriteOutcome> => {
     const hostCfg = deps.launchAgentHost
-    if (hostCfg === undefined || !hostCfg.enabled) return
+    if (hostCfg === undefined || !hostCfg.enabled || request.operation === 'run-now') {
+      return automationWiring.providers.automationWrite(request)
+    }
+    const beforeLedger = automationWiring.store.read()
+    const outcome = automationWiring.providers.automationWrite(request)
     const runLaunchctl = hostCfg.runLaunchctl ?? runSystemLaunchctl
+
     if (outcome.state === 'deleted') {
-      void uninstallLaunchAgent({
+      const res = await uninstallLaunchAgent({
         homeDir: hostCfg.homeDir,
         definitionId: outcome.definitionId,
         userAuthorized: true,
         runLaunchctl,
-      }).catch(() => undefined)
-      return
+      }).catch(() => ({ ok: false as const, code: 'launch-agent-unlink-failed' }))
+      if (!res.ok) {
+        if (beforeLedger !== null) automationWiring.store.commit(beforeLedger)
+        return { state: 'refused', code: 'launch-agent-sync-failed' }
+      }
+      return outcome
     }
+
     if (outcome.state === 'saved') {
       const def = outcome.definition
       if (def.enabled && def.wakeWhenClosed === true && def.schedule.kind !== 'manual') {
-        void installLaunchAgent({
+        const res = await installLaunchAgent({
           homeDir: hostCfg.homeDir,
           definitionId: def.definitionId,
           executablePath: hostCfg.executablePath,
           schedule: def.schedule,
           userAuthorized: true,
           runLaunchctl,
-        }).catch(() => undefined)
+        }).catch(() => ({ ok: false as const, code: 'launch-agent-launchctl-failed' }))
+        if (!res.ok) {
+          if (beforeLedger !== null) automationWiring.store.commit(beforeLedger)
+          return {
+            state: 'refused',
+            code: res.code === 'launch-agent-schedule-unsupported'
+              ? 'launch-agent-schedule-unsupported'
+              : 'launch-agent-sync-failed',
+          }
+        }
       } else {
-        void uninstallLaunchAgent({
+        const res = await uninstallLaunchAgent({
           homeDir: hostCfg.homeDir,
           definitionId: def.definitionId,
           userAuthorized: true,
           runLaunchctl,
-        }).catch(() => undefined)
+        }).catch(() => ({ ok: false as const, code: 'launch-agent-unlink-failed' }))
+        if (!res.ok) {
+          if (beforeLedger !== null) automationWiring.store.commit(beforeLedger)
+          return { state: 'refused', code: 'launch-agent-sync-failed' }
+        }
       }
     }
+    return outcome
   }
   const dispatchWakeArgv = (argv: readonly string[]): boolean => {
     const wakeId = parseAutomationWakeArgv(argv)
@@ -311,14 +335,17 @@ export function createDomainAutomationWiring(deps: DomainAutomationDeps) {
     const outcome = automationWiring.providers.automationWrite({ operation: 'run-now', definitionId: wakeId })
     return outcome.state === 'ran'
   }
+  type AutomationWriteReturn = TDeps['launchAgentHost'] extends { readonly enabled: boolean }
+    ? Promise<AutomationWriteOutcome>
+    : AutomationWriteOutcome
   return {
     providers: {
       ...automationWiring.providers,
-      automationWrite: (request: AutomationWriteRequest) => {
-        const outcome = automationWiring.providers.automationWrite(request)
-        syncLaunchAgentForWrite(request, outcome)
-        return outcome
-      },
+      automationWrite: ((request: AutomationWriteRequest): Promise<AutomationWriteOutcome> | AutomationWriteOutcome => (
+        deps.launchAgentHost === undefined
+          ? automationWiring.providers.automationWrite(request)
+          : writeWithLaunchAgentSync(request)
+      )) as (request: AutomationWriteRequest) => AutomationWriteReturn,
       domain: (): DomainStatus => {
         const tickets = domainEngine.list()
         return tickets === null

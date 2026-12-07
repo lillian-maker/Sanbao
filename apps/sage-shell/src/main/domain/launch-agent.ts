@@ -6,10 +6,11 @@
  * atomically inside `homeDir/Library/LaunchAgents`.
  */
 import { execFile } from 'node:child_process'
-import { lstatSync, mkdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 import type { AutomationSchedule } from '../../appservice/contracts.js'
+import { expandCronCalendarIntervals, type LaunchdCalendarEntry } from '../../base/automation-schedule.js'
 import { parseCronExpression } from './automation-cron.js'
 
 const SAFE_ID_RE = /^[A-Za-z0-9_-]{1,80}$/u
@@ -34,13 +35,7 @@ export function launchAgentPlistPath(homeDir: string, definitionId: string): str
   return join(homeDir, 'Library', 'LaunchAgents', `${label}.plist`)
 }
 
-function calendarDictXml(entry: {
-  readonly Minute?: number
-  readonly Hour?: number
-  readonly Day?: number
-  readonly Month?: number
-  readonly Weekday?: number
-}): string {
+function calendarDictXml(entry: LaunchdCalendarEntry): string {
   const rows: string[] = []
   for (const [k, v] of Object.entries(entry)) {
     if (v !== undefined) rows.push(`    <key>${k}</key>\n    <integer>${String(v)}</integer>`)
@@ -74,15 +69,11 @@ export function buildLaunchAgentPlistXml(input: {
   } else {
     const cron = parseCronExpression(input.schedule.expression)
     if (cron === null) return null
-    const single = (set: ReadonlySet<number>, wildcard: boolean): number | undefined =>
-      wildcard || set.size !== 1 ? undefined : [...set][0]
-    const entry: { Minute?: number; Hour?: number; Day?: number; Month?: number; Weekday?: number } = {}
-    const m = single(cron.minute.values, cron.minute.isWildcard); if (m !== undefined) entry.Minute = m
-    const h = single(cron.hour.values, cron.hour.isWildcard); if (h !== undefined) entry.Hour = h
-    const d = single(cron.dayOfMonth.values, cron.dayOfMonth.isWildcard); if (d !== undefined) entry.Day = d
-    const mo = single(cron.month.values, cron.month.isWildcard); if (mo !== undefined) entry.Month = mo
-    const dw = single(cron.dayOfWeek.values, cron.dayOfWeek.isWildcard); if (dw !== undefined) entry.Weekday = dw
-    triggerXml = `  <key>StartCalendarInterval</key>\n${calendarDictXml(entry)}`
+    const intervals = expandCronCalendarIntervals(cron)
+    if (intervals === null) return null
+    triggerXml = intervals.length === 1
+      ? `  <key>StartCalendarInterval</key>\n${calendarDictXml(intervals[0]!)}`
+      : `  <key>StartCalendarInterval</key>\n  <array>\n${intervals.map((e) => calendarDictXml(e)).join('\n')}\n  </array>`
   }
 
   return [
@@ -128,19 +119,39 @@ export async function installLaunchAgent(input: {
 
   const dir = dirname(targetPath)
   mkdirSync(dir, { recursive: true, mode: 0o755 })
+  let previousXml: string | null = null
   try {
-    if (lstatSync(targetPath).isSymbolicLink()) {
+    const existingStat = lstatSync(targetPath)
+    if (existingStat.isSymbolicLink()) {
       return { ok: false, code: 'launch-agent-symlink-refused' }
+    }
+    if (existingStat.isFile()) {
+      previousXml = readFileSync(targetPath, 'utf8')
     }
   } catch {
     // Absent target is expected on first install.
+  }
+  if (previousXml !== null && input.runLaunchctl !== undefined) {
+    // Unload existing in-memory launchd job before replacing the plist so edited schedules reload.
+    await input.runLaunchctl(['unload', targetPath]).catch(() => false)
   }
   const tmpPath = `${targetPath}.tmp-${String(process.pid)}`
   writeFileSync(tmpPath, xml, { encoding: 'utf8', mode: 0o644 })
   renameSync(tmpPath, targetPath)
   if (input.runLaunchctl !== undefined) {
-    const loaded = await input.runLaunchctl(['load', '-w', targetPath])
-    if (!loaded) return { ok: false, code: 'launch-agent-launchctl-failed' }
+    const loaded = await input.runLaunchctl(['load', '-w', targetPath]).catch(() => false)
+    if (!loaded) {
+      if (previousXml !== null) {
+        try {
+          writeFileSync(tmpPath, previousXml, { encoding: 'utf8', mode: 0o644 })
+          renameSync(tmpPath, targetPath)
+          await input.runLaunchctl(['load', '-w', targetPath]).catch(() => false)
+        } catch { /* best-effort rollback */ }
+      } else {
+        try { unlinkSync(targetPath) } catch { /* best-effort cleanup */ }
+      }
+      return { ok: false, code: 'launch-agent-launchctl-failed' }
+    }
   }
   return { ok: true, path: targetPath, label }
 }

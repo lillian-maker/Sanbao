@@ -23,6 +23,7 @@ import type {
 
 import { createDeviceSealer, readSealedDocument } from '../matter/draft-store.js'
 import { isRecord, parseArrayStrict } from '../../base/record.js'
+import { isWakeWhenClosedScheduleSupported } from '../../base/automation-schedule.js'
 import { isMgtAdvisoryRef, MGT_ADVISORY_FORBIDDEN_CODE } from '../../product/experts/mgt-advisory.js'
 import { TOKEN_LIMIT_EXCEEDED_CODE } from '../observability/token-limit-store.js'
 import { computeNextScheduleRunAt, isValidAutomationSchedule } from './automation-cron.js'
@@ -213,6 +214,9 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
     }
     if (incoming.wakeWhenClosed !== undefined && typeof incoming.wakeWhenClosed !== 'boolean') {
       return { state: 'refused', code: 'automation-invalid' }
+    }
+    if (incoming.wakeWhenClosed === true && !isWakeWhenClosedScheduleSupported(incoming.schedule)) {
+      return { state: 'refused', code: 'launch-agent-schedule-unsupported' }
     }
     if (incoming.playbookRef !== null && (typeof incoming.playbookRef !== 'string' || incoming.playbookRef === '' || incoming.playbookRef.length > 256)) {
       return { state: 'refused', code: 'automation-invalid' }

@@ -404,6 +404,7 @@ export function createAutomationWiring(
     }
   }
   return {
+    store,
     providers: {
       automation: () => store.snapshot(scheduler.state()),
       automationWrite: (request: AutomationWriteRequest) => {

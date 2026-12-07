@@ -57,7 +57,7 @@ export interface LocalSystemRunnerOptions {
   readonly acceptanceDecide?: (request: AcceptanceDecisionRequest) => AcceptanceDecideOutcome
   readonly notificationWrite?: (request: NotificationWriteRequest) => NotificationWriteOutcome
   readonly approvalGrantRevoke?: (request: ApprovalGrantRevokeRequest) => ApprovalGrantRevokeOutcome
-  readonly automationWrite?: (request: AutomationWriteRequest) => AutomationWriteOutcome
+  readonly automationWrite?: (request: AutomationWriteRequest) => Promise<AutomationWriteOutcome> | AutomationWriteOutcome
   /** T9: the domain Ticket decide port; async because confirm runs the Assignment dispatch. */
   readonly domainDecide?: (request: DomainTicketWriteRequest) => Promise<DomainTicketWriteOutcome>
   readonly diagnosticsExport?: () => DiagnosticBundle | undefined
@@ -331,8 +331,9 @@ export function createAutomationWriteRunner(options: LocalSystemRunnerOptions): 
         ...createLocalSystemBasePorts(options),
         write: async () => {
           const written = options.automationWrite?.(request)
-          if (written === undefined) return { state: 'unavailable' as const }
-          return { state: 'allowed' as const, value: written }
+          const resolved = await written
+          if (resolved === undefined) return { state: 'unavailable' as const }
+          return { state: 'allowed' as const, value: resolved }
         },
       },
     })
@@ -429,7 +430,14 @@ function isAutomationWriteOutcome(value: unknown): value is AutomationWriteOutco
   }
   if (record.state === 'refused') {
     return hasExactKeys(record, ['code', 'state'])
-      && (record.code === 'automation-not-found' || record.code === 'automation-no-playbook' || record.code === 'automation-invalid' || record.code === 'mgt-advisory-only-unattended-forbidden')
+      && (
+        record.code === 'automation-not-found'
+        || record.code === 'automation-no-playbook'
+        || record.code === 'automation-invalid'
+        || record.code === 'mgt-advisory-only-unattended-forbidden'
+        || record.code === 'launch-agent-schedule-unsupported'
+        || record.code === 'launch-agent-sync-failed'
+      )
   }
   if (record.state === 'saved') {
     return hasExactKeys(record, ['definition', 'state']) && isAutomationDefinition(record.definition)

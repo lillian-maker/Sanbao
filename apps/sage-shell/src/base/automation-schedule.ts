@@ -139,3 +139,75 @@ export function isValidAutomationSchedule(value: unknown): value is AutomationSc
   }
   return false
 }
+
+export const MAX_LAUNCHD_CALENDAR_INTERVALS = 512
+
+export interface LaunchdCalendarEntry {
+  readonly Minute?: number
+  readonly Hour?: number
+  readonly Day?: number
+  readonly Month?: number
+  readonly Weekday?: number
+}
+
+/**
+ * Expands a parsed 5-field Cron expression into exact macOS `launchd` `StartCalendarInterval`
+ * dictionary entries (respecting POSIX OR-semantics when both day-of-month and day-of-week are
+ * non-wildcards). Returns `null` when the Cartesian expansion exceeds `maxEntries`.
+ */
+export function expandCronCalendarIntervals(
+  cron: ParsedCronExpression,
+  maxEntries: number = MAX_LAUNCHD_CALENDAR_INTERVALS,
+): readonly LaunchdCalendarEntry[] | null {
+  const minutes: readonly (number | undefined)[] = cron.minute.isWildcard || cron.minute.values.size === 60
+    ? [undefined]
+    : [...cron.minute.values]
+  const hours: readonly (number | undefined)[] = cron.hour.isWildcard || cron.hour.values.size === 24
+    ? [undefined]
+    : [...cron.hour.values]
+  const months: readonly (number | undefined)[] = cron.month.isWildcard || cron.month.values.size === 12
+    ? [undefined]
+    : [...cron.month.values]
+
+  let daySpecs: readonly { readonly Day?: number; readonly Weekday?: number }[]
+  if (cron.dayOfMonth.isWildcard && cron.dayOfWeek.isWildcard) {
+    daySpecs = [{}]
+  } else if (cron.dayOfMonth.isWildcard) {
+    daySpecs = [...cron.dayOfWeek.values].map((w) => ({ Weekday: w }))
+  } else if (cron.dayOfWeek.isWildcard) {
+    daySpecs = [...cron.dayOfMonth.values].map((d) => ({ Day: d }))
+  } else {
+    daySpecs = [
+      ...[...cron.dayOfMonth.values].map((d) => ({ Day: d })),
+      ...[...cron.dayOfWeek.values].map((w) => ({ Weekday: w })),
+    ]
+  }
+
+  const total = minutes.length * hours.length * months.length * daySpecs.length
+  if (total < 1 || total > maxEntries) return null
+
+  const entries: LaunchdCalendarEntry[] = []
+  for (const mo of months) {
+    for (const daySpec of daySpecs) {
+      for (const h of hours) {
+        for (const m of minutes) {
+          entries.push({
+            ...(mo === undefined ? {} : { Month: mo }),
+            ...(daySpec.Day === undefined ? {} : { Day: daySpec.Day }),
+            ...(daySpec.Weekday === undefined ? {} : { Weekday: daySpec.Weekday }),
+            ...(h === undefined ? {} : { Hour: h }),
+            ...(m === undefined ? {} : { Minute: m }),
+          })
+        }
+      }
+    }
+  }
+  return entries
+}
+
+export function isWakeWhenClosedScheduleSupported(schedule: AutomationScheduleShape): boolean {
+  if (schedule.kind === 'manual') return false
+  if (schedule.kind !== 'cron') return true
+  const parsed = parseCronExpression(schedule.expression)
+  return parsed !== null && expandCronCalendarIntervals(parsed) !== null
+}

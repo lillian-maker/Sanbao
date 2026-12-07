@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 
 import type { AutomationMisfirePolicy, AutomationSchedule } from '../../../../appservice/contracts.js'
-import { isValidClockTime, parseCronExpression } from '../../../../base/automation-schedule.js'
+import { isValidClockTime, isWakeWhenClosedScheduleSupported, parseCronExpression } from '../../../../base/automation-schedule.js'
 import { writeDesktopAutomation, type DesktopAutomationDefinition } from '../lifecycle-actions.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { explainRefusal } from '../ui/reason-copy.js'
@@ -13,6 +13,7 @@ const INTERVAL_MINUTES_ERROR = '间隔分钟数需填写 1 到 10080 的整数�
 const DAILY_TIME_ERROR = '每日执行时间须符合 HH:MM（00:00–23:59）。'
 const WEEKLY_SCHEDULE_ERROR = '请至少选择一天并填写合法的 HH:MM 执行时间。'
 const CRON_EXPR_ERROR = 'Cron 表达式须包含 5 段有效字段（分 时 日 月 周）。'
+const CRON_WAKE_LIMIT_ERROR = '当前 Cron 展开超过系统后台唤醒上限（512 个时间点），请改用「按间隔」或精简 Cron 表达式。'
 
 const WEEKDAY_OPTIONS = [
   { day: 1, label: '一' },
@@ -120,7 +121,11 @@ export function AutomationForm({ onClose, playbooks, initialName, editingDefinit
       : scheduleKind === 'weekly'
         ? (weekdays.length === 0 || !isValidClockTime(timeOfDay) ? WEEKLY_SCHEDULE_ERROR : null)
         : scheduleKind === 'cron'
-          ? (parseCronExpression(cronExpression) === null ? CRON_EXPR_ERROR : null)
+          ? (parseCronExpression(cronExpression) === null
+              ? CRON_EXPR_ERROR
+              : (wakeWhenClosed && !isWakeWhenClosedScheduleSupported({ kind: 'cron', expression: cronExpression })
+                  ? CRON_WAKE_LIMIT_ERROR
+                  : null))
           : null
   const scheduleValid = scheduleError === null
   const intervalInvalid = scheduleKind === 'minutes' && !scheduleValid

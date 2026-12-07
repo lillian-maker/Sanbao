@@ -23,7 +23,7 @@ import {
 import { mutateInboxChannels, readInboxChannels } from '../src/main/inbox/inbox-channel-store.js'
 import { mutateInboxMessages, readInboxMessages } from '../src/main/inbox/inbox-message-store.js'
 import { createDomainAutomationWiring } from '../src/main/main-domain-wiring.js'
-import { launchAgentPlistPath, parseAutomationWakeArgv } from '../src/main/domain/launch-agent.js'
+import { buildLaunchAgentPlistXml, launchAgentPlistPath, parseAutomationWakeArgv } from '../src/main/domain/launch-agent.js'
 import { resolveSagePaths } from '../src/profile/paths.js'
 import { FEATURE_GATES, isFeatureWired } from '../src/product/feature-gate.js'
 
@@ -125,6 +125,7 @@ describe('Gate 0 · Closure 2: Feishu pbbp2 binary Protobuf frame, Gzip, fragmen
     const listeners = new Map<string, Array<(ev?: unknown) => void>>()
     const sentPayloads: Array<string | Uint8Array> = []
     const fakeSocket: FeishuWsClientLike = {
+      binaryType: 'blob',
       addEventListener: (type, fn) => {
         const list = listeners.get(type) ?? []
         list.push(fn as (ev?: unknown) => void)
@@ -217,8 +218,10 @@ describe('Gate 0 · Closure 2: Feishu pbbp2 binary Protobuf frame, Gzip, fragmen
       payload: compressed.subarray(mid),
     })
 
-    for (const fn of listeners.get('message') ?? []) fn({ data: part0 })
-    for (const fn of listeners.get('message') ?? []) fn({ data: part1 })
+    expect(fakeSocket.binaryType).toBe('arraybuffer')
+    for (const fn of listeners.get('message') ?? []) fn({ data: part0.buffer.slice(part0.byteOffset, part0.byteOffset + part0.byteLength) })
+    for (const fn of listeners.get('message') ?? []) fn({ data: new Blob([part1]) })
+    await new Promise((r) => setTimeout(r, 20))
     mgr.stop()
 
     const stored = readInboxMessages(root)
@@ -236,6 +239,98 @@ describe('Gate 0 · Closure 2: Feishu pbbp2 binary Protobuf frame, Gzip, fragmen
       expect(Buffer.from(parsedAck?.payload ?? []).toString('utf8')).toBe('{"code":200}')
     }
   })
+
+  it('configures default globalThis.WebSocket with binaryType=arraybuffer and ingests Blob frames', async () => {
+    const root = tempRoot('sage-gate0-feishu-default-ws-')
+    const created = mutateInboxChannels(root, {
+      kind: 'channel-create',
+      type: 'feishu',
+      source: 'platform',
+      name: '飞书默认WS二进制通道',
+      credentialsRef: 'FEISHU_PB_CRED_2',
+      wakePolicy: { mode: 'websocket', intervalSec: 60 },
+      deliveryMode: 'realtime',
+    })
+    expect(created.state).toBe('saved')
+
+    const instances: Array<{
+      url: string
+      binaryType: string
+      listeners: Map<string, Array<(ev?: unknown) => void>>
+      sent: Array<string | Uint8Array>
+    }> = []
+    const origWs = globalThis.WebSocket
+    class StubWhatwgWebSocket {
+      readonly url: string
+      binaryType = 'blob'
+      readonly listeners = new Map<string, Array<(ev?: unknown) => void>>()
+      readonly sent: Array<string | Uint8Array> = []
+      constructor(url: string) {
+        this.url = url
+        instances.push(this)
+      }
+      addEventListener(type: string, fn: (ev?: unknown) => void): void {
+        const list = this.listeners.get(type) ?? []
+        list.push(fn)
+        this.listeners.set(type, list)
+      }
+      send(data: string | Uint8Array): void {
+        this.sent.push(data)
+      }
+      close(): void {}
+    }
+    ;(globalThis as { WebSocket: unknown }).WebSocket = StubWhatwgWebSocket
+    cleanups.push(() => { (globalThis as { WebSocket: unknown }).WebSocket = origWs })
+
+    const arrived: string[] = []
+    const mgr = createFeishuWsManager({
+      channels: () => readInboxChannels(root),
+      resolveCredential: async () => ({
+        state: 'resolved',
+        value: JSON.stringify({ appId: 'cli_def', appSecret: 'sec_def' }),
+        source: 'file',
+      }),
+      recordPoll: () => {},
+      recordMessage: (_ch, msg) => {
+        arrived.push(msg.text)
+        return true
+      },
+      fetchImpl: async () => ({
+        ok: true,
+        json: async () => ({
+          code: 0,
+          data: { URL: 'wss://msg-frontier.feishu.cn/ws/v2?service_id=9911', ClientConfig: { PingInterval: 60 } },
+        }),
+      }),
+    })
+    mgr.start()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(instances).toHaveLength(1)
+    const ws = instances[0]!
+    expect(ws.binaryType).toBe('arraybuffer')
+
+    const frame = encodeFeishuPbFrame({
+      seqId: 501n,
+      logId: 7001n,
+      service: 9911,
+      method: FEISHU_PB_METHOD_DATA,
+      headers: [{ key: 'type', value: 'event' }],
+      payload: Buffer.from(JSON.stringify({
+        header: { event_id: 'evt_blob_1', event_type: 'im.message.receive_v1' },
+        event: {
+          sender: { sender_id: { open_id: 'ou_carol' } },
+          message: { message_id: 'om_blob_1', message_type: 'text', content: JSON.stringify({ text: 'Blob帧直接送达' }) },
+        },
+      }), 'utf8'),
+    })
+    for (const fn of ws.listeners.get('message') ?? []) fn({ data: new Blob([frame]) })
+    await new Promise((r) => setTimeout(r, 20))
+    mgr.stop()
+
+    expect(arrived).toEqual(['Blob帧直接送达'])
+    expect(ws.sent).toHaveLength(1)
+    expect(decodeFeishuPbFrame(ws.sent[0] as Uint8Array)?.seqId).toBe(501n)
+  })
 })
 
 describe('Gate 0 · Closure 3: LaunchAgent install/uninstall & --automation-wake dispatch', () => {
@@ -250,6 +345,7 @@ describe('Gate 0 · Closure 3: LaunchAgent install/uninstall & --automation-wake
     const launchctlCalls: string[][] = []
     const executedPlaybooks: string[] = []
 
+    let failNextLoad = false
     const wiring = createDomainAutomationWiring({
       paths,
       notify: () => {},
@@ -265,13 +361,46 @@ describe('Gate 0 · Closure 3: LaunchAgent install/uninstall & --automation-wake
         executablePath: '/Applications/Sage.app/Contents/MacOS/Sage',
         runLaunchctl: async (args) => {
           launchctlCalls.push([...args])
+          if (args[0] === 'load' && failNextLoad) return false
           return true
         },
       },
     })
     cleanups.push(() => wiring.stop())
 
-    const saved = wiring.providers.automationWrite({
+    // PMQA-02: multi-value step/range cron expands into exact StartCalendarInterval array entries.
+    const stepCronXml = buildLaunchAgentPlistXml({
+      definitionId: 'automation-step5',
+      executablePath: '/Applications/Sage.app/Contents/MacOS/Sage',
+      schedule: { kind: 'cron', expression: '*/5 * * * *' },
+    })
+    expect(stepCronXml).not.toBeNull()
+    expect(stepCronXml!.match(/<key>Minute<\/key>/gu)).toHaveLength(12)
+    expect(stepCronXml).toContain('<array>')
+
+    const weekdayCronXml = buildLaunchAgentPlistXml({
+      definitionId: 'automation-wkday',
+      executablePath: '/Applications/Sage.app/Contents/MacOS/Sage',
+      schedule: { kind: 'cron', expression: '0 9 * * 1-5' },
+    })
+    expect(weekdayCronXml).not.toBeNull()
+    expect(weekdayCronXml!.match(/<key>Weekday<\/key>/gu)).toHaveLength(5)
+    expect(weekdayCronXml!.match(/<key>Hour<\/key>\s*<integer>9<\/integer>/gu)).toHaveLength(5)
+
+    // Over-dense cron (>512 combinations) is refused cleanly rather than emitting a wildcard every-minute dict.
+    const denseRefused = await wiring.providers.automationWrite({
+      operation: 'save',
+      definition: {
+        name: '过密Cron拒绝测试',
+        schedule: { kind: 'cron', expression: '0-29 0-22 * * *' },
+        playbookRef: 'pb-acos-1',
+        enabled: true,
+        wakeWhenClosed: true,
+      },
+    })
+    expect(denseRefused).toEqual({ state: 'refused', code: 'launch-agent-schedule-unsupported' })
+
+    const saved = await wiring.providers.automationWrite({
       operation: 'save',
       definition: {
         name: '早间 ACOS 唤醒巡检',
@@ -283,19 +412,59 @@ describe('Gate 0 · Closure 3: LaunchAgent install/uninstall & --automation-wake
     })
     expect(saved.state).toBe('saved')
     const defId = (saved as { definition: { definitionId: string } }).definition.definitionId
-    await new Promise((r) => setTimeout(r, 20))
 
     const plistFile = launchAgentPlistPath(home, defId)!
     expect(existsSync(plistFile)).toBe(true)
     expect(readFileSync(plistFile, 'utf8')).toContain('--automation-wake')
+    expect(readFileSync(plistFile, 'utf8')).toContain('<integer>8</integer>')
     expect(launchctlCalls.some((c) => c[0] === 'load')).toBe(true)
+
+    // PMQA-03: editing an active wakeWhenClosed schedule unloads old job before loading new plist.
+    launchctlCalls.length = 0
+    const updated = await wiring.providers.automationWrite({
+      operation: 'save',
+      definition: {
+        definitionId: defId,
+        name: '早间 ACOS 唤醒巡检',
+        schedule: { kind: 'daily', time: '09:45' },
+        playbookRef: 'pb-acos-1',
+        enabled: true,
+        wakeWhenClosed: true,
+      },
+    })
+    expect(updated.state).toBe('saved')
+    expect(launchctlCalls.map((c) => c[0])).toEqual(['unload', 'load'])
+    expect(readFileSync(plistFile, 'utf8')).toContain('<integer>9</integer>')
+    expect(readFileSync(plistFile, 'utf8')).toContain('<integer>45</integer>')
+
+    // PMQA-03: launchctl load failure surfaces refusal and rolls back both store definition and plist.
+    failNextLoad = true
+    const failedEdit = await wiring.providers.automationWrite({
+      operation: 'save',
+      definition: {
+        definitionId: defId,
+        name: '早间 ACOS 唤醒巡检',
+        schedule: { kind: 'daily', time: '11:15' },
+        playbookRef: 'pb-acos-1',
+        enabled: true,
+        wakeWhenClosed: true,
+      },
+    })
+    failNextLoad = false
+    expect(failedEdit).toEqual({ state: 'refused', code: 'launch-agent-sync-failed' })
+    expect(readFileSync(plistFile, 'utf8')).toContain('<integer>9</integer>')
+    const snapAfterRollback = wiring.providers.automation()
+    if (snapAfterRollback.state === 'read') {
+      const storedDef = snapAfterRollback.definitions.find((d) => d.definitionId === defId)
+      expect(storedDef?.schedule).toEqual({ kind: 'daily', time: '09:45' })
+    }
 
     expect(wiring.dispatchWakeArgv(['Sage', '--automation-wake', defId])).toBe(true)
     await new Promise((r) => setTimeout(r, 20))
     expect(executedPlaybooks).toEqual(['pb-acos-1'])
 
-    wiring.providers.automationWrite({ operation: 'disable', definitionId: defId })
-    await new Promise((r) => setTimeout(r, 20))
+    const disabled = await wiring.providers.automationWrite({ operation: 'disable', definitionId: defId })
+    expect(disabled.state).toBe('saved')
     expect(existsSync(plistFile)).toBe(false)
     expect(launchctlCalls.some((c) => c[0] === 'unload')).toBe(true)
   })

@@ -72,6 +72,8 @@ const REASON_FAMILIES: readonly { readonly match: RegExp, readonly cause: string
   { match: /not-found|absent|missing|no-such|unreadable|unknown-(?:matter|workspace|item|ref)/u, cause: '找不到对应内容，可能已经删掉' },
   { match: /already|busy|running|in-progress|locked/u, cause: '上一项操作还在执行，请稍后再试' },
   { match: /token-limit-exceeded/u, cause: '已达到本机 token 上限，本次后台执行已停止' },
+  { match: /launch-agent-schedule-unsupported/u, cause: '当前 Cron 调度展开超过系统后台唤醒上限（512 个时间点），请改用「按间隔」或精简表达式' },
+  { match: /launch-agent-sync-failed/u, cause: '系统后台唤醒（LaunchAgent）同步未成功，请检查 ~/Library/LaunchAgents 权限后重试' },
   { match: /source-unsupported-binary/u, cause: '暂不支持该二进制文件格式，请导入 PDF、DOCX、XLSX 或 UTF-8 纯文本文档' },
   { match: /document-parse-failed/u, cause: '文档内容解析失败，请确认文件未损坏且未加密后重试' },
   { match: /limit|exceed|quota|too-many/u, cause: '已经达到数量上限，请精简后再试' },

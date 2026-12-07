@@ -1583,7 +1583,16 @@ export type AutomationWriteOutcome =
   | { readonly state: 'saved'; readonly definition: AutomationDefinition }
   | { readonly state: 'ran'; readonly run: AutomationRun }
   | { readonly state: 'deleted'; readonly definitionId: string }
-  | { readonly state: 'refused'; readonly code: 'automation-not-found' | 'automation-no-playbook' | 'automation-invalid' | 'mgt-advisory-only-unattended-forbidden' }
+  | {
+    readonly state: 'refused'
+    readonly code:
+      | 'automation-not-found'
+      | 'automation-no-playbook'
+      | 'automation-invalid'
+      | 'mgt-advisory-only-unattended-forbidden'
+      | 'launch-agent-schedule-unsupported'
+      | 'launch-agent-sync-failed'
+  }
   | { readonly state: 'unavailable'; readonly reason: 'automation-store-unavailable' }
 
 /** T9 (Wave B / superagent domain): one Ticket as the Panel and the wire read it.

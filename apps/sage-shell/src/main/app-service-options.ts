@@ -230,7 +230,7 @@ export interface SageAppServiceOptions {
   readonly notificationWrite?: (request: NotificationWriteRequest) => NotificationWriteOutcome
   /** R11: the automation read half (the state slot) and the one write port. */
   readonly automation?: () => AutomationStatus
-  readonly automationWrite?: (request: AutomationWriteRequest) => AutomationWriteOutcome
+  readonly automationWrite?: (request: AutomationWriteRequest) => Promise<AutomationWriteOutcome> | AutomationWriteOutcome
   /** T9: the domain read half (tickets + armed Sources ride the state slot) and the
    *  decide write. Decide awaits dispatch, so the port is async end to end. */
   readonly domain?: () => DomainStatus

@@ -25,6 +25,7 @@ const MAX_NAME = 120
 const MAX_GUNZIP_BYTES = 1024 * 1024
 const MAX_FRAGMENT_BUCKETS = 64
 const MAX_FRAGMENT_PARTS = 64
+const MULTIPART_TTL_MS = 30_000
 
 export const FEISHU_PB_METHOD_CONTROL = 0
 export const FEISHU_PB_METHOD_DATA = 1
@@ -48,6 +49,7 @@ export interface FeishuPbFrame {
 
 export interface FeishuWsClientLike {
   readonly readyState?: number
+  binaryType?: string
   addEventListener(type: 'open', listener: () => void): void
   addEventListener(type: 'message', listener: (event: { readonly data: unknown }) => void): void
   addEventListener(type: 'close', listener: () => void): void
@@ -432,7 +434,14 @@ export interface FeishuWsManagerDeps {
 
 interface FragmentBucket {
   readonly total: number
+  readonly createdAtMs: number
   readonly parts: Map<number, Uint8Array>
+}
+
+function isBlobPayload(data: unknown): data is { readonly arrayBuffer: () => Promise<ArrayBuffer> } {
+  return typeof data === 'object'
+    && data !== null
+    && typeof (data as { arrayBuffer?: unknown }).arrayBuffer === 'function'
 }
 
 interface ActiveWsEntry {
@@ -489,8 +498,15 @@ export function createFeishuWsManager(deps: FeishuWsManagerDeps) {
       scheduleReconnect(channel, nextFail)
       return
     }
-    const createWs = deps.createWebSocket ?? ((u: string) => new globalThis.WebSocket(u) as unknown as FeishuWsClientLike)
+    const createWs = deps.createWebSocket ?? ((u: string) => {
+      const ws = new globalThis.WebSocket(u)
+      ws.binaryType = 'arraybuffer'
+      return ws as unknown as FeishuWsClientLike
+    })
     const socket = createWs(endpoint.url)
+    if ('binaryType' in socket) {
+      try { socket.binaryType = 'arraybuffer' } catch { /* custom mock socket */ }
+    }
     const fragments = new Map<string, FragmentBucket>()
     const entry: ActiveWsEntry = { channel, socket, pingTimer: null, reconnectTimer: null, closed: false }
     connections.set(channel.channelId, entry)
@@ -519,11 +535,10 @@ export function createFeishuWsManager(deps: FeishuWsManagerDeps) {
       }
     }
 
-    socket.addEventListener('message', (event) => {
+    const processMessageData = (payloadData: unknown, startedMs: number): void => {
       const cur = connections.get(channel.channelId)
       if (cur === undefined || cur.closed) return
-      const startedMs = Date.now()
-      const rawBytes = toBytes(event.data)
+      const rawBytes = toBytes(payloadData)
       if (rawBytes !== null) {
         const pbFrame = decodeFeishuPbFrame(rawBytes)
         if (pbFrame !== null) {
@@ -535,13 +550,16 @@ export function createFeishuWsManager(deps: FeishuWsManagerDeps) {
           let mergedPayload = pbFrame.payload ?? new Uint8Array(0)
 
           if (Number.isSafeInteger(sum) && sum > 1 && sum <= MAX_FRAGMENT_PARTS && msgKey !== '' && seq >= 0 && seq < sum) {
+            for (const [key, entryBucket] of fragments) {
+              if (startedMs - entryBucket.createdAtMs > MULTIPART_TTL_MS) fragments.delete(key)
+            }
             let bucket = fragments.get(msgKey)
             if (bucket === undefined || bucket.total !== sum) {
               if (fragments.size >= MAX_FRAGMENT_BUCKETS) {
                 const oldest = fragments.keys().next().value
                 if (oldest !== undefined) fragments.delete(oldest)
               }
-              bucket = { total: sum, parts: new Map() }
+              bucket = { total: sum, createdAtMs: startedMs, parts: new Map() }
               fragments.set(msgKey, bucket)
             }
             bucket.parts.set(seq, mergedPayload)
@@ -583,10 +601,23 @@ export function createFeishuWsManager(deps: FeishuWsManagerDeps) {
         }
       }
 
-      const decoded = parseFeishuWsEventFrame(event.data)
+      const decoded = parseFeishuWsEventFrame(payloadData)
       if (decoded !== null) {
         handleCompletePayload(cur, decoded)
       }
+    }
+
+    socket.addEventListener('message', (event) => {
+      const cur = connections.get(channel.channelId)
+      if (cur === undefined || cur.closed) return
+      const startedMs = Date.now()
+      if (isBlobPayload(event.data)) {
+        void event.data.arrayBuffer().then((buf) => {
+          processMessageData(buf, startedMs)
+        }).catch(() => undefined)
+        return
+      }
+      processMessageData(event.data, startedMs)
     })
 
     const onDisconnect = (code: string): void => {
