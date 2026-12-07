@@ -165,6 +165,9 @@ function Row({ item, selected, selectDisabled, onToggleSelect, onOpen, onRestore
 export function AllTasksPage({ list, admin, initialTab, collaborationSlot, navigate, onOpenMatter, onRestoreMatter, onRetry, onChanged }: AllTasksPageProps): ReactNode {
   const [tab, setTab] = useState<'tasks' | 'collaboration'>(initialTab ?? 'tasks')
   const [filter, setFilter] = useState<TaskFilter>('all')
+  const [workspaceFacet, setWorkspaceFacet] = useState<string>('__all__')
+  const [lifecycleFacet, setLifecycleFacet] = useState<'all' | 'active' | 'archived'>('all')
+  const [taskQuery, setTaskQuery] = useState('')
   useEffect(() => {
     if (initialTab !== undefined) setTab(initialTab)
   }, [initialTab])
@@ -175,7 +178,29 @@ export function AllTasksPage({ list, admin, initialTab, collaborationSlot, navig
   const [batchNote, setBatchNote] = useState('')
   const counts = list?.state === 'read' ? list.counts : null
   const roster = list?.state === 'read' ? list.items : []
-  const items = filter === 'all' ? roster : roster.filter(item => item.partition === filter)
+  const workspaceOptions = [...new Map(
+    roster
+      .filter((item) => item.workspaceRef !== null)
+      .map((item) => [item.workspaceRef as string, item.workspaceTitle ?? (item.workspaceRef as string)] as const),
+  ).entries()]
+  const needle = taskQuery.trim().toLowerCase()
+  const items = roster.filter((item) => {
+    if (filter !== 'all' && item.partition !== filter) return false
+    if (workspaceFacet === '__unassigned__' && item.workspaceRef !== null) return false
+    if (workspaceFacet !== '__all__' && workspaceFacet !== '__unassigned__' && item.workspaceRef !== workspaceFacet) return false
+    if (lifecycleFacet !== 'all' && item.lifecycle !== lifecycleFacet) return false
+    if (needle !== '' && !item.title.toLowerCase().includes(needle)) return false
+    return true
+  })
+  const hasActiveFacets = filter !== 'all' || workspaceFacet !== '__all__' || lifecycleFacet !== 'all' || needle !== ''
+  const clearAllFacets = () => {
+    setFilter('all')
+    setWorkspaceFacet('__all__')
+    setLifecycleFacet('all')
+    setTaskQuery('')
+    setSelected(new Set())
+    setPendingBatch(null)
+  }
 
   // Selection is keyed by matterRef and always pruned to refs still present in the roster, so a
   // batch can never act on a row the user can no longer see.
@@ -261,16 +286,34 @@ export function AllTasksPage({ list, admin, initialTab, collaborationSlot, navig
       : <>
         {counts === null
           ? null
-          : <div className="sg-toolbar">
-            <div className="page-tabs all-tasks-filters" role="tablist" aria-label="任务筛选" onKeyDown={handleTablistKeyDown}>
-              {FILTERS.map(option => <button key={option.key} type="button" role="tab" aria-selected={filter === option.key}
-                tabIndex={filter === option.key ? 0 : -1}
-                className={filter === option.key ? 'active' : ''}
-                onClick={() => { setFilter(option.key); setSelected(new Set()); setPendingBatch(null) }}>
-                {option.label}<span className="all-tasks-filter-count">{String(countOf(counts, option.key))}</span>
-              </button>)}
+          : <>
+            <div className="sg-toolbar">
+              <div className="page-tabs all-tasks-filters" role="tablist" aria-label="任务筛选" onKeyDown={handleTablistKeyDown}>
+                {FILTERS.map(option => <button key={option.key} type="button" role="tab" aria-selected={filter === option.key}
+                  tabIndex={filter === option.key ? 0 : -1}
+                  className={filter === option.key ? 'active' : ''}
+                  onClick={() => { setFilter(option.key); setSelected(new Set()); setPendingBatch(null) }}>
+                  {option.label}<span className="all-tasks-filter-count">{String(countOf(counts, option.key))}</span>
+                </button>)}
+              </div>
+              <input aria-label="搜索任务标题" placeholder="搜索任务标题…" value={taskQuery}
+                onChange={(event) => setTaskQuery(event.currentTarget.value)} />
             </div>
-          </div>}
+            <div className="sg-facet-row" role="group" aria-label="任务二级分面筛选">
+              <select aria-label="按工作区筛选" value={workspaceFacet} onChange={(event) => setWorkspaceFacet(event.currentTarget.value)}>
+                <option value="__all__">全部工作区</option>
+                {workspaceOptions.map(([wsId, wsLabel]) => <option key={wsId} value={wsId}>{wsLabel}</option>)}
+                {roster.some((item) => item.workspaceRef === null) ? <option value="__unassigned__">未关联工作区</option> : null}
+              </select>
+              {([['all', '全部状态'], ['active', '活跃'], ['archived', '已归档']] as const).map(([key, label]) => (
+                <button key={key} type="button" className="sg-facet-chip" aria-pressed={lifecycleFacet === key}
+                  onClick={() => setLifecycleFacet(key)}>{label}</button>
+              ))}
+              {hasActiveFacets
+                ? <button type="button" className="text-button" aria-label="清空任务筛选" onClick={clearAllFacets}>清空筛选</button>
+                : null}
+            </div>
+          </>}
         {effectiveSelected.length > 0 ? <div className="all-tasks-batchbar" role="toolbar" aria-label="批量任务操作">
           <span className="all-tasks-batch-count">已选 {String(effectiveSelected.length)} 项{effectiveSelected.length >= MAX_BATCH_TARGETS ? '（已达上限）' : ''}</span>
           <button type="button" className="text-button" aria-label="批量归档所选事项" disabled={!hasActiveSelected || batchBusy}

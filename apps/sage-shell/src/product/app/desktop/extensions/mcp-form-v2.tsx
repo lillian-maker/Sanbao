@@ -207,7 +207,7 @@ export function McpFormV2({
             ? rows.map((r, idx) => (idx === existingIndex ? { ...authRow, id: r.id } : r))
             : [...rows, authRow]
         })
-        setNotice(`已完成 OAuth 2.1（PKCE S256）授权并写入凭据库 ${outcome.credentialRef}（资源：${outcome.resource}）。`)
+        setNotice(`已完成浏览器安全授权并写入凭据库 ${outcome.credentialRef}（资源：${outcome.resource}）。`)
       } else if (outcome.kind === 'refused' || outcome.kind === 'unavailable') {
         setNoticeReason(outcome.code)
         setNotice(explainRefusal('OAuth 2.1 授权失败', outcome.code))
@@ -308,7 +308,7 @@ export function McpFormV2({
         <FormField label="连接方式">
           <select className="sg-select" value={transport}
             onChange={(e) => setTransport(e.target.value as 'stdio' | 'streamable-http')}>
-            <option value="stdio">本地命令 · STDIO</option>
+            <option value="stdio">本地程序接入（命令行）</option>
             <option value="streamable-http">远程流式 HTTP</option>
           </select>
         </FormField>
@@ -361,13 +361,13 @@ export function McpFormV2({
                 </div>
               </> : null}
             </div>
-            <FormField label="工作目录 · 绝对路径">
-              <input className="sg-field" value={cwd} placeholder="/path/to/project/src"
-                onChange={(e) => setCwd(e.target.value)} />
-            </FormField>
-            <details className="sg-mcp-advanced">
-              <summary>高级选项：额外可写目录 · 最多 4 项</summary>
-              <FormField label="每行一个绝对目录路径">
+            <details className="sg-mcp-advanced" open={editingServer !== undefined || cwd !== '' || writableRootsText !== ''}>
+              <summary>高级连接参数：工作目录与额外可写目录</summary>
+              <FormField label="工作目录 · 绝对路径">
+                <input className="sg-field" value={cwd} placeholder="/path/to/project/src"
+                  onChange={(e) => setCwd(e.target.value)} />
+              </FormField>
+              <FormField label="额外可写目录 · 最多 4 项（每行一个绝对路径）">
                 <textarea className="sg-field sg-field-multiline" value={writableRootsText}
                   placeholder="/path/to/project/staging"
                   onChange={(e) => setWritableRootsText(e.target.value)} />
@@ -380,38 +380,44 @@ export function McpFormV2({
                 onChange={(e) => setUrl(e.target.value)} />
             </FormField>
             <div className="sg-mcp-kv-row">
-              <input className="sg-field" aria-label="OAuth Client ID（可选）" value={oauthClientId}
-                placeholder="OAuth Client ID（留空时尝试动态注册）"
-                onChange={(e) => setOauthClientId(e.target.value)} />
-              <span className="sg-mcp-preset-desc">OAuth 2.1 · PKCE S256 · RFC 8707</span>
+              <span className="sg-mcp-preset-desc">支持浏览器安全登录授权</span>
               <Button variant="secondary" disabled={busy || url.trim() === ''}
                 onClick={() => { void handleOAuthAuthorize() }}>
                 OAuth 2.1 授权
               </Button>
             </div>
-            <div className="sg-mcp-kv-list">
-              <span className="sg-field-label">HTTP 请求头</span>
-              {headerRows.map((row) => (
-                <div key={row.id} className="sg-mcp-kv-row">
-                  <input className="sg-field" aria-label="请求头名称" value={row.name}
-                    onChange={(e) => setHeaderRows(headerRows.map((r) => (r.id === row.id ? { ...r, name: e.target.value } : r)))} />
-                  <input className="sg-field" aria-label="请求头取值"
-                    type={isSensitiveHeaderKey(row.name) ? 'password' : 'text'}
-                    value={row.value}
-                    placeholder={row.configured === true ? '已加密保存 · 留空保持不变' : '填写请求头取值'}
-                    onChange={(e) => setHeaderRows(headerRows.map((r) => (r.id === row.id ? { ...r, value: e.target.value } : r)))} />
-                  {row.configured === true && row.credentialRef != null
-                    ? <span className="sg-mcp-cred-badge">已写入凭据库 {row.credentialRef}</span>
-                    : <Button variant="ghost" onClick={() => setHeaderRows(headerRows.filter((r) => r.id !== row.id))}>移除</Button>}
+            <details className="sg-mcp-advanced" open={editingServer !== undefined || oauthClientId !== '' || headerRows.length > 0}>
+              <summary>高级连接参数：授权标识与自定义请求头</summary>
+              <FormField label="OAuth Client ID（可选）">
+                <input className="sg-field" aria-label="OAuth Client ID（可选）" value={oauthClientId}
+                  placeholder="留空时自动尝试动态注册"
+                  onChange={(e) => setOauthClientId(e.target.value)} />
+              </FormField>
+              <span className="sage-tech-inline" data-tech-detail="true">协议标准：OAuth 2.1 · PKCE S256 · RFC 8707</span>
+              <div className="sg-mcp-kv-list">
+                <span className="sg-field-label">HTTP 请求头</span>
+                {headerRows.map((row) => (
+                  <div key={row.id} className="sg-mcp-kv-row">
+                    <input className="sg-field" aria-label="请求头名称" value={row.name}
+                      onChange={(e) => setHeaderRows(headerRows.map((r) => (r.id === row.id ? { ...r, name: e.target.value } : r)))} />
+                    <input className="sg-field" aria-label="请求头取值"
+                      type={isSensitiveHeaderKey(row.name) ? 'password' : 'text'}
+                      value={row.value}
+                      placeholder={row.configured === true ? '已加密保存 · 留空保持不变' : '填写请求头取值'}
+                      onChange={(e) => setHeaderRows(headerRows.map((r) => (r.id === row.id ? { ...r, value: e.target.value } : r)))} />
+                    {row.configured === true && row.credentialRef != null
+                      ? <span className="sg-mcp-cred-badge">已写入凭据库 {row.credentialRef}</span>
+                      : <Button variant="ghost" onClick={() => setHeaderRows(headerRows.filter((r) => r.id !== row.id))}>移除</Button>}
+                  </div>
+                ))}
+                <div>
+                  <Button variant="secondary"
+                    onClick={() => setHeaderRows([...headerRows, { id: nextDraftRowId(), name: '', value: '' }])}>
+                    添加请求头
+                  </Button>
                 </div>
-              ))}
-              <div>
-                <Button variant="secondary"
-                  onClick={() => setHeaderRows([...headerRows, { id: nextDraftRowId(), name: '', value: '' }])}>
-                  添加请求头
-                </Button>
               </div>
-            </div>
+            </details>
           </>}
 
         <label className="sg-checkbox">

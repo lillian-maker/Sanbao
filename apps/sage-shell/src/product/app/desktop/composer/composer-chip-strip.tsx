@@ -36,6 +36,7 @@ export interface ComposerChipStripProps {
   readonly expertRoster?: DesktopExpertRoster
   readonly expertLocked?: boolean
   readonly onClearExpert?: () => void
+  readonly onForkWithSummary?: () => void
   readonly visibleAttachments: readonly DesktopAttachmentItem[]
   readonly attBusyId: string | null
   readonly matterRef?: string
@@ -64,7 +65,7 @@ export interface ComposerChipStripProps {
 export function ComposerChipStrip(props: ComposerChipStripProps): ReactNode {
   const {
     mode, closeMode, sessionPlanMode, skill, clearLocalSkill, plugin, clearLocalPlugin,
-    inputSelections, activeExpert, expertRoster, expertLocked = false, onClearExpert,
+    inputSelections, activeExpert, expertRoster, expertLocked = false, onClearExpert, onForkWithSummary,
     visibleAttachments, attBusyId, matterRef, workspaceRoot, onUploadAttachment, onCancelAttachment,
     pendingWorkspace, onClearWorkspacePick, sessionGoal, kbSelectedItems, onToggleKb,
     hasSession, draft, changeDraft, setNotice, onRefreshState, focusInput,
@@ -102,6 +103,7 @@ export function ComposerChipStrip(props: ComposerChipStripProps): ReactNode {
       {...(EXPERT_PRESET_BUNDLES[activeExpert.id] === undefined ? {} : { presetId: EXPERT_PRESET_BUNDLES[activeExpert.id]!.presetId })}
       runtimeState={expertRuntimeState(activeExpert.id, expertRoster)}
       locked={expertLocked}
+      {...(onForkWithSummary === undefined ? {} : { onForkWithSummary })}
       onRemove={() => { onClearExpert?.(); focusInput() }}
       onCreatePlan={() => {
         const wf = deriveExpertDeliverableWorkflow(activeExpert)

@@ -610,6 +610,15 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
                     if (hoverTimerRef.current !== null) { clearTimeout(hoverTimerRef.current); hoverTimerRef.current = null }
                     hoverLeaveRef.current = setTimeout(() => setHoveredWs((cur) => cur === group.key ? null : cur), 180)
                   }}>
+                  <button type="button" className="icon-button sidebar-tree-chevron"
+                    aria-label={expanded ? `收起工作区列表 ${group.label}` : `展开工作区列表 ${group.label}`}
+                    title={expanded ? '仅收起任务列表' : '仅展开任务列表'}
+                    aria-expanded={expanded}
+                    onClick={() => setExpandedGroups((current) => {
+                      const next = new Set(current)
+                      if (next.has(group.key)) next.delete(group.key); else next.add(group.key)
+                      return next
+                    })}><Icon name={expanded ? 'down' : 'right'} size={12} /></button>
                   {/* Figma 24: 单击工作区名 = 打开工作区页 + 展开/收起任务列表（再单击只切换展开）。
                       展开态复用 expandedGroups——它同时是「展开显示 · 另 n 个」的显隐开关。 */}
                   <button type="button" className="sidebar-tree-workspace" aria-label={`工作区 ${group.label}`} title={group.label}

@@ -128,6 +128,7 @@ export function SessionActionDock({
 }: SessionActionDockProps): ReactNode {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const [highRiskArmed, setHighRiskArmed] = useState(false)
   const [selectedScopeKeys, setSelectedScopeKeys] = useState<ReadonlySet<string>>(() => new Set())
   const [grantExpiryChoice, setGrantExpiryChoice] = useState<'default' | '24' | '168' | '720'>('default')
   const [clarificationPicked, setClarificationPicked] = useState<Readonly<Record<string, readonly string[]>>>({})
@@ -163,6 +164,7 @@ export function SessionActionDock({
       setGrantExpiryChoice('default')
       setNotice(null)
     }
+    setHighRiskArmed(false)
     if (typeof document === 'undefined') return
     const active = document.activeElement
     const insideConversation = active === null
@@ -360,19 +362,32 @@ export function SessionActionDock({
         <span>{techLines.join(' · ')}</span>
       </details>
       {notice !== null ? <p className="control-note" role="status">{notice}</p> : null}
+      {risk.riskLevel === 'high' && highRiskArmed
+        ? <p className="control-note sg-high-risk-confirm-note" role="status" data-high-risk-armed="true">高风险操作：请核对影响范围后再次点击「确认允许这一次」执行，或点击「不允许」取消。</p>
+        : null}
       {onAnswerApproval !== undefined || (card.withdrawable && onWithdrawApproval !== undefined)
-        ? <div className="control-actions">
+        ? <div className={risk.riskLevel === 'high' ? 'control-actions control-actions--high-risk' : 'control-actions'}
+          data-high-risk-guard={risk.riskLevel === 'high' ? 'true' : undefined}>
           {onAnswerApproval !== undefined
             ? <>
               <button type="button" className="primary-button" disabled={busy}
-                onClick={() => { void submitApproval('allowed-once') }}>允许这一次</button>
+                data-danger={risk.riskLevel === 'high' ? 'true' : undefined}
+                data-high-risk-armed={risk.riskLevel === 'high' && highRiskArmed ? 'true' : undefined}
+                onClick={() => {
+                  if (risk.riskLevel === 'high' && !highRiskArmed) {
+                    setHighRiskArmed(true)
+                    return
+                  }
+                  setHighRiskArmed(false)
+                  void submitApproval('allowed-once')
+                }}>{risk.riskLevel === 'high' && highRiskArmed ? '确认允许这一次' : '允许这一次'}</button>
               <button type="button" className="text-button" disabled={busy}
-                onClick={() => { void submitApproval('rejected') }}>不允许</button>
+                onClick={() => { setHighRiskArmed(false); void submitApproval('rejected') }}>不允许</button>
             </>
             : null}
           {card.withdrawable && onWithdrawApproval !== undefined
             ? <button type="button" className="text-button" aria-label={`撤回等待 ${card.toolName}`} disabled={busy}
-              onClick={() => { void withdrawApproval() }}>撤回等待</button>
+              onClick={() => { setHighRiskArmed(false); void withdrawApproval() }}>撤回等待</button>
             : null}
         </div>
         : null}

@@ -85,6 +85,7 @@ export function DeliverablesAssetLibrarySection({
   readonly onRestored?: (() => void) | undefined
 }): ReactNode {
   const [category, setCategory] = useState<DeliverableCategory>('全部')
+  const [preflightFacet, setPreflightFacet] = useState<'all' | 'passed' | 'review'>('all')
   const [query, setQuery] = useState('')
   const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null)
   const [scope, setScope] = useState<'current' | 'all'>('current')
@@ -139,9 +140,12 @@ export function DeliverablesAssetLibrarySection({
   const filtered: readonly ScopedArtifactCard[] = cards.filter((card) => {
     const cat = classifyDeliverableCategory(card.kind, card.name)
     if (category !== '全部' && cat !== category) return false
+    if (preflightFacet === 'passed' && card.preflight?.status !== 'passed') return false
+    if (preflightFacet === 'review' && card.preflight?.status !== 'warning' && card.preflight?.status !== 'failed') return false
     if (needle !== '' && !card.name.toLowerCase().includes(needle)) return false
     return true
   })
+  const hasActiveFacets = category !== '全部' || preflightFacet !== 'all' || needle !== ''
 
   return <section className="usage-card deliverables-library" aria-label="成果资产库">
     <div className="settings-observed-row">
@@ -164,6 +168,16 @@ export function DeliverablesAssetLibrarySection({
       </button>
       <input aria-label="搜索成果资产" placeholder="搜索成果文件名…" value={query}
         onChange={(e) => setQuery(e.currentTarget.value)} />
+    </div>
+    <div className="sg-facet-row" role="group" aria-label="成果预检筛选">
+      {([['all', '全部预检'], ['passed', '已通过'], ['review', '需复核']] as const).map(([key, label]) => (
+        <button key={key} type="button" className="sg-facet-chip" aria-pressed={preflightFacet === key}
+          onClick={() => setPreflightFacet(key)}>{label}</button>
+      ))}
+      {hasActiveFacets
+        ? <button type="button" className="text-button" aria-label="清空成果筛选"
+          onClick={() => { setCategory('全部'); setPreflightFacet('all'); setQuery('') }}>清空筛选</button>
+        : null}
     </div>
     {actionNote === null ? null : <p className="page-note" role="status">{actionNote}</p>}
     {filtered.length === 0

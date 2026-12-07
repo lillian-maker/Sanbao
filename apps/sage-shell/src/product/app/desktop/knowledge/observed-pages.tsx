@@ -64,6 +64,7 @@ function knowledgeBasesView(
   options: {
     readonly query: string
     readonly filter: string
+    readonly citationFacet: 'all' | 'enabled' | 'disabled'
     readonly workspaces: readonly KnowledgeWorkspaceOption[]
     /** R8: the whole card opens the base's own page; the card's action buttons do not. */
     readonly onOpenBase: (baseId: string) => void
@@ -87,10 +88,13 @@ function knowledgeBasesView(
   const workspaceFiltered = selectedWorkspaceId === null
     ? slot.bases
     : slot.bases.filter((base) => base.scope === 'user' || base.workspaceRefs.includes(selectedWorkspaceId))
+  const citationFiltered = options.citationFacet === 'all'
+    ? workspaceFiltered
+    : workspaceFiltered.filter((base) => options.citationFacet === 'disabled' ? base.citationEnabled === false : base.citationEnabled !== false)
   const needle = options.query.trim().toLowerCase()
   const visibleBases = needle === ''
-    ? workspaceFiltered
-    : workspaceFiltered.filter((base) => base.name.toLowerCase().includes(needle) || base.path.toLowerCase().includes(needle))
+    ? citationFiltered
+    : citationFiltered.filter((base) => base.name.toLowerCase().includes(needle) || base.path.toLowerCase().includes(needle))
   const wikiSection = <RepoWikiSection projects={slot.repoWiki.projects}
     {...(options.onKnowledgeChanged === undefined ? {} : { onGenerated: options.onKnowledgeChanged })} />
   if (visibleBases.length === 0) {
@@ -484,6 +488,7 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
   const [kbQuery, setKbQuery] = useState('')
   const [filterOpen, setFilterOpen] = useState(false)
   const [filter, setFilter] = useState<string>('全部工作区')
+  const [citationFacet, setCitationFacet] = useState<'all' | 'enabled' | 'disabled'>('all')
   const [creating, setCreating] = useState(false)
   const [creatingMcp, setCreatingMcp] = useState(false)
   const [cardTarget, setCardTarget] = useState<{ readonly baseId: string, readonly name: string } | null>(null)
@@ -581,6 +586,18 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
           onChange={(event) => setKbQuery(event.target.value)} />
       </div>
     </div>
+    {knowledgeView === '知识库' && openedBaseId === null
+      ? <div className="sg-facet-row" role="group" aria-label="知识库引用状态筛选">
+        {([['all', '全部引用状态'], ['enabled', '引用已开启'], ['disabled', '引用已关闭']] as const).map(([key, label]) => (
+          <button key={key} type="button" className="sg-facet-chip" aria-pressed={citationFacet === key}
+            onClick={() => setCitationFacet(key)}>{label}</button>
+        ))}
+        {filter !== '全部工作区' || citationFacet !== 'all' || kbQuery.trim() !== ''
+          ? <button type="button" className="text-button" aria-label="清空知识库筛选"
+            onClick={() => { setFilter('全部工作区'); setCitationFacet('all'); setKbQuery('') }}>清空筛选</button>
+          : null}
+      </div>
+      : null}
     {knowledgeView === '知识图谱'
       ? <TabPanel id="knowledge-view-panel" labelledBy="knowledge-view-tab-graph"><>
           {readoutKnowledge?.state === 'read' && readoutKnowledge.bases.some((b) => b.citationEnabled === false)
@@ -604,6 +621,7 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
         {knowledgeBasesView(readoutKnowledge, {
           query: kbQuery,
           filter,
+          citationFacet,
           workspaces,
           onOpenBase: openBase,
           onAppendDiskCard: (baseId, baseName) => setCardTarget({ baseId, name: baseName }),

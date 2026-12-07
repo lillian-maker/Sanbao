@@ -58,13 +58,14 @@ export function ComposerPluginChip({ plugin, onRemove }: {
   </span>
 }
 
-export function ComposerExpertChip({ expert, presetId, runtimeState, locked = false, onRemove, onCreatePlan }: {
+export function ComposerExpertChip({ expert, presetId, runtimeState, locked = false, onRemove, onCreatePlan, onForkWithSummary }: {
   readonly expert: { readonly id: string; readonly alias: string; readonly title: string }
   readonly presetId?: string
   readonly runtimeState?: ExpertRuntimeState
   readonly locked?: boolean
   readonly onRemove: () => void
   readonly onCreatePlan?: () => void
+  readonly onForkWithSummary?: () => void
 }): ReactNode {
   return <span className="composer-mode-chip" aria-label={`已选专家 ${expert.alias}`}
     title={locked ? '专家在任务开始时确定' : undefined}
@@ -75,6 +76,9 @@ export function ComposerExpertChip({ expert, presetId, runtimeState, locked = fa
     {runtimeState !== undefined && runtimeState !== 'runnable' ? <small className="composer-site-tag">{EXPERT_RUNTIME_LABEL[runtimeState]}</small> : null}
     {onCreatePlan !== undefined
       ? <button type="button" className="text-button" aria-label={`生成 ${expert.alias} 三步计划`} onClick={onCreatePlan}>+三步计划</button>
+      : null}
+    {locked && onForkWithSummary !== undefined
+      ? <button type="button" className="text-button" aria-label="带摘要派生新任务" onClick={onForkWithSummary}>带摘要新建</button>
       : null}
     {locked ? null : <button type="button" aria-label={`移除专家 ${expert.alias}`} onClick={onRemove}><Icon name="close" size={12} /></button>}
   </span>

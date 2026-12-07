@@ -23,30 +23,34 @@ source: human+ai
 | **UX-W1** | Stitch `DESIGN.md` 单源契约、`oklab`/a11y/排版工艺底座、审批坞/滚动/错误边界/搜索/焦点 P0 清零 | **done** | [ADR-0635](../adr/ADR-0635.md) (`3f302dd8a`) | `gate:full` 63/63 + Electron 实拍 |
 | **UX-W2** | 7 级 `--sage-fs-*` Dynamic Type（`accessibility` 族 + 冷启动直出）、200% 缩放页头与 `.shell-topline` 隔离 | **done** | [ADR-0636](../adr/ADR-0636.md) (`c915c4014`) | `gate:full` 63/63 + Electron `x-large`/200% 实拍 |
 | **UX-W2.5** | D5 原生 `linear()` 弹簧与 `@starting-style`、触控热区/44px/窄窗 `scroll-snap`、渐进渲染、`design:lint` 与 `approval-inflight` 统一 | **done** | [ADR-0637](../adr/ADR-0637.md) (`fc2bc8bc1`) | `design:lint` + `gate:full` 63/63 + Electron 实拍 |
-| **UX-W3** | 窗口几何与重载持久化、单调 `readSeq` 竞态守卫、发送挂起回显、离线只读快照、`settling-stale`、乐观开关与侧栏/页面 FSM | **done** | [ADR-0638](../adr/ADR-0638.md) | `design:lint` + `gate:full` 63/63 + 离线/重载/并发单测 |
-| **UX-W4（下一批）** | **AI 信任证据分层、可调节自主性与跨境工作流精修** | **next** | 待立项（`ADR-0639`） | `design:lint` + `gate:full` 63/63 + 交互与文案单测 |
-| **Track 4** | D3 672 处裸 `px` 清零 / `90%` 紧凑档、D4 `DARK_MODE_STYLE` AA 独立 ADR，以及外部阻塞票（`BC-18`/`BC-19`/`BC-22`） | **optional / blocked** | 按需触发 | 各自独立 ADR 与门禁 |
+| **UX-W3** | 窗口几何与重载持久化、单调 `readSeq` 竞态守卫、发送挂起回显、离线只读快照、`settling-stale`、乐观开关与侧栏/页面 FSM | **done** | [ADR-0638](../adr/ADR-0638.md) (`0fcd58887`) | `design:lint` + `gate:full` 63/63 + 离线/重载/并发单测 |
+| **UX-W4** | AI 信任证据分层、高风险审批二次防护、Composer 自主性/规划/派生、多行编辑、计划微调、MCP 卖家化与二级分面/侧栏解耦 | **done** | [ADR-0639](../adr/ADR-0639.md) | `design:lint` + `gate:full` 63/63 + 信任/分面/FSM 单测 |
+| **Track 4（下一批可选决策）** | **D3 672 处裸 `px` 全面令牌化 / `90%` 紧凑档、D4 `DARK_MODE_STYLE` WCAG AA 独立 ADR，以及外部阻塞票（`BC-18`/`BC-19`/`BC-22`）** | **optional / next decision** | 按需立项（`ADR-0640`） | 各自独立 ADR、色差单测与门禁 |
 
 ---
 
-## 下一批详细执行方案：UX-W4（AI 信任校准 · 可调节自主性 · 跨境工作流精修）
+## 主干波次（UX-W1 至 UX-W4）已全部闭环
 
-### 目标与子任务拆分
+核心 69 项 UI/UX 体验审计中的所有可本地闭环项已完成 5 轮交付（`UX-W1` → `UX-W2` → `UX-W2.5` → `UX-W3` → `UX-W4`）。
 
-1. **UX-W4-1 · 信任证据分层与高风险防误触（`#69`）**
-   - 范围：`apps/sage-shell/src/product/app/markdown.tsx`、`apps/sage-shell/src/product/app/desktop/session/session-main-column.tsx`、`apps/sage-shell/src/product/app/desktop/session/session-action-dock.tsx`。
-   - 交付：`CiteStrip` 接入当轮工具实测 URL 集合，明确区分「已核验来源」与「模型外链」徽章；高风险审批在动作区增加视觉隔离间距与防误触二次确认保护（保留 `inFlightRef` 同步防双击）。
-2. **UX-W4-2 · Composer 一级入口与可调节自主性（`#10`, `#13`, `#18`, `#67`, `#68`）**
-   - 范围：`apps/sage-shell/src/product/app/desktop/composer/desktop-composer.tsx`、`apps/sage-shell/src/product/app/desktop/session/session-message-items.tsx`、`apps/sage-shell/src/product/app/desktop/session/session-plan-card.tsx`、`apps/sage-shell/src/product/app/desktop/extensions/extensions-mcp-pane.tsx`。
-   - 交付：一级输入栏显式露出当前模型切换、`Plan` 协作开关与专家权限档位提示；已锁定专家/工作区旁提供「带摘要一键派生新任务」入口；消息编辑输入由单行 `<input>` 升级为自适应多行 `<textarea>`；计划卡片支持行内步骤微调；MCP 高级连接参数折叠入 `<details>` 降低首屏噪音。
-3. **UX-W4-3 · 分面导航补齐、侧栏目标解耦与术语卖家化收口（`#8`, `#16`, `#19`, `#20`）**
-   - 范围：`apps/sage-shell/src/product/app/desktop/workspace/workspace-and-matter-pages.tsx`、`apps/sage-shell/src/product/app/desktop/knowledge/`、`apps/sage-shell/src/product/app/desktop/desktop-sidebar-shell.tsx`、`apps/sage-shell/src/product/app/desktop/extensions/`。
-   - 交付：全部任务 / 知识中心 / 资产列表补齐二级分面筛选芯片与一键清空；将侧栏工作区行的折叠展开箭头与打开工作区页拆分为两个独立点击目标，避免误跳转；将外围设置/扩展页暴露的底层协议术语（`PKCE S256`、`RFC 8707`、`STDIO` 等）收敛到折叠技术详情或替换为卖家可读说明（零内部术语泄漏）。
+### 下一批可选深耕议题（Track 4 · 按需立项 `ADR-0640`）
 
-### UX-W4 验收标准
-- 保持 `EXPECTED_ROUTES = 99`、`desktop/` 每文件 `< 800` 行、`main/index.ts < 1680` 行、零 `localStorage`、不改左侧主导航拓扑。
-- 新增单测覆盖引用核验分级、高风险审批防误触、多行消息编辑、分面筛选清空与侧栏展开/跳转解耦。
-- 实跑 `pnpm run design:lint`、`pnpm --dir apps/sage-shell test` 与 `pnpm run gate:full`（`63/63`、`sage-idle-render` `productFrames <= 2`）。
+1. **Track 4A · D3 样式表剩余裸 `px` 全面切换至 `--sage-fs-*` 令牌 + `compact (90%)` 档位**
+   - 范围：`apps/sage-shell/src/product/app/desktop/styles*.ts` 与 `apps/sage-shell/src/product/theme-tokens.ts`。
+   - 交付：清零剩余组件级裸 `font-size: Npx` 声明，使 `large`/`x-large` 覆盖全部次级控件与弹窗细节；如业务需要同步开放 `compact` 紧凑字号档。
+2. **Track 4B · D4 `DARK_MODE_STYLE`（历史兼容暗色别名）WCAG AA 独立调优**
+   - 范围：`apps/sage-shell/src/product/theme-paints.ts` 与 `apps/sage-shell/test/theme-tokens.spec.ts`。
+   - 交付：独立 ADR 评审并提升历史 `dark` 别名中仍低于 `4.5:1` 的 muted/border 对比度（当前 5 套活动主题已全部达标）。
+3. **Track 4C · 外部阻塞票（`BC-18` / `BC-19` / `BC-22`）**
+   - 状态：需先补齐外部业务凭据、渠道 Webhook 出口或真实付费供应商接入契约，待外部前提就绪后再立项。
+
+---
+
+## 已完成里程碑：UX-W4（ADR-0639）
+
+1. **`UX-W4-1`**：`markdown.tsx` 与 `SessionMainColumn` 接入工具实测 `verifiedUrls` 分级（「已核验」vs「模型外链」）；`SessionActionDock` 对 `riskLevel === 'high'` 启用视觉隔离与两段式确认防误触。
+2. **`UX-W4-2`**：`desktop-composer.tsx` 露出显式「规划」开关；`ComposerBindingsRow` 接入 `resolveExpertToolPolicy` 权限档位徽章；锁定专家芯片支持「带摘要新建」派生；`UserMessageItem` 支持多行 `<textarea>` 自适应与一键切换；`SessionPlanCard` 支持行内步骤微调；`McpFormV2` 折叠高级连接参数并卖家化 `STDIO`/`PKCE S256`/`RFC 8707` 文案。
+3. **`UX-W4-3`**：`AllTasksPage`、`KnowledgePage`、`DeliverablesAssetLibrarySection` 补齐二级分面筛选与一键清空；`desktop-sidebar-shell.tsx` 工作区行增加独立折叠箭头解耦列表展开与页面跳转。
 
 ---
 

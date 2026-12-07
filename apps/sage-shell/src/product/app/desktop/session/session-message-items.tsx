@@ -97,6 +97,7 @@ export const UserMessageItem = memo(function UserMessageItem({
   readonly onToggleFlag?: () => Promise<string>
 }): ReactNode {
   const [editing, setEditing] = useState(false)
+  const [multilineEdit, setMultilineEdit] = useState(false)
   const [draft, setDraft] = useState(text)
   const [busy, setBusy] = useState(false)
   const [record, setRecord] = useState<DesktopSessionEditRecord | null>(initialRecord)
@@ -260,7 +261,12 @@ export const UserMessageItem = memo(function UserMessageItem({
       : null}
     {(messageRef !== null && (!editing || onToggleFlag !== undefined)) || flagged ? <div className="user-message-actions">
       {messageRef !== null && !editing
-        ? <button type="button" className="text-button" aria-label={`编辑消息「${excerpt}」`} disabled={busy} onClick={() => { setDraft(latestVersion?.text ?? text); setEditing(true) }}>编辑</button>
+        ? <button type="button" className="text-button" aria-label={`编辑消息「${excerpt}」`} disabled={busy} onClick={() => {
+          const initial = latestVersion?.text ?? text
+          setDraft(initial)
+          setMultilineEdit(initial.includes('\n') || initial.length > 80)
+          setEditing(true)
+        }}>编辑</button>
         : null}
       {messageRef !== null && onToggleFlag !== undefined
         ? <button type="button" className="text-button" data-message-flag={flagged ? 'on' : 'off'}
@@ -276,13 +282,29 @@ export const UserMessageItem = memo(function UserMessageItem({
       {flagged ? <MessageFlagBadge pending={flagPending} /> : null}
     </div> : null}
     {editing
-      ? <div className="user-message-edit" aria-label={`编辑消息面板「${excerpt}」`}>
-        <input
-          type="text"
-          aria-label={`编辑消息输入「${excerpt}」`}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-        />
+      ? <div className="user-message-edit" aria-label={`编辑消息面板「${excerpt}」`} data-multiline-edit={multilineEdit ? 'true' : undefined}>
+        {multilineEdit
+          ? <textarea
+              rows={4}
+              aria-label={`编辑消息输入「${excerpt}」`}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+            />
+          : <input
+              type="text"
+              aria-label={`编辑消息输入「${excerpt}」`}
+              value={draft}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && event.shiftKey) {
+                  event.preventDefault()
+                  setDraft((cur) => `${cur}\n`)
+                  setMultilineEdit(true)
+                }
+              }}
+              onChange={(event) => setDraft(event.target.value)}
+            />}
+        <button type="button" className="text-button" aria-label="切换多行编辑" aria-pressed={multilineEdit} disabled={busy}
+          onClick={() => setMultilineEdit((prev) => !prev)}>{multilineEdit ? '单行' : '多行编辑'}</button>
         <button type="button" className="text-button" aria-label={`保存消息编辑「${excerpt}」`} disabled={busy} onClick={() => { void runSave() }}>保存版本</button>
         <button type="button" className="text-button" aria-label={`保存并重发消息编辑「${excerpt}」`} disabled={busy} onClick={() => { void runSaveAndResend() }}>保存并重发</button>
         <button type="button" className="text-button" aria-label={`取消消息编辑「${excerpt}」`} disabled={busy} onClick={() => setEditing(false)}>取消</button>

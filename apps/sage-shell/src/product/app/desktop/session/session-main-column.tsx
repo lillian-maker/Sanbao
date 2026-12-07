@@ -1,10 +1,10 @@
-import { useEffect, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useMemo, useState, type ReactNode, type RefObject } from 'react'
 
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
 import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../../../experts/expert-skill-bundles.js'
 import { SKILL_DISPLAY_TITLES } from '../../../experts/skill-display-titles.js'
 import { isMgtAdvisoryRef } from '../../../experts/mgt-advisory.js'
-import { MarkdownText } from '../../markdown.js'
+import { MarkdownText, normalizeCiteUrl } from '../../markdown.js'
 import type { DesktopAcceptance, DesktopArtifacts, DesktopReviews } from '../client/client.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { ExpertPortrait } from '../ui/expert-avatar.js'
@@ -50,6 +50,30 @@ import type { SessionControlResult } from './session-controls.js'
  */
 
 export const MAX_VISIBLE_TURNS = 12
+
+const TOOL_URL_RE = /https?:\/\/[^\s<>()'"`]+/gu
+
+function collectVerifiedToolUrls(toolResults: DesktopToolResults | null | undefined): ReadonlySet<string> | undefined {
+  if (toolResults === undefined || toolResults === null || toolResults.state !== 'read') return undefined
+  const urls = new Set<string>()
+  const scanText = (raw: string) => {
+    if (!raw.includes('http://') && !raw.includes('https://')) return
+    for (const match of raw.matchAll(TOOL_URL_RE)) {
+      const cleaned = match[0].replace(/[.,;:!?)\]]+$/u, '')
+      if (cleaned !== '') urls.add(normalizeCiteUrl(cleaned))
+    }
+  }
+  for (const res of toolResults.results) {
+    if (res.state !== 'read') continue
+    for (const field of res.fields) {
+      if (field.kind === 'link') urls.add(normalizeCiteUrl(field.url))
+      else if (field.kind === 'text') scanText(field.text)
+      else if (field.kind === 'key-values') field.entries.forEach((e) => scanText(e.value))
+      else if (field.kind === 'table') field.rows.forEach((r) => r.forEach(scanText))
+    }
+  }
+  return urls.size > 0 ? urls : undefined
+}
 
 function buildEmptyTemplates(agentPreset: string | null | undefined): {
   readonly expertLabel: string | null
@@ -254,6 +278,8 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     })
   }
 
+  const verifiedToolUrls = useMemo(() => collectVerifiedToolUrls(toolResults), [toolResults])
+
   const olderTurns = !streamBroken && turns.length > MAX_VISIBLE_TURNS
     ? turns.slice(0, turns.length - MAX_VISIBLE_TURNS)
     : []
@@ -313,7 +339,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
         ? <p className="control-note" role="status" data-local-token-warning="true">{tokenWarning}</p>
         : null}
       <div className="reply-body">
-        <MarkdownText text={node.markdown} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} />
+        <MarkdownText text={node.markdown} verifiedUrls={verifiedToolUrls} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} />
       </div>
       {isLast && showCompletedReplyActions
         ? <SessionReplyActions
@@ -451,7 +477,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
             running={execution === 'executing' && streamPhase !== 'settling' && position === streamingReasoning.length - 1} />)}
           {streaming !== null && streaming !== ''
             ? <div className={streamPhase === 'streaming' ? 'reply-body sage-streaming-cursor' : 'reply-body'}>
-              <MarkdownText text={streaming} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} />
+              <MarkdownText text={streaming} verifiedUrls={verifiedToolUrls} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} />
             </div>
             : null}
         </div>
@@ -474,7 +500,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
             running={false} />)}
           {settlingStale.text !== ''
             ? <div className="reply-body">
-              <MarkdownText text={settlingStale.text} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} />
+              <MarkdownText text={settlingStale.text} verifiedUrls={verifiedToolUrls} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} />
             </div>
             : null}
           <div className="settling-stale-bar" role="status" aria-live="polite">

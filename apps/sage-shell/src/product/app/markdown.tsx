@@ -191,11 +191,24 @@ function rehypeCitations(initialOrder?: ReadonlyArray<readonly [string, number]>
   }
 }
 
+export function normalizeCiteUrl(raw: string): string {
+  const trimmed = raw.trim()
+  try {
+    const u = new URL(trimmed)
+    const path = u.pathname.length > 1 ? u.pathname.replace(/\/+$/u, '') : u.pathname
+    return `${u.protocol.toLowerCase()}//${u.host.toLowerCase()}${path}${u.search}`
+  } catch {
+    return trimmed.replace(/\/+$/u, '')
+  }
+}
+
 /** The inserted strip: numbered chips beside the paragraph, same controlled external path as
- *  `a` — main owns the scheme allowlist either way. */
-function CiteStrip({ 'data-cites': data, onOpenExternal }: {
+ *  `a` — main owns the scheme allowlist either way. When `verifiedUrls` is non-empty, labels
+ *  tool-observed sources as `已核验` and model-only URLs as `模型外链` (UX-W4-1). */
+function CiteStrip({ 'data-cites': data, onOpenExternal, verifiedUrls }: {
   readonly 'data-cites'?: string | undefined
   readonly onOpenExternal?: ((url: string) => void) | undefined
+  readonly verifiedUrls?: ReadonlySet<string> | undefined
 }): ReactNode {
   let cites: readonly { readonly n: number, readonly url: string, readonly label: string }[] = []
   try {
@@ -211,12 +224,27 @@ function CiteStrip({ 'data-cites': data, onOpenExternal }: {
     cites = []
   }
   if (cites.length === 0) return null
-  return <div className="md-cites">{cites.map(cite => (
-    <button key={cite.n} type="button" className="md-cite-chip" title={cite.url}
+  const classifyTrust = verifiedUrls !== undefined && verifiedUrls.size > 0
+  return <div className="md-cites">{cites.map(cite => {
+    const trust = classifyTrust
+      ? (verifiedUrls.has(normalizeCiteUrl(cite.url)) ? 'verified' : 'unverified')
+      : undefined
+    const title = trust === 'verified'
+      ? `已核验工具来源 · ${cite.url}`
+      : trust === 'unverified'
+        ? `模型生成外链（请核实） · ${cite.url}`
+        : cite.url
+    return <button key={cite.n} type="button" className="md-cite-chip" title={title}
+      data-cite-trust={trust}
       onClick={onOpenExternal === undefined ? undefined : () => { onOpenExternal(cite.url) }}>
       <Icon name="file" size={12} />[{cite.n}] {cite.label}
+      {trust === 'verified'
+        ? <span className="md-cite-trust" data-cite-trust="verified">已核验</span>
+        : trust === 'unverified'
+          ? <span className="md-cite-trust" data-cite-trust="unverified">模型外链</span>
+          : null}
     </button>
-  ))}</div>
+  })}</div>
 }
 
 function extractCodeLanguage(node: ReactNode): string | null {
@@ -383,9 +411,10 @@ const MarkdownBlock = memo(function MarkdownBlock({ text, components, citeSeedKe
   >{text}</ReactMarkdown>
 })
 
-export const MarkdownText = memo(function MarkdownText({ text, onOpenExternal }: {
+export const MarkdownText = memo(function MarkdownText({ text, onOpenExternal, verifiedUrls }: {
   readonly text: string
   readonly onOpenExternal?: (url: string) => void
+  readonly verifiedUrls?: ReadonlySet<string> | undefined
 }): ReactNode {
   const components = useMemo<MarkdownComponents>(() => ({
     a: ({ children, href }: { readonly children?: ReactNode; readonly href?: string }) => (
@@ -393,10 +422,10 @@ export const MarkdownText = memo(function MarkdownText({ text, onOpenExternal }:
         ? <span className="md-link">{children}</span>
         : <button type="button" className="md-link md-link-button" onClick={() => { onOpenExternal(href) }}>{children}</button>
     ),
-    'cite-strip': (props: { readonly 'data-cites'?: string | undefined }) => <CiteStrip data-cites={props['data-cites']} onOpenExternal={onOpenExternal} />,
+    'cite-strip': (props: { readonly 'data-cites'?: string | undefined }) => <CiteStrip data-cites={props['data-cites']} onOpenExternal={onOpenExternal} verifiedUrls={verifiedUrls} />,
     table: ({ children }: { readonly children?: ReactNode }) => <div className="md-table-wrap"><table>{children}</table></div>,
     pre: ({ children }: { readonly children?: ReactNode }) => <CodeBlockPre>{children}</CodeBlockPre>,
-  }) as MarkdownComponents, [onOpenExternal])
+  }) as MarkdownComponents, [onOpenExternal, verifiedUrls])
 
   const blocks = useMemo(() => splitStableMarkdownBlocks(text), [text])
   if (blocks !== null) {

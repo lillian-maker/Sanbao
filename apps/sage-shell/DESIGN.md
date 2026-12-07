@@ -235,7 +235,7 @@ components:
     padding: "{spacing.xl} {spacing.2xl}"
 ---
 
-# Sage Desktop Design System (2.4)
+# Sage Desktop Design System (2.5)
 
 ## Overview
 
@@ -324,7 +324,7 @@ Theme-identity card corners consume `var(--sage-radius)` (`14 / 18 / 3 / 12 / 7 
 ## Components
 
 - **Action Hierarchy**: Maximum **one** solid primary button (`--sage-primary` / `--sage-primary-text`) per header/card section; secondary actions use outlined `--sage-surface` or quiet `.text-button` with unambiguous spacing (`gap: 8px`).
-- **Action Dock & Trust Calibration**: Urgent approvals, clarifications, estimate reviews, delivery acceptance, and quota pauses live inside `.sage-action-dock` with tone-matched `3px` left rule (`danger` / `warning` / `brand`), explicit textual risk badge (`risk.badgeLabel`) alongside queue counter (`第 1 / N 项`), visible `<Checkbox>` grant scopes, automatic focus entry on activation, and synchronous `inFlightRef` double-click protection.
+- **Action Dock & Trust Calibration (Wave 4 / ADR-0639)**: Urgent approvals, clarifications, estimate reviews, delivery acceptance, and quota pauses live inside `.sage-action-dock` with tone-matched `3px` left rule (`danger` / `warning` / `brand`), explicit textual risk badge (`risk.badgeLabel`) alongside queue counter (`第 1 / N 项`), visible `<Checkbox>` grant scopes, automatic focus entry on activation, synchronous `inFlightRef` double-click protection, and 2-step arming + visual action separation (`.control-actions--high-risk`) for `high`-risk operations. When tool results carry observed URLs, `CiteStrip` explicitly separates `已核验` (`data-cite-trust="verified"`) from `模型外链` (`data-cite-trust="unverified"`). Composer surfaces a first-class Plan toggle, resolved `resolveExpertToolPolicy` autonomy tier badge, fork-with-summary exit on locked experts, adaptive multiline message editing, inline plan step tuning, seller-readable MCP disclosures, secondary facet filters with unified clear-all across Tasks/Knowledge/Deliverables, and decoupled sidebar workspace fold chevrons.
 - **Controls, Icons & Pickers**: Multi-option filters use underline tabs (`.page-tabs`) with full roving `handleTablistKeyDown` keyboard support or connected segments (`.sg-segmented`). Every UI glyph uses `<Icon>` SVG assets with size-compensated stroke weight (`12px: 2.0` / `14px: 1.75` / `16px: 1.6` / `>=18px: 1.5`) so small icons never look hair-thin next to text.
 - **Sealed Multi-Theme Assets**: Built-in 53-expert avatars (`5 × 53 = 265` WebPs) and 5-theme OFL WOFF2 font binaries are build-sealed and served strictly by exact allowlist lookup under `dsh-app://app/assets/...`.
 
@@ -358,7 +358,7 @@ Theme-identity card corners consume `var(--sage-radius)` (`14 / 18 / 3 / 12 / 7 
 Authoritative specs, historical ADRs, Stitch design-system exports, and runtime gates remain linked from their single owners:
 
 - Baseline architecture & gate table: [docs/architecture.md](../../docs/architecture.md), [ADR-0491](../../docs/adr/ADR-0491.md), [ADR-0542](../../docs/adr/ADR-0542.md), [ADR-0587](../../docs/adr/ADR-0587.md), [ADR-0589](../../docs/adr/ADR-0589.md).
-- Static, session, Wave 1, Wave 2, Wave 2.5 & Wave 3 craft specifications: [static surface spec](../../docs/specs/2026-12-01-static-shell-uiux-mece-upgrade-spec.md), [desktop reuse spec](../../docs/specs/2026-11-26-billing-accounts-desktop-reuse-spec.md), [Figma alignment ADR-0631](../../docs/adr/ADR-0631.md), [Wave 1 ADR-0635](../../docs/adr/ADR-0635.md), [Wave 2 ADR-0636](../../docs/adr/ADR-0636.md), [Wave 2.5 ADR-0637](../../docs/adr/ADR-0637.md), [Wave 3 ADR-0638](../../docs/adr/ADR-0638.md), [UI/UX Waves Roadmap](../../docs/plans/2026-12-07-sage-uiux-craft-waves-plan.md), [Stitch design assets](../../assets/stitch-design-system/README.md).
+- Static, session, Wave 1, Wave 2, Wave 2.5, Wave 3 & Wave 4 craft specifications: [static surface spec](../../docs/specs/2026-12-01-static-shell-uiux-mece-upgrade-spec.md), [desktop reuse spec](../../docs/specs/2026-11-26-billing-accounts-desktop-reuse-spec.md), [Figma alignment ADR-0631](../../docs/adr/ADR-0631.md), [Wave 1 ADR-0635](../../docs/adr/ADR-0635.md), [Wave 2 ADR-0636](../../docs/adr/ADR-0636.md), [Wave 2.5 ADR-0637](../../docs/adr/ADR-0637.md), [Wave 3 ADR-0638](../../docs/adr/ADR-0638.md), [Wave 4 ADR-0639](../../docs/adr/ADR-0639.md), [UI/UX Waves Roadmap](../../docs/plans/2026-12-07-sage-uiux-craft-waves-plan.md), [Stitch design assets](../../assets/stitch-design-system/README.md).
 - Automated lint script: run `pnpm run design:lint` (wraps `npx --yes @google/design.md@0.4.0 lint apps/sage-shell/DESIGN.md`; kept outside offline `pnpm run gate` so local CI stays network-independent).
 - Asset & bundle budget lineage: [ADR-0544](../../docs/adr/ADR-0544.md), [ADR-0545](../../docs/adr/ADR-0545.md), [ADR-0592](../../docs/adr/ADR-0592.md), [ADR-0599](../../docs/adr/ADR-0599.md), [ADR-0608](../../docs/adr/ADR-0608.md).
 - Guardrail suites: `test/theme-tokens.spec.ts`, `test/style-matrix.spec.ts`, `test/theme-a2.spec.ts`, `test/product-app/desktop-design-scale.spec.ts`, `test/product-app/desktop-design-md-sync.spec.ts`, `test/product-app/desktop-static-surface-scale.spec.ts`, `test/product-app/desktop-copy-voice.spec.ts`, `test/product-app/desktop-orphan-classes.spec.ts`.

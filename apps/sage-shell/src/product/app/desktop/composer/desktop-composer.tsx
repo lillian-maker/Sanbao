@@ -34,15 +34,13 @@ export function receiptCode(value: unknown): string | null {
 }
 
 
-export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, localTokenLimits, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, expertRoster, expertLocked = false, onClearExpert, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick, sessionCommands, sessionGoal, sessionColumn = false, readoutKnowledge, pendingKnowledgeBaseIds, pendingKnowledgeExcludedBaseIds, onTogglePendingKnowledgeBase, onClearPendingKnowledgeBaseIds, initialSelection = null, restoreFocusOnMount = false, onSelectionTrack }: {
+export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, localTokenLimits, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, expertRoster, expertLocked = false, onClearExpert, onForkWithSummary, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick, sessionCommands, sessionGoal, sessionColumn = false, readoutKnowledge, pendingKnowledgeBaseIds, pendingKnowledgeExcludedBaseIds, onTogglePendingKnowledgeBase, onClearPendingKnowledgeBaseIds, initialSelection = null, restoreFocusOnMount = false, onSelectionTrack }: {
   readonly draft: string; readonly changeDraft: (text: string) => void
   readonly notice: string; readonly setNotice: (text: string) => void; readonly navigate: (page: Page) => void
   readonly busy: boolean; readonly uncertain: boolean; readonly hasSession: boolean
   readonly executing: boolean; readonly paused: boolean
   readonly contextUsage: DesktopContextUsage | null; readonly localTokenLimits?: DesktopLocalTokenLimits | null
   readonly workspaceRoot: string | undefined
-  /** P7-O3: real workspace title from the active context link; undefined = not yet bound. */
-  /** P7-O3: real run-mode label from the active context; undefined = not yet read. */
   readonly onAction: (kind: 'send' | 'stop' | 'resume', options?: { readonly mode?: 'queue' | 'steer' }) => Promise<void>
   /** ADR-0340: the composer model selector's catalog/default port. */
   readonly modelRoutesController: ModelRoutesController
@@ -66,6 +64,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   /** C11 / CUX-16: lock the expert selector read-only once the task session starts. */
   readonly expertLocked?: boolean
   readonly onClearExpert?: () => void
+  readonly onForkWithSummary?: () => void
   /** Figma 专家 entry + 主责 binding: pick writes the same activeExpert slot the chip clears. */
   readonly onPickExpert?: (expert: ExpertRecord | null) => void
   readonly onRefreshState?: () => void
@@ -621,6 +620,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         {...(expertRoster === undefined ? {} : { expertRoster })}
         expertLocked={expertLocked}
         {...(onClearExpert === undefined ? {} : { onClearExpert })}
+        {...(onForkWithSummary === undefined ? {} : { onForkWithSummary })}
         visibleAttachments={visibleAttachments} attBusyId={attBusyId}
         {...(matterRef === undefined ? {} : { matterRef })}
         {...(workspaceRoot === undefined ? {} : { workspaceRoot })}
@@ -731,6 +731,11 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
           {...(inputSelections === undefined ? {} : { inputSelections })} navigate={navigate} onRefresh={onRefreshState}
           onPickSkill={(picked) => { setSkill(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'skill', ref: picked.name }).then((res) => { if (res.kind === 'refused' && res.code === 'input-selections-limit-reached') { setSkill(null); setNotice(explainRefusal('技能挂载未生效', res.code)) } onRefreshState?.() }) } }}
           onPickPlugin={(picked) => { setPlugin(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'plugin', ref: picked.identity }).then((res) => { if (res.kind === 'refused' && res.code === 'input-selections-limit-reached') { setPlugin(null); setNotice(explainRefusal('插件挂载未生效', res.code)) } onRefreshState?.() }) } }} />
+        <button type="button" className="composer-entry composer-plan-toggle" aria-label="切换规划模式"
+          aria-pressed={mode === 'plan' || sessionPlanMode?.active === true}
+          onClick={() => { if (mode === 'plan') closeMode(); else pickMode('plan'); focusInput() }}>
+          <Icon name="file" size={16} />规划
+        </button>
         {workspaceRoot !== undefined && matterRef !== undefined
           ? <button type="button" className="composer-entry" aria-label="快速添加本地附件" disabled={pickBusy || pickNote === 'picking'}
               onClick={() => { void pickFiles(workspaceRoot, matterRef) }}><Icon name="file" size={16} />上传</button>
