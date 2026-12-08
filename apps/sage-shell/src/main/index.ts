@@ -101,6 +101,7 @@ import { TRIAL_BANNER_SCRIPT, TRIAL_MODE_ENV, decideTrialRoot, prepareTrialRoot,
 import { shouldGateIdentity } from '../appservice/identity-route-gate.js'
 import type { SageAppServiceOptions } from './app-service.js'
 import { createSageAppServiceProviders, resolveFixtureProjection } from './app-service.js'
+import { createStoreWiring } from './store/store-wiring.js'
 import { createCredentialResolver, createCredentials } from './authority/instance-credential.js'
 import { createModelConfig } from './settings/model-config.js'
 import { createHostLiveInventoryProjectionProvider } from './runtime/runtime-inventory.js'
@@ -1426,6 +1427,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     ...graphWiring,
     ...inboxWiring,
     ...billingWiring,
+    ...createStoreWiring({ vault, window: () => sageWindow }),
     extensions: () => readExtensionsUserLayer(paths),
     credentials: credentialsPort,
     modelRoutes: modelRoutesPort,

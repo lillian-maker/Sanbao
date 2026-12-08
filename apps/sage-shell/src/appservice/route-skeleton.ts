@@ -25,6 +25,7 @@ import type {
 import { MAX_KNOWLEDGE_IMPORT_BYTES, MAX_KNOWLEDGE_IMPORT_CHARS, MAX_SKILL_INSTALL_FILES, MAX_SKILL_INSTALL_FILE_CHARS, MAX_SKILL_INSTALL_TOTAL_CHARS, REGRESSION_EVIDENCE_REF, SKILL_INSTALL_PATH, parseAccessibilityPatch, parseGeneralSettingsPatch, parseNotificationPatch, parseOnboardingPatch, parseShortcutSettingsPatch, parseTokenLimitPatch, parseUiSessionPatch, parseUsageThresholdPatch } from './contracts.js'
 import type { BillingWriteRequest, DomainSourceSavePayload, DomainSourceType, DomainTicketWriteRequest, GraphEntityFactDraft, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MarketV2InstallActionRequest, McpRouteWriteRequest, MemoryWriteRequest, PluginInstallRouteRequest, RepoWikiGenerateRequest, ReviewWriteRequest, TeamWriteRequest, WorkspaceRuleWriteRequest } from './contracts.js'
 import { parseSageActionIntentV2 } from './command-contracts.js'
+import { parseStoreReadRequest, parseStoreWriteRequest } from './store-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
 import { MAX_SAGE_ACTION_BYTES, serviceJson } from './errors.js'
@@ -210,6 +211,7 @@ const SAGE_KNOWLEDGE_GRAPH_PATH = '/.sage/knowledge/graph'
 const SAGE_INBOX_CHANNELS_PATH = '/.sage/inbox/channels'
 const SAGE_INBOX_MESSAGES_PATH = '/.sage/inbox/messages'
 const SAGE_BILLING_PATH = '/.sage/billing'
+const SAGE_STORE_PATH = '/.sage/store'
 
 /** WT-02D.1 routing predicate: every /.sage/* pathname is terminated by the main-owned app service (single owner). */
 export function isSageServicePath(pathname: string): boolean {
@@ -663,6 +665,26 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
       return serviceJson({ code: 'invalid-billing-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
     return deps.providers.billingWrite(parsed)
+  }
+
+  if (url.pathname === SAGE_STORE_PATH) {
+    if (request.method === 'GET') {
+      const read = parseStoreReadRequest(url.searchParams)
+      if (read === undefined) {
+        return serviceJson({ code: 'invalid-store-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+      }
+      return deps.providers.storeRead(read)
+    }
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'GET, POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseStoreWriteRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-store-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.storeWrite(parsed)
   }
 
   if (url.pathname === SAGE_CONTEXT_SELECT_PATH) {

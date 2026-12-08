@@ -102,6 +102,16 @@ export const SAGE_ENV_REGISTRY = Object.freeze({
     scrubbed: true,
     owner: 'main/index.ts',
   },
+  SAGE_STORE_ORIGIN: {
+    layer: 'main',
+    category: 'direct',
+    defaultValue: 'https://sagegogo.com',
+    parser: 'https origin, or loopback http origin for a local server; anything else falls back to the default',
+    secret: false,
+    passedToHost: false,
+    scrubbed: true,
+    owner: 'main/store/store-wiring.ts',
+  },
   SAGE_UPDATE_FEED_URL: {
     layer: 'main',
     category: 'direct',

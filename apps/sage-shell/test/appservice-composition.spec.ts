@@ -307,6 +307,9 @@ describe('matter projection slot (WT-02D.1)', () => {
       // BR-65: the skill-bundle pick rides the same source-token contract.
       'skillSourcePick',
       'stopSession',
+      // Sage Store workflows: the /.sage/store catalog/run read + signup/quote/run write pair.
+      'storeRead',
+      'storeWrite',
       'teamsRead',
       'teamsWrite',
       'terminalRead',

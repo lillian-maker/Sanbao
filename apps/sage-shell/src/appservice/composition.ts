@@ -15,6 +15,7 @@ import type {
 } from './contracts.js'
 import type { RuntimeEffectiveObservation } from '../protocol.js'
 import { serviceJson } from './errors.js'
+import type { StoreReadRequest, StoreWriteRequest } from './store-contracts.js'
 import { runCommand } from './command-pipeline.js'
 import type { CommandDenied, CommandPipelinePorts, CommandResult, SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
 import type { ActionConfirmationsWiring } from './action-confirmations.js'
@@ -140,6 +141,8 @@ export interface ServiceOptions {
   readonly inboxMessagesWrite?: (request: InboxMessageWriteRequest) => Promise<Response>
   readonly billingRead?: () => Promise<Response>
   readonly billingWrite?: (request: BillingWriteRequest) => Promise<Response>
+  readonly storeRead?: (request: StoreReadRequest) => Promise<Response>
+  readonly storeWrite?: (request: StoreWriteRequest) => Promise<Response>
   /** Figma review domain (S023): the state-poll read of reports + findings. */
   readonly reviews?: () => ReviewStatus
   /** S002: the first-run guide gate fact (completed flag only). */
@@ -930,6 +933,8 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     inboxMessagesWrite: options.inboxMessagesWrite ?? localSystemFallback('inbox-messages-unavailable'),
     billingRead: options.billingRead ?? localSystemFallback('billing-unavailable'),
     billingWrite: options.billingWrite ?? localSystemFallback('billing-unavailable'),
+    storeRead: options.storeRead ?? localSystemFallback('store-unavailable'),
+    storeWrite: options.storeWrite ?? localSystemFallback('store-unavailable'),
     async readBlockedState(): Promise<Response> {
       return serviceJson({
         code: 'projection-read-unavailable',

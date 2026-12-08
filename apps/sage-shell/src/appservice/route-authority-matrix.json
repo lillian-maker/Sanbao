@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
   "denominator": {
-    "expected": 99,
+    "expected": 100,
     "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
     "constantPattern": "^const SAGE_.*_PATH"
   },
@@ -3371,6 +3371,79 @@
       ],
       "persistence": "generates or regenerates a YYYY-MM billing estimate in billing/records.json from the device-local usage ledgers (flow-runs, review-reports, outcomes, playbook runs) priced by billing/price-book.json; price-book-update edits unit prices over the closed unit set; no payment provider and no third-party billing call",
       "runtimeLevel": "L4 device-local billing store behind local-system admission; unavailable-first without its own main-owned runner",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_STORE_PATH",
+      "path": "/.sage/store",
+      "method": "GET",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "catalog",
+        "runs",
+        "run",
+        "quote",
+        "usage",
+        "funding"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "signed-in Sage identity held in main; the renderer-named billing account is a candidate the website Store service checks against the user's active memberships; no matter, session or workspace",
+      "providers": [
+        "storeRead"
+      ],
+      "persistence": "none on the device; reads accounts, workflows, runs, quotes, usage and funding from the website /api/desktop/store/* under the user's bearer token",
+      "runtimeLevel": "L4 website Store service behind local-system admission and the identity freshness gate; unavailable-first without the main-owned Store client",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_STORE_PATH",
+      "path": "/.sage/store",
+      "method": "POST",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "signup",
+        "file-pick",
+        "quote",
+        "run",
+        "cancel",
+        "accept",
+        "appeal",
+        "materials",
+        "retry"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "signed-in Sage identity held in main; the renderer-named billing account is a candidate the website Store service checks against the user's active memberships; no matter, session or workspace",
+      "providers": [
+        "storeWrite"
+      ],
+      "persistence": "none on the device; demand signups, uploads of user-picked images (main-owned dialog, bytes never cross the renderer wire), quotes, runs and run acts are recorded by the website Store service, which holds and settles Sage Credits",
+      "runtimeLevel": "L4 website Store service behind local-system admission and the identity freshness gate; unavailable-first without the main-owned Store client",
       "runCommand": {
         "required": false,
         "actual": false

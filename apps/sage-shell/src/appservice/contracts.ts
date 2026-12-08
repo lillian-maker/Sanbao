@@ -5,6 +5,7 @@ import type { SageViewState } from '../product/contracts.js'
 import type { SageMatterViewState } from '../product/view-state.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
 import type { ActionConfirmationCard, ActionCostEstimate } from './action-confirmations.js'
+import type { StoreReadRequest, StoreWriteRequest } from './store-contracts.js'
 export type { ActionCostEstimate } from './action-confirmations.js'
 import type {
   ProjectionReadAdmissionResult,
@@ -4639,6 +4640,10 @@ export interface ServiceProviders {
    *  effective price book; writes are the two named acts above. */
   readonly billingRead: () => Promise<Response>
   readonly billingWrite: (request: BillingWriteRequest) => Promise<Response>
+  /** Sage Store: main forwards reads and acts to the website Store service under the signed-in
+   *  user's token; the renderer-named account is a candidate the service checks. */
+  readonly storeRead: (request: StoreReadRequest) => Promise<Response>
+  readonly storeWrite: (request: StoreWriteRequest) => Promise<Response>
   /** CTX-01B: explicit user selection; no GET, send or link route may call this implicitly. */
   readonly selectActiveMatter: (request: ActiveMatterSelectionRequest) => Promise<Response>
   /** WSX-06 (ADR-0587 D2): read-only directory picker issuing a single-use candidateToken without calling Host. */

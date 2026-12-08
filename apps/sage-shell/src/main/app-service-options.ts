@@ -37,6 +37,7 @@ import type { SessionSendReconcile } from './session/session-send-reconcile.js'
 import type { SessionSendState } from './session/session-prompt-dispatch.js'
 import type { StrictRehydratePort } from './matter/matter-rehydrate-port.js'
 import type { TokenVault } from './authority/token-vault.js'
+import type { StoreReadOutcome, StoreReadRequest, StoreWriteOutcome, StoreWriteRequest } from '../appservice/store-contracts.js'
 import type { WorkspaceRuleRecord, WorkspaceRuleWriteOutcome } from './workspace/workspace-rules-store.js'
 
 /** QDR.P07: what the collaboration store port hands back.
@@ -331,6 +332,9 @@ export interface SageAppServiceOptions {
    *  data root, which only main holds. */
   readonly billingStoreRead?: () => BillingRead | undefined
   readonly billingStoreWrite?: (request: BillingWriteRequest) => BillingWriteOutcome | undefined
+  /** Sage Store: the website Store service under the signed-in user's token (main only). */
+  readonly storeServiceRead?: (request: StoreReadRequest) => Promise<StoreReadOutcome | undefined>
+  readonly storeServiceWrite?: (request: StoreWriteRequest) => Promise<StoreWriteOutcome | undefined>
   /** Figma review domain (S023): the state-poll read riding `/.sage/state` — reports +
    *  findings in one snapshot; writes stay on the `/.sage/reviews` route. */
   readonly reviews?: () => ReviewStatus

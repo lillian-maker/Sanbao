@@ -235,7 +235,7 @@ export function DesktopPage({
       setPendingKbExcludedIds((prev) => (prev.includes(baseId) ? prev : [...prev, baseId]))
     }
   }
-  const [extensionsInitialTab, setExtensionsInitialTab] = useState<'插件' | '技能' | '连接器'>('插件')
+  const [extensionsInitialTab, setExtensionsInitialTab] = useState<'工作流' | '插件' | '技能' | '连接器'>('工作流')
   const [initialExpertId, setInitialExpertId] = useState<string | null>(null)
   const [pendingPlaybookDraft, setPendingPlaybookDraft] = useState<PlaybookDraft | null>(null)
   const composing = composeNew && page === '新任务'

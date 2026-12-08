@@ -47,8 +47,8 @@ export interface SecondaryDesktopPageContext {
   readonly navigate: (next: Page, settingsPane?: SettingsPane) => void
   readonly setPage: (page: Page) => void
   readonly setComposeNew: (next: boolean) => void
-  readonly extensionsInitialTab: '插件' | '技能' | '连接器'
-  readonly setExtensionsInitialTab: (tab: '插件' | '技能' | '连接器') => void
+  readonly extensionsInitialTab: '工作流' | '插件' | '技能' | '连接器'
+  readonly setExtensionsInitialTab: (tab: '工作流' | '插件' | '技能' | '连接器') => void
   readonly initialExpertId: string | null
   readonly setInitialExpertId: (id: string | null) => void
   readonly setActiveExpert: (expert: ExpertRecord | null) => void
@@ -197,6 +197,12 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
           changeDraft(draft.trim() === '' ? prompt : `${draft}\n${prompt}`)
           setNotice(`已填入${extKind}创建引导草稿，补充目标场景后即可发送。`)
           setComposeNew(true)
+          setPage('新任务')
+        }}
+        onUseWorkflow={(use) => {
+          changeDraft(draft.trim() === '' ? use.draft : `${draft}\n${use.draft}`)
+          setNotice(use.notice)
+          setComposeNew(false)
           setPage('新任务')
         }}
         onUseSkill={(skill) => {

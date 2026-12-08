@@ -47,6 +47,8 @@ import type { PluginInstallStatus, PluginInstallWriteOutcome } from './extension
 import { hasExactKeys, isCanonicalIsoTimestamp } from './dto-validation.js'
 import { isValidAutomationSchedule } from '../base/automation-schedule.js'
 import { isRecord } from '../base/record.js'
+import type { StoreReadOutcome, StoreReadRequest, StoreWriteOutcome, StoreWriteRequest } from '../appservice/store-contracts.js'
+import { isStoreReadOutcome, isStoreWriteOutcome } from './store/store-service.js'
 
 /** The narrow option surface these runners read; `SageAppServiceOptions` satisfies it. */
 export interface LocalSystemRunnerOptions {
@@ -95,6 +97,9 @@ export interface LocalSystemRunnerOptions {
   /** The vault freshness port the write half samples before/after — optional because the
    *  callers that never write never needed to provide it. */
   readonly vault?: { readonly status: () => unknown }
+  /** Sage Store: the website Store service, reached under the signed-in user's token. */
+  readonly storeServiceRead?: (request: StoreReadRequest) => Promise<StoreReadOutcome | undefined>
+  readonly storeServiceWrite?: (request: StoreWriteRequest) => Promise<StoreWriteOutcome | undefined>
 }
 
 /** Shared local-system admission ports: caller binding, pre-op ready/uncontaminated frame, and
@@ -1215,6 +1220,54 @@ function createMarketPluginInstallWriteRunner(options: LocalSystemRunnerOptions)
           else if (request.action === 'update') answer = await mc.updatePlugin({ name: request.name })
           else answer = await mc.uninstallPlugin({ name: request.name })
           return { state: 'allowed' as const, value: answer as Record<string, unknown> }
+        },
+      },
+    })
+    return localSystemReply(result)
+  }
+}
+
+/** Sage Store: reads and acts forwarded to the website Store service. A call that raced a
+ *  sign-in change is discarded — its answer belongs to the identity that was signed in before. */
+export function createStoreReadRunner(options: LocalSystemRunnerOptions): (request: StoreReadRequest) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemRead<StoreReadOutcome>({
+      correlation,
+      unavailableCode: 'store-unavailable',
+      validatesReadValue: isStoreReadOutcome,
+      ports: {
+        ...createLocalSystemBasePorts(options),
+        read: async () => {
+          const vault = options.vault
+          if (vault === undefined) return { state: 'unavailable' as const }
+          const beforeStatus = vault.status()
+          const outcome = await options.storeServiceRead?.(request).catch(() => undefined)
+          if (outcome === undefined || vault.status() !== beforeStatus) return { state: 'unavailable' as const }
+          return { state: 'allowed' as const, value: outcome }
+        },
+      },
+    })
+    return localSystemReply(result)
+  }
+}
+
+export function createStoreWriteRunner(options: LocalSystemRunnerOptions): (request: StoreWriteRequest) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemWrite<StoreWriteOutcome>({
+      correlation,
+      unavailableCode: 'store-unavailable',
+      validatesWriteValue: isStoreWriteOutcome,
+      ports: {
+        ...createLocalSystemBasePorts(options),
+        write: async () => {
+          const vault = options.vault
+          if (vault === undefined) return { state: 'unavailable' as const }
+          const beforeStatus = vault.status()
+          const outcome = await options.storeServiceWrite?.(request).catch(() => undefined)
+          if (outcome === undefined || vault.status() !== beforeStatus) return { state: 'unavailable' as const }
+          return { state: 'allowed' as const, value: outcome }
         },
       },
     })

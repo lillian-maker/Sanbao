@@ -60,10 +60,10 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, 'sanbao-fixture')
     await act(async () => { search.dispatchEvent(new Event('input', { bubbles: true })) })
     expect(search.value).toBe('sanbao-fixture')
-    // Three tabs, 插件 selected. 技能 counts the preset catalogue and 连接器 the built-in
+    // 工作流 (the Store) leads; without initialTab 插件 is selected. 技能 counts the preset catalogue and 连接器 the built-in
     // MCP schemas; 插件 keeps the honest dash while runtime is unread; 智能体 tab is retired (E04).
     const tablist = container.querySelector('[role="tablist"][aria-label="扩展类型"]')!
-    expect(tablist.querySelectorAll('[role="tab"]')).toHaveLength(3)
+    expect(Array.from(tablist.querySelectorAll('[role="tab"]'), (node) => node.getAttribute('aria-label'))).toEqual(['工作流', '插件', '技能', '连接器'])
     expect(tablist.querySelector('[role="tab"][aria-label="智能体"]')).toBeNull()
     expect(tab(container, '插件').textContent).toContain('—')
     expect(tab(container, '插件').textContent).not.toContain('0')
@@ -382,7 +382,7 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     vi.stubGlobal('fetch', fetcher)
     // Positive: the empty read reaches the pane — a real 0 with the observed empty copy.
     const empty = await mount(createElement(ExtensionsPage, { controller: createExtensionsController() }))
-    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(['/.sage/extensions'])
+    expect(fetcher.mock.calls.map(([url]) => url).filter((url) => !url.startsWith('/.sage/store'))).toEqual(['/.sage/extensions'])
     expect(tab(empty, '插件').textContent).toContain('0')
     expect(empty.textContent).toContain('暂无已安装扩展')
     expect(empty.textContent).toContain('从市场安装或本地上传的扩展会显示在这里。')

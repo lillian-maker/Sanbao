@@ -25,6 +25,7 @@ import { Modal } from '../ui/dialog.js'
 import { PageHeader } from '../ui/page-header.js'
 import { handleTablistKeyDown } from '../ui/tablist.js'
 import { TabPanel } from '../ui/tab-panel.js'
+import { refreshStoreCatalog, WORKFLOWS_TAB_ID, WorkflowsPane, WorkflowsTab, type StoreWorkflowUse } from '../extensions/workflows-pane.js'
 
 /** BR-05: global search is an overlay over the current page, not a page replacement. */
 export function SearchOverlay({ onClose, ...search }: { readonly onClose: () => void } & Parameters<typeof SearchPage>[0]): ReactNode {
@@ -193,8 +194,9 @@ function extensionsUnavailableText(code: string | null): string {
  *  and form are preserved inside the connector tab; the form is a local unsaved draft (see
  *  mcp-form.tsx). The market button switches to the observed market shell (see
  *  extensions-market.tsx); 刷新 is local only — no provider is polled, no text changes. */
-export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onUseSkill, onCreateViaChat }: { readonly controller?: ExtensionsController; readonly initialTab?: ExtensionKind; readonly onKnowledgeChanged?: () => void; readonly onUseSkill?: (skill: PresetSkill) => void; readonly onCreateViaChat?: (kind: '插件' | '技能') => void } = {}): ReactNode {
-  const [kind, setKind] = useState<ExtensionKind>(initialTab ?? '插件')
+export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onUseSkill, onUseWorkflow, onCreateViaChat }: { readonly controller?: ExtensionsController; readonly initialTab?: ExtensionKind | '工作流'; readonly onKnowledgeChanged?: () => void; readonly onUseSkill?: (skill: PresetSkill) => void; readonly onUseWorkflow?: (use: StoreWorkflowUse) => void; readonly onCreateViaChat?: (kind: '插件' | '技能') => void } = {}): ReactNode {
+  const [workflows, setWorkflows] = useState(initialTab === '工作流') // the Store tab, not an installed kind
+  const [kind, setKind] = useState<ExtensionKind>(initialTab === undefined || initialTab === '工作流' ? '插件' : initialTab)
   const [market, setMarket] = useState(false)
   const [adding, setAdding] = useState(false)
   const [editingMcpServer, setEditingMcpServer] = useState<DesktopMcpServer | null>(null)
@@ -351,7 +353,7 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
   const unavailableCode = activeCategory !== null && activeCategory.state === 'unavailable'
     ? activeCategory.code
     : snapshot !== null && snapshot.read.kind === 'unavailable' ? snapshot.read.code : null
-  const setMarketKind = (next: ExtensionKind) => { setKind(next); setAdding(false); setAddMenuOpen(false); setAddNote(''); setDetail(null) }
+  const setMarketKind = (next: ExtensionKind) => { setKind(next); setWorkflows(false); setAdding(false); setAddMenuOpen(false); setAddNote(''); setDetail(null) }
   // PM11 (ADR-0534): lifecycle actions from the plugin detail — same endpoint grammar
   // the market board uses; a landed mutation refreshes projection + install status.
   const runPluginLifecycle = async (action: PluginLifecycleAction, plugin: InstalledPluginView) => {
@@ -424,10 +426,11 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
     />
     <div className="sg-toolbar page-tools extensions-install-row">
       <div className="page-tabs" role="tablist" aria-label="扩展类型" onKeyDown={handleTablistKeyDown}>
+        <WorkflowsTab selected={workflows} onSelect={() => { setWorkflows(true); setAdding(false); setAddMenuOpen(false); setAddNote(''); setLocalFormOpen(false) }} />
         {EXTENSION_KINDS.map((label) => <button key={label} type="button" role="tab" aria-label={label}
           id={`extensions-management-tab-${label}`} aria-controls="extensions-management-panel"
-          aria-selected={kind === label} tabIndex={kind === label ? 0 : -1} className={kind === label ? 'active' : ''}
-          onClick={() => { setKind(label); setAdding(false); setAddMenuOpen(false); setAddNote(''); setDetail(null) }}>{label}
+          aria-selected={!workflows && kind === label} tabIndex={!workflows && kind === label ? 0 : -1} className={!workflows && kind === label ? 'active' : ''}
+          onClick={() => { setKind(label); setWorkflows(false); setAdding(false); setAddMenuOpen(false); setAddNote(''); setDetail(null) }}>{label}
           <span className="extensions-count">{(() => {
             if (label === '插件' && pluginProjection !== null) return String(pluginProjection.totalCount)
             const cat = snapshot !== null && snapshot.read.kind === 'read' ? snapshot.read.categories[EXTENSION_CATEGORY_KEY[label]] : null
@@ -443,10 +446,10 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
       </div>
       <div className="extensions-install-tools">
         <button type="button" className="text-button" aria-label="刷新已安装项"
-          onClick={() => { if (controller === undefined) setAddNote('暂不能刷新，请稍后再试。'); else { void controller.refresh(); if (runtimeAvailable) void readPluginInstallStatus().then(setPluginInstallStatus) } }}>刷新</button>
+          onClick={() => { if (workflows) void refreshStoreCatalog(); else if (controller === undefined) setAddNote('暂不能刷新，请稍后再试。'); else { void controller.refresh(); if (runtimeAvailable) void readPluginInstallStatus().then(setPluginInstallStatus) } }}>刷新</button>
         <input aria-label="搜索已安装项" placeholder="搜索已安装项" value={query}
           onChange={(event) => setQuery(event.target.value)} />
-        {(EXTENSION_ADD_MENUS[kind] !== undefined) && <div className="page-tools" aria-label={`${kind}添加工具`}>
+        {!workflows && (EXTENSION_ADD_MENUS[kind] !== undefined) && <div className="page-tools" aria-label={`${kind}添加工具`}>
           <div className="relative">
             <button type="button" className="market-add" aria-label={EXTENSION_ADD_MENUS[kind]!.trigger}
               aria-haspopup="menu" aria-expanded={addMenuOpen} onClick={() => setAddMenuOpen(value => !value)}>添加</button>
@@ -476,12 +479,13 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
               : null}
           </div>
         </div>}
-        {kind === '连接器' && <div className="page-tools" aria-label="连接器添加工具">
+        {!workflows && kind === '连接器' && <div className="page-tools" aria-label="连接器添加工具">
           <button type="button" className="market-add" aria-label="添加 MCP" onClick={() => { setEditingMcpServer(null); setAdding(true) }}>添加 MCP</button>
         </div>}
       </div>
     </div>
-    <TabPanel id="extensions-management-panel" labelledBy={`extensions-management-tab-${kind}`}>
+    <TabPanel id="extensions-management-panel" labelledBy={workflows ? WORKFLOWS_TAB_ID : `extensions-management-tab-${kind}`}>
+    {workflows ? <WorkflowsPane query={query} {...(onUseWorkflow === undefined ? {} : { onUseWorkflow })} /> : <>
     {localFormOpen && kind !== '插件' && <section className="usage-card" aria-label={`登记本机${kind}`}>
       <h2>{`添加本机${kind}`}</h2>
       {kind === '技能' ? <div className="page-tools">
@@ -564,6 +568,7 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
           })()
           : <div className="extensions-empty" role="status" data-reason={unavailableCode ?? 'extensions-store-unavailable'}>{extensionsUnavailableText(unavailableCode)}</div>}
       </>}
+    </>}
     </TabPanel>
   </section>
 }
