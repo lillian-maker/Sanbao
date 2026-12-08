@@ -1,3 +1,5 @@
+import { SAGE_SETTINGS_PATH } from '../../../contracts.js'
+
 const WINDOW_SETTINGS_PREFIX = 'sage-settings-session:'
 let observedSessionToggles: Record<string, boolean> = {}
 let authoritativeGeneralToggles: Record<string, boolean> = {}
@@ -114,8 +116,8 @@ export function writeLocalJsonMap<T>(kind: 'observed' | 'shortcuts', map: Readon
 
 const DRAFT_RECOVERY_KEY = 'sageDraftRecovery'
 const UI_CHROME_RECOVERY_KEY = 'sageUiChromeRecovery'
-const MAX_RECOVERY_DRAFTS = 20
-const MAX_RECOVERY_DRAFT_CHARS = 16_384
+const MAX_RECOVERY_DRAFTS = 16
+const MAX_RECOVERY_DRAFT_CHARS = 8_192
 
 export interface PersistedUiChromeState {
   readonly sidebarCollapsed?: boolean
@@ -123,38 +125,150 @@ export interface PersistedUiChromeState {
   readonly expandedSidebarGroups?: readonly string[]
 }
 
-/**
- * UX-W3-1: flush per-matter draft text on pagehide/beforeunload so a window reload or crash
- * recovery never drops in-progress edits. Consumed once on restore so stale drafts cannot leak
- * across clean resets. Zero localStorage usage.
- */
-export function writeDraftRecoveryBag(drafts: ReadonlyMap<string, string>): void {
+export interface DurableUiSessionPatch {
+  readonly draftsByMatter?: Readonly<Record<string, string>>
+  readonly commandRecents?: readonly string[]
+  readonly sidebarCollapsed?: boolean
+  readonly expandedSidebarGroups?: readonly string[]
+}
+
+let bootDraftConsumed = false
+const bootChromeConsumed = new Set<string>()
+let pendingUiSessionPatch: Record<string, unknown> = {}
+let uiSessionFlushTimer: ReturnType<typeof setTimeout> | null = null
+
+function readBootUiSessionFromDom(): DurableUiSessionPatch | null {
+  try {
+    if (typeof document === 'undefined') return null
+    const raw = document.documentElement?.getAttribute('data-sage-ui-session')
+    if (raw === null || raw === undefined || raw === '') return null
+    const parsed: unknown = JSON.parse(raw)
+    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? parsed as DurableUiSessionPatch
+      : null
+  } catch {
+    return null
+  }
+}
+
+export function resetBootUiSessionConsumedForTest(): void {
+  bootDraftConsumed = false
+  bootChromeConsumed.clear()
+  if (uiSessionFlushTimer !== null) {
+    clearTimeout(uiSessionFlushTimer)
+    uiSessionFlushTimer = null
+  }
+  pendingUiSessionPatch = {}
+}
+
+export function readBootCommandRecents(): readonly string[] {
+  const boot = readBootUiSessionFromDom()
+  if (!Array.isArray(boot?.commandRecents)) return []
+  return boot.commandRecents.filter((item): item is string => typeof item === 'string' && item !== '' && item.length <= 64).slice(0, 8)
+}
+
+function canAutoSyncUiSessionToService(): boolean {
+  if (typeof fetch !== 'function' || typeof document === 'undefined') return false
+  if (typeof (fetch as { readonly mock?: unknown }).mock === 'object') {
+    return document.documentElement?.getAttribute('data-sage-ui-session-sync') === 'true'
+  }
+  if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent)) {
+    return document.documentElement?.getAttribute('data-sage-ui-session-sync') === 'true'
+  }
+  return true
+}
+
+export async function persistUiSessionPatchNow(
+  patch: DurableUiSessionPatch,
+  fetcher: typeof fetch = fetch,
+): Promise<boolean> {
+  try {
+    const response = await fetcher(SAGE_SETTINGS_PATH, {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ family: 'uiSession', patch }),
+    })
+    if (!response.ok) return false
+    const receipt: unknown = await response.json()
+    return receipt !== null && typeof receipt === 'object' && (receipt as { readonly state?: unknown }).state === 'saved'
+  } catch {
+    return false
+  }
+}
+
+export function schedulePersistUiSessionPatch(patch: DurableUiSessionPatch): void {
+  if (!canAutoSyncUiSessionToService()) return
+  pendingUiSessionPatch = { ...pendingUiSessionPatch, ...patch }
+  if (uiSessionFlushTimer !== null) clearTimeout(uiSessionFlushTimer)
+  uiSessionFlushTimer = setTimeout(() => {
+    uiSessionFlushTimer = null
+    const snapshot = pendingUiSessionPatch as DurableUiSessionPatch
+    pendingUiSessionPatch = {}
+    void persistUiSessionPatchNow(snapshot)
+  }, 600)
+}
+
+export function buildBoundedDraftRecord(drafts: ReadonlyMap<string, string>): Record<string, string> {
   const entries: Record<string, string> = {}
   let count = 0
   for (const [key, text] of drafts.entries()) {
-    if (key === '' || text === '') continue
+    if (key === '' || key.length > 128 || text === '') continue
     if (count >= MAX_RECOVERY_DRAFTS) break
     entries[key] = text.length > MAX_RECOVERY_DRAFT_CHARS ? text.slice(0, MAX_RECOVERY_DRAFT_CHARS) : text
     count += 1
   }
+  return entries
+}
+
+/**
+ * UX-W3-1 + ADR-0642 (SRG-03): flush per-matter draft text on pagehide/beforeunload AND schedule
+ * sealed `sage.settings.v1` `uiSession` persistence across full app restarts. Zero localStorage.
+ */
+export function writeDraftRecoveryBag(drafts: ReadonlyMap<string, string>): void {
+  const entries = buildBoundedDraftRecord(drafts)
+  const count = Object.keys(entries).length
   writeSessionWindowBag({ [DRAFT_RECOVERY_KEY]: count > 0 ? entries : null })
+}
+
+export function schedulePersistDraftsToUiSession(drafts: ReadonlyMap<string, string>): void {
+  schedulePersistUiSessionPatch({ draftsByMatter: buildBoundedDraftRecord(drafts) })
 }
 
 export function consumeDraftRecoveryBag(): Record<string, string> {
   const bag = readSessionWindowBag()
   const raw = bag[DRAFT_RECOVERY_KEY]
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return {}
-  const restored: Record<string, string> = {}
-  let count = 0
-  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
-    if (count >= MAX_RECOVERY_DRAFTS) break
-    if (key !== '' && typeof value === 'string' && value !== '') {
-      restored[key] = value.length > MAX_RECOVERY_DRAFT_CHARS ? value.slice(0, MAX_RECOVERY_DRAFT_CHARS) : value
-      count += 1
+  if (raw !== null && raw !== undefined && typeof raw === 'object' && !Array.isArray(raw)) {
+    const restored: Record<string, string> = {}
+    let count = 0
+    for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+      if (count >= MAX_RECOVERY_DRAFTS) break
+      if (key !== '' && key.length <= 128 && typeof value === 'string' && value !== '') {
+        restored[key] = value.length > MAX_RECOVERY_DRAFT_CHARS ? value.slice(0, MAX_RECOVERY_DRAFT_CHARS) : value
+        count += 1
+      }
+    }
+    writeSessionWindowBag({ [DRAFT_RECOVERY_KEY]: null })
+    bootDraftConsumed = true
+    return restored
+  }
+  if (!bootDraftConsumed) {
+    bootDraftConsumed = true
+    const boot = readBootUiSessionFromDom()?.draftsByMatter
+    if (boot !== undefined && boot !== null && typeof boot === 'object' && !Array.isArray(boot)) {
+      const restored: Record<string, string> = {}
+      let count = 0
+      for (const [key, value] of Object.entries(boot)) {
+        if (count >= MAX_RECOVERY_DRAFTS) break
+        if (key !== '' && key.length <= 128 && typeof value === 'string' && value !== '') {
+          restored[key] = value.length > MAX_RECOVERY_DRAFT_CHARS ? value.slice(0, MAX_RECOVERY_DRAFT_CHARS) : value
+          count += 1
+        }
+      }
+      return restored
     }
   }
-  writeSessionWindowBag({ [DRAFT_RECOVERY_KEY]: null })
-  return restored
+  return {}
 }
 
 export function writeUiChromeRecoveryBag(patch: PersistedUiChromeState): void {
@@ -166,7 +280,7 @@ export function writeUiChromeRecoveryBag(patch: PersistedUiChromeState): void {
   if (typeof patch.sidebarCollapsed === 'boolean') next.sidebarCollapsed = patch.sidebarCollapsed
   if (typeof patch.rightRailClosed === 'boolean') next.rightRailClosed = patch.rightRailClosed
   if (Array.isArray(patch.expandedSidebarGroups)) {
-    next.expandedSidebarGroups = patch.expandedSidebarGroups.filter((id): id is string => typeof id === 'string' && id !== '').slice(0, 64)
+    next.expandedSidebarGroups = patch.expandedSidebarGroups.filter((id): id is string => typeof id === 'string' && id !== '').slice(0, 24)
   }
   writeSessionWindowBag({ [UI_CHROME_RECOVERY_KEY]: next })
 }
@@ -174,18 +288,33 @@ export function writeUiChromeRecoveryBag(patch: PersistedUiChromeState): void {
 export function consumeUiChromeRecoveryField<K extends keyof PersistedUiChromeState>(key: K): PersistedUiChromeState[K] | undefined {
   const bag = readSessionWindowBag()
   const raw = bag[UI_CHROME_RECOVERY_KEY]
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
-  const record = raw as Record<string, unknown>
-  const value = record[key]
-  if (value === undefined) return undefined
-  const next = { ...record }
-  delete next[key]
-  writeSessionWindowBag({ [UI_CHROME_RECOVERY_KEY]: Object.keys(next).length > 0 ? next : null })
-  if (key === 'sidebarCollapsed' || key === 'rightRailClosed') {
-    return (typeof value === 'boolean' ? value : undefined) as PersistedUiChromeState[K] | undefined
+  if (raw !== null && raw !== undefined && typeof raw === 'object' && !Array.isArray(raw)) {
+    const record = raw as Record<string, unknown>
+    const value = record[key]
+    if (value !== undefined) {
+      const next = { ...record }
+      delete next[key]
+      writeSessionWindowBag({ [UI_CHROME_RECOVERY_KEY]: Object.keys(next).length > 0 ? next : null })
+      bootChromeConsumed.add(key)
+      if (key === 'sidebarCollapsed' || key === 'rightRailClosed') {
+        return (typeof value === 'boolean' ? value : undefined) as PersistedUiChromeState[K] | undefined
+      }
+      if (key === 'expandedSidebarGroups' && Array.isArray(value)) {
+        return value.filter((id): id is string => typeof id === 'string' && id !== '').slice(0, 24) as unknown as PersistedUiChromeState[K]
+      }
+    }
   }
-  if (key === 'expandedSidebarGroups' && Array.isArray(value)) {
-    return value.filter((id): id is string => typeof id === 'string' && id !== '').slice(0, 64) as unknown as PersistedUiChromeState[K]
+  if (!bootChromeConsumed.has(key)) {
+    bootChromeConsumed.add(key)
+    const boot = readBootUiSessionFromDom()
+    if (boot !== null) {
+      if (key === 'sidebarCollapsed' && typeof boot.sidebarCollapsed === 'boolean') {
+        return boot.sidebarCollapsed as PersistedUiChromeState[K]
+      }
+      if (key === 'expandedSidebarGroups' && Array.isArray(boot.expandedSidebarGroups)) {
+        return boot.expandedSidebarGroups.filter((id): id is string => typeof id === 'string' && id !== '').slice(0, 24) as unknown as PersistedUiChromeState[K]
+      }
+    }
   }
   return undefined
 }

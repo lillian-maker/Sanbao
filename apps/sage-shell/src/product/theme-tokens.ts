@@ -267,7 +267,7 @@ const FASHION_EDITORIAL: SageStyleOverlay = Object.freeze({
   'brand-action-hover': '#2b2b2b',
   'tag-text': '#6b3f2e',
   accent: '#d5273c',
-  radius: '3px',
+  radius: '10px',
   shadow: '0 10px 28px rgba(17, 17, 17, 0.08), 0 1px 2px rgba(17, 17, 17, 0.04)',
   motion: '160ms cubic-bezier(0.22, 1, 0.36, 1)',
 })

@@ -1,21 +1,31 @@
 {
-  "schemaVersion": "1.0",
-  "generatedAt": "2026-12-07",
+  "schemaVersion": "1.2",
+  "generatedAt": "2026-12-08",
   "sourceAuthority": {
     "figmaTopology": "dnmr3E1NLP19pX3X3ZSRxo (ADR-0631)",
     "designMd": "apps/sage-shell/DESIGN.md",
-    "designMdCli": "@google/design.md@0.4.0"
+    "designMdVersion": "2.7",
+    "designMdCli": "@google/design.md@0.4.0",
+    "closureAdr": "docs/adr/ADR-0642.md",
+    "closureSpec": "docs/specs/2026-12-08-sage-full-closure-and-stitch-redesign-spec.md"
   },
   "stitch": {
+    "mcpEndpoint": "https://stitch.googleapis.com/mcp/v2",
     "projectId": "9802098687329149060",
     "projectTitle": "Sage2.0",
-    "designMdNodeId": "node_6465864095221638907",
-    "designMdSourceAsset": "assets/canvas_node_node_6465864095221638907",
-    "designSystemAsset": null
+    "projectType": "DESIGN_V2",
+    "designMdNodeId": "node_7051428679362049440",
+    "designMdSourceUri": "DESIGN.md",
+    "legacyDesignMdNodeIds": [
+      "node_13107538904786091565",
+      "node_6465864095221638907",
+      "node_10779816516079940792"
+    ]
   },
   "exports": {
     "dtcg": "assets/stitch-design-system/tokens.dtcg.json",
-    "cssVars": "assets/stitch-design-system/tokens.css"
+    "cssVars": "assets/stitch-design-system/tokens.css",
+    "tailwindConfig": "assets/stitch-design-system/tailwind.config.js"
   },
   "screens": [
     {
@@ -30,6 +40,28 @@
       "screenName": "projects/9802098687329149060/screens/876522dce12d4fedbc84698cae8621aa",
       "title": "Sage AgenticOS 任务会话与审批坞",
       "deviceType": "DESKTOP"
+    },
+    {
+      "slug": "sage-rounded-dialog-system",
+      "canvasNodeId": "node_4377864920773457872",
+      "sourceUri": "screens/sage-rounded-dialog-system/index.html",
+      "title": "Sage 2.7 圆角模态对话框体系",
+      "deviceType": "DESKTOP",
+      "width": 1440,
+      "height": 900,
+      "htmlPath": "assets/stitch-design-system/screens/sage-rounded-dialog-system.html",
+      "screenshotPath": "assets/stitch-design-system/screens/sage-rounded-dialog-system.png"
+    },
+    {
+      "slug": "sage-editorial-rounded-session",
+      "canvasNodeId": "node_15036800567861827009",
+      "sourceUri": "screens/sage-editorial-rounded-session/index.html",
+      "title": "Sage 2.7 圆角会话画布与输入区",
+      "deviceType": "DESKTOP",
+      "width": 1440,
+      "height": 900,
+      "htmlPath": "assets/stitch-design-system/screens/sage-editorial-rounded-session.html",
+      "screenshotPath": "assets/stitch-design-system/screens/sage-editorial-rounded-session.png"
     }
   ]
 }

@@ -3,7 +3,12 @@
  *  to boost a `recent` id list — this module only owns the bounded read/write of that list.
  *  Session scope is deliberate: Blender's recents are per-workspace-session, and a page you
  *  jumped to yesterday is not evidence you want it first today. */
-import { readSessionWindowBag, writeSessionWindowBag } from '../session/session-window-bag.js'
+import {
+  readBootCommandRecents,
+  readSessionWindowBag,
+  schedulePersistUiSessionPatch,
+  writeSessionWindowBag,
+} from '../session/session-window-bag.js'
 
 const BAG_KEY = 'sageCommandRecents'
 const MAX_RECENTS = 8
@@ -14,13 +19,15 @@ function isIdList(value: unknown): value is readonly string[] {
 
 export function readCommandRecents(): readonly string[] {
   const raw = readSessionWindowBag()[BAG_KEY]
-  return isIdList(raw) ? raw.slice(-MAX_RECENTS) : []
+  if (isIdList(raw)) return raw.slice(-MAX_RECENTS)
+  return readBootCommandRecents().slice(-MAX_RECENTS)
 }
 
 /** Records one pick: dedup, then append so the LAST element is the newest (rankCommands reads
  *  `lastIndexOf`, which is exactly that contract). Over the bound, the oldest drops off. */
 export function recordCommandPick(id: string): void {
-  if (id === '') return
+  if (id === '' || id.length > 64) return
   const next = [...readCommandRecents().filter((entry) => entry !== id), id].slice(-MAX_RECENTS)
   writeSessionWindowBag({ [BAG_KEY]: next })
+  schedulePersistUiSessionPatch({ commandRecents: next })
 }

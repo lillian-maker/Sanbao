@@ -11,7 +11,7 @@ import { Modal } from './ui/dialog.js'
 import { MenuSurface } from './ui/menu-surface.js'
 import type { DesktopAppUpdaterStatus } from './client/client-readout-parsers.js'
 import type { DesktopReadState } from './session/session-controller.js'
-import { consumeUiChromeRecoveryField, writeUiChromeRecoveryBag } from './session/session-window-bag.js'
+import { consumeUiChromeRecoveryField, schedulePersistUiSessionPatch, writeUiChromeRecoveryBag } from './session/session-window-bag.js'
 import { runDesktopUpdaterAction } from './session/governance.js'
 import { DESKTOP_COPY } from './ui/copy-catalog.js'
 import { useDesktopCopy, useDesktopLocale } from './ui/i18n.js'
@@ -318,6 +318,14 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
   const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(() => new Set(consumeUiChromeRecoveryField('expandedSidebarGroups') ?? []))
   const chromeRef = useRef({ collapsed, expandedGroups })
   chromeRef.current = { collapsed, expandedGroups }
+  const chromeMountedRef = useRef(false)
+  useEffect(() => {
+    if (!chromeMountedRef.current) { chromeMountedRef.current = true; return }
+    schedulePersistUiSessionPatch({
+      sidebarCollapsed: collapsed,
+      expandedSidebarGroups: [...expandedGroups].slice(0, 24),
+    })
+  }, [collapsed, expandedGroups])
   useEffect(() => {
     if (typeof window === 'undefined') return
     const flushChrome = () => writeUiChromeRecoveryBag({

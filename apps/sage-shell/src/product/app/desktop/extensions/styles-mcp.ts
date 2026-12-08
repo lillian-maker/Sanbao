@@ -3,7 +3,10 @@
  * using existing `--sage-*` semantic variables and zero shadows on ordinary cards).
  */
 export const SAGE_DESKTOP_MCP_CSS: string = `
-.sage-desktop .sg-mcp-v2 { display: flex; flex-direction: column; gap: 16px; }
+.sage-desktop .sg-mcp-v2 { display: flex; flex-direction: column; gap: 12px; }
+.sage-desktop .sg-mcp-v2 > .sg-segmented { align-self: flex-start; border-radius: 999px; }
+.sage-desktop .sg-mcp-v2 > .sg-segmented .sg-segmented-item { border-radius: 999px; padding: 0 16px; }
+.sage-desktop .sg-mcp-v2 > .sg-mcp-v2 { max-height: 36dvh; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
 .sage-desktop .sg-mcp-preset-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .sage-desktop .sg-mcp-preset-card { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); text-align: left; }
 .sage-desktop .sg-mcp-preset-card.is-active { border-color: var(--sage-brand-border); background: var(--sage-raised); }
@@ -22,6 +25,6 @@ export const SAGE_DESKTOP_MCP_CSS: string = `
 .sage-desktop .sg-mcp-probe-meta { font-size: var(--sage-fs-sm); color: var(--sage-muted); }
 .sage-desktop .sg-mcp-tool-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .sage-desktop .sg-mcp-tool-chip { padding: 4px 8px; border-radius: 6px; background: var(--sage-raised); border: 1px solid var(--sage-border-tertiary); color: var(--sage-ink); font-size: var(--sage-fs-xs); }
-.sage-desktop .sg-mcp-footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.sage-desktop .sg-mcp-footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--sage-divider); }
 .sage-desktop .sg-approval-tier-note { margin: 4px 0 0; font-size: var(--sage-fs-sm); color: var(--sage-muted); }
 `

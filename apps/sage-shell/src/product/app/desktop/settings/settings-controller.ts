@@ -12,12 +12,14 @@ import {
   parseOnboardingPatch,
   parseShortcutSettingsPatch,
   parseTokenLimitPatch,
+  parseUiSessionPatch,
   parseUsageThresholdPatch,
   readAccessibilitySettingsValues,
   readGeneralSettingsValues,
   readNotificationSettingsValues,
   readOnboardingSettingsValues,
   readShortcutSettingsValues,
+  readUiSessionSettingsValues,
   readUsageThresholdValues,
   type AccessibilitySettingsValues,
   type GeneralSettingsValues,
@@ -26,6 +28,7 @@ import {
   type OnboardingSettingsValues,
   type SettingsFamily,
   type ShortcutSettingsValues,
+  type UiSessionSettingsValues,
   type UsageThresholdValues } from '../../../../appservice/contracts.js'
 import { SAGE_SETTINGS_PATH } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
@@ -43,6 +46,8 @@ export interface SettingsState {
   readonly notifications: NotificationSettingsValues
   /** Wave 2 (ADR-0636): Dynamic Type scale preference. */
   readonly accessibility: AccessibilitySettingsValues
+  /** ADR-0642 (SRG-03): Cold-restart durable drafts, command recents, and sidebar fold state. */
+  readonly uiSession: UiSessionSettingsValues
 }
 
 export type SettingsRead =
@@ -78,6 +83,8 @@ export interface SettingsController {
   readonly saveAccessibility?: (patch: Partial<AccessibilitySettingsValues>) => Promise<SettingsSaveResult>
   /** NA-03: same settings POST seam for local device token limits. */
   readonly saveLocalTokenLimits?: (patch: Partial<LocalTokenLimitValues>) => Promise<SettingsSaveResult>
+  /** ADR-0642 (SRG-03): cold-restart UI continuity persistence seam. */
+  readonly saveUiSession?: (patch: Partial<UiSessionSettingsValues>) => Promise<SettingsSaveResult>
 }
 
 type SettingsFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
@@ -116,7 +123,8 @@ export function classifySettingsRead(input: unknown): SettingsRead {
       usage: readUsageThresholdValues(families.usage),
       onboarding: readOnboardingSettingsValues(families.onboarding),
       notifications: readNotificationSettingsValues(families.notifications),
-      accessibility: readAccessibilitySettingsValues(families.accessibility) },
+      accessibility: readAccessibilitySettingsValues(families.accessibility),
+      uiSession: readUiSessionSettingsValues(families.uiSession) },
     savedAt }
 }
 
@@ -138,7 +146,7 @@ export async function readSettings(
 
 async function postSettingsPatch(
   family: SettingsFamily | 'tokenLimits',
-  patch: Partial<GeneralSettingsValues> | Partial<ShortcutSettingsValues> | Partial<UsageThresholdValues> | Partial<OnboardingSettingsValues> | Partial<NotificationSettingsValues> | Partial<AccessibilitySettingsValues> | Partial<LocalTokenLimitValues>,
+  patch: Partial<GeneralSettingsValues> | Partial<ShortcutSettingsValues> | Partial<UsageThresholdValues> | Partial<OnboardingSettingsValues> | Partial<NotificationSettingsValues> | Partial<AccessibilitySettingsValues> | Partial<LocalTokenLimitValues> | Partial<UiSessionSettingsValues>,
   fetcher: SettingsFetch,
   createSignal: () => AbortSignal,
 ): Promise<boolean> {
@@ -264,6 +272,15 @@ export function createSettingsController(options: {
       publish({ ...current, saving: true, lastSave: 'idle' })
       const normalized = parseTokenLimitPatch(patch)
       const confirmed = normalized === undefined ? false : await postSettingsPatch('tokenLimits', normalized, fetcher, createSignal)
+      const read = await authoritativeRead()
+      const outcome = confirmed && read.kind === 'read' ? 'saved' as const : 'refused' as const
+      publish({ read, saving: false, lastSave: outcome })
+      return { outcome, read }
+    }),
+    saveUiSession: (patch) => enqueue(async (): Promise<SettingsSaveResult> => {
+      publish({ ...current, saving: true, lastSave: 'idle' })
+      const normalized = parseUiSessionPatch(patch)
+      const confirmed = normalized === undefined ? false : await postSettingsPatch('uiSession', normalized, fetcher, createSignal)
       const read = await authoritativeRead()
       const outcome = confirmed && read.kind === 'read' ? 'saved' as const : 'refused' as const
       publish({ read, saving: false, lastSave: outcome })

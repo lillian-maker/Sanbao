@@ -4,6 +4,7 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0642 | 全景审计收口与 Stitch 2.7 圆角对话框重设计：`DESIGN.md` v2.7 与 Stitch V2 画布资产沉淀、`FASHION_EDITORIAL.radius` 升至 `10px` 及全主题 `6/10/14/999px` 四层结构圆角与弹窗解剖统一（D1）；流式→落盘 `t{N}:answer` 原地 DOM 恒常性与 `sage.settings.v1` `uiSession` 跨冷启草稿/最近命令/侧栏持久化（D2）；自动化空流程智能默认、开工卡诚实文案、`release-update-feed.sh` 公证 `.zip` 更新源串联与 4 项跨境试点技能入精选市场（D3）。 | accepted（2026-12-08） | [Note](../notes/implemented/surface/2026-12-08-sage-full-closure-and-stitch-dialog-redesign.md) |
 | ADR-0641 | Sage 桌面端 Track 4B：历史兼容 `DARK_MODE_STYLE` 对比度调优，保留冷石板深色表面与主按钮底色，将语义/链接/未读色对齐 `SAGE_APPROVED_PAINTS.sage.dark` 并提升 `faint`/`brand`/`focus`/`action-hover`/`border` 至 WCAG AA (`>= 4.5:1`) 与 1.4.11 (`>= 3.0:1`)。 | accepted（2026-12-08） | [Note](../notes/implemented/surface/2026-12-08-sage-uiux-track4b-legacy-dark-wcag-contrast.md) |
 | ADR-0640 | Sage 桌面端 Track 4A：12 份桌面样式表全部 669 处裸 `font-size: Npx` 迁移至 7 级 `var(--sage-fs-*)` 语义令牌（同步放宽 30 处紧行高），新增 `compact (~90%)` 动态字号档（`10/11/12/12.5/14.5/18/25 px`）并固化零裸 `px` 单测棘轮。 | accepted（2026-12-08） | [Note](../notes/implemented/surface/2026-12-08-sage-uiux-track4a-full-font-tokens-and-compact-scale.md) |
 | ADR-0639 | Sage 桌面端 UI/UX 工艺升级 Wave 4：`CiteStrip` 工具实测引用分级（已核验 vs 模型外链）、高风险审批视觉隔离与两段确认、Composer 一级规划开关/专家权限档位/锁定带摘要新建、自适应多行消息编辑、计划步骤行内微调、MCP 卖家化渐进披露、任务/知识/资产二级分面与一键清空及侧栏折叠箭头解耦。 | accepted（2026-12-08） | [Note](../notes/implemented/surface/2026-12-08-sage-uiux-wave4-trust-composer-and-facets.md) |

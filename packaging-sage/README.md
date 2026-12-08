@@ -316,3 +316,14 @@ bash packaging-sage/tests/fixture-test.sh
 ```
 
 The fixture test never creates a certificate, signs an app, or creates a DMG.
+
+For notarized `distribution: release` batches (`signing.notarized: true`), generate the Squirrel.Mac `.zip` archive and static `latest-mac.json` update feed from the stapled `Sage.app`:
+
+```bash
+bash packaging-sage/release-update-feed.sh \
+  --app packaging-sage/staging/Sage.app \
+  --url https://downloads.example.com/releases/Sage-0.2.5-mac.zip \
+  --plan
+```
+
+Passing `--execute` verifies `Sage.app.notarization-receipt.json` (`Accepted`), packages `packaging-sage/release/Sage-<version>-mac.zip` via `ditto -c -k --keepParent`, and atomically emits `packaging-sage/release/latest-mac.json` via `packaging-sage/scripts/write-update-manifest.mjs`. Unnotarized or non-HTTPS feeds are refused fail-closed.

@@ -1,0 +1,324 @@
+<!DOCTYPE html><html lang="zh-CN"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sage 2.7 圆角会话画布与输入区</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="61c4a270f3d68b03===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#111111',
+        'on-primary': '#ffffff',
+        'primary-hover': '#2b2b2b',
+        'brand': '#d5273c',
+        'unread': '#c8102e',
+        'on-brand': '#ffffff',
+        'canvas': '#fbfaf7',
+        'sidebar': '#f3f0ea',
+        'surface': '#ffffff',
+        'raised': '#f4f0e8',
+        'overlay': '#ece8e0',
+        'ink': '#111111',
+        'muted': '#4f4a43',
+        'faint': '#6b665e',
+        'border': '#dfd9ce',
+        'border-tertiary': '#ebe6dd',
+        'success': '#2e7d5b',
+        'warning': '#9a5b13',
+        'danger': '#b44949',
+        'dark-canvas': '#0e0d0c',
+        'dark-sidebar': '#161412',
+        'dark-surface': '#1a1815',
+        'dark-raised': '#221f1b',
+        'dark-overlay': '#2b2722',
+        'dark-ink': '#f3f0ea',
+        'dark-muted': '#bdb6aa',
+        'dark-primary': '#f3f0ea',
+        'dark-on-primary': '#111111',
+        'dark-brand': '#f25f71',
+        'dark-success': '#5bb98c',
+        'dark-warning': '#e0a458',
+        'dark-danger': '#f28b8b',
+      },
+      borderRadius: {
+        'control': '6px',
+        'block': '10px',
+        'card': '14px',
+        'pill': '999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Manrope"', 'sans-serif'],
+        'headline': ['"Manrope"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'caption': ['"Manrope"', 'sans-serif'],
+        'badge': ['"Manrope"', 'sans-serif'],
+        'mono': ['"Cousine"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.025em', fontWeight: '600' }],
+        'headline-page': ['20px', { lineHeight: '28px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'headline-section': ['16px', { lineHeight: '24px', letterSpacing: '-0.012em', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '24px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', fontWeight: '500' }],
+        'caption-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.01em', fontWeight: '400' }],
+        'badge-xs': ['11px', { lineHeight: '16px', letterSpacing: '0.02em', fontWeight: '600' }],
+        'mono-code': ['12px', { lineHeight: '19px', fontWeight: '400' }],
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
+      font-kerning: normal;
+      font-optical-sizing: auto;
+      -webkit-font-smoothing: antialiased;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .sage-shadow-floating {
+      box-shadow: 0 12px 32px rgba(17, 17, 17, 0.08), 0 2px 6px rgba(17, 17, 17, 0.04);
+    }
+  </style>
+</head>
+<body class="bg-canvas text-ink min-h-[900px] antialiased" data-stitch-vh="min-h-[900px]===min-h-screen">
+  <div class="min-h-[900px] w-full flex bg-canvas" data-stitch-vh="min-h-[900px]===min-h-screen">
+
+    <!-- 256px #f3f0ea Left Sidebar Rail -->
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary min-h-[900px] flex flex-col justify-between p-lg select-none" data-stitch-vh="min-h-[900px]===min-h-screen">
+      <div class="flex flex-col gap-lg">
+        <!-- Brand Header -->
+        <div class="flex items-center justify-between px-sm py-xs">
+          <div class="flex items-center gap-sm">
+            <span class="w-5 h-5 rounded-control bg-primary text-on-primary flex items-center justify-center font-headline text-badge-xs" data-design-text-token="badge-xs">S</span>
+            <span class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">Sage</span>
+            <span class="px-xs py-0 rounded-pill bg-overlay text-muted font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">2.7</span>
+          </div>
+          <span class="w-2 h-2 rounded-pill bg-brand" aria-hidden="true"></span>
+        </div>
+
+        <!-- Locked Navigation Topology -->
+        <nav aria-label="主导航" class="flex flex-col gap-xs">
+          <a href="#" class="flex items-center gap-md px-md py-sm rounded-control text-ink hover:bg-overlay font-body text-body-sm transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg>
+            <span data-design-text-token="body-sm">新任务</span>
+          </a>
+          <a href="#" class="flex items-center gap-md px-md py-sm rounded-control text-muted hover:bg-overlay hover:text-ink font-body text-body-sm transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+            <span data-design-text-token="body-sm">搜索</span>
+          </a>
+          <a href="#" class="flex items-center justify-between px-md py-sm rounded-control bg-overlay text-ink font-body text-body-sm">
+            <span class="flex items-center gap-md">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+              <span data-design-text-token="body-sm">进行中</span>
+            </span>
+            <span class="px-sm py-0 rounded-pill bg-unread text-on-brand font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">1</span>
+          </a>
+          <a href="#" class="flex items-center gap-md px-md py-sm rounded-control text-muted hover:bg-overlay hover:text-ink font-body text-body-sm transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg>
+            <span data-design-text-token="body-sm">收件</span>
+          </a>
+          <a href="#" class="flex items-center gap-md px-md py-sm rounded-control text-muted hover:bg-overlay hover:text-ink font-body text-body-sm transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>
+            <span data-design-text-token="body-sm">成果</span>
+          </a>
+
+          <div class="my-xs border-t border-border-tertiary"></div>
+
+          <a href="#" class="flex items-center gap-md px-md py-sm rounded-control text-muted hover:bg-overlay hover:text-ink font-body text-body-sm transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
+            <span data-design-text-token="body-sm">专家</span>
+          </a>
+          <a href="#" class="flex items-center gap-md px-md py-sm rounded-control text-muted hover:bg-overlay hover:text-ink font-body text-body-sm transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path></svg>
+            <span data-design-text-token="body-sm">知识中心</span>
+          </a>
+          <a href="#" class="flex items-center gap-md px-md py-sm rounded-control text-muted hover:bg-overlay hover:text-ink font-body text-body-sm transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="8" x="3" y="3" rx="2"></rect><path d="M7 11v4a2 2 0 0 0 2 2h4"></path><rect width="8" height="8" x="13" y="13" rx="2"></rect></svg>
+            <span data-design-text-token="body-sm">扩展</span>
+          </a>
+          <a href="#" class="flex items-center gap-md px-md py-sm rounded-control text-muted hover:bg-overlay hover:text-ink font-body text-body-sm transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
+            <span data-design-text-token="body-sm">自动化</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Bottom Workspace Account -->
+      <div class="pt-md border-t border-border-tertiary flex items-center justify-between px-sm">
+        <div class="flex items-center gap-md">
+          <div class="w-7 h-7 rounded-pill bg-overlay text-ink flex items-center justify-center font-badge text-badge-xs" data-design-text-token="badge-xs">林</div>
+          <div class="flex flex-col">
+            <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">跨境合规工作台</span>
+            <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">EU / UK 运营组</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Editorial Session Canvas -->
+    <main class="flex-1 min-h-[900px] flex flex-col justify-between bg-canvas" data-stitch-vh="min-h-[900px]===min-h-screen">
+      <!-- Sticky Top Line -->
+      <header class="sticky top-0 z-10 px-2xl py-md border-b border-border-tertiary bg-canvas/90 backdrop-blur-md flex items-center justify-between">
+        <div class="flex items-center gap-md">
+          <span class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">欧洲站新品 Listing 合规审校</span>
+          <span class="px-sm py-0 rounded-pill bg-raised border border-border-tertiary text-muted font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">DE · FR · IT</span>
+        </div>
+        <div class="flex items-center gap-sm">
+          <span class="px-md py-xs rounded-pill bg-surface border border-border text-muted font-caption text-caption-sm" data-design-text-token="caption-sm">待审批 · 1 项</span>
+        </div>
+      </header>
+
+      <!-- Centered 780px Conversation Column -->
+      <div class="flex-1 w-full max-w-[780px] mx-auto px-xl py-xl flex flex-col gap-xl">
+
+        <!-- 1. Right-Aligned 14px Rounded User Chat Bubble -->
+        <div class="flex justify-end">
+          <div class="max-w-[560px] bg-sidebar border border-border-tertiary rounded-card px-lg py-md text-ink font-body text-body-md" data-design-text-token="body-md">
+            核查欧洲站新品 Listing 合规风险并生成整改清单
+          </div>
+        </div>
+
+        <!-- 2. Open Assistant Reply (Level 0 Canvas) -->
+        <article class="flex flex-col gap-md">
+          <!-- Heading with 6px crimson square heading marker -->
+          <div class="flex items-center gap-md">
+            <span class="bg-brand shrink-0" style="width: 6px; height: 6px;" aria-hidden="true"></span>
+            <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">欧洲站新品 Listing 合规风险核查与整改清单</h2>
+          </div>
+
+          <p class="font-body text-body-md text-ink text-pretty" data-design-text-token="body-md">
+            已完成 DE、FR、IT 三站点新品详情页、类目属性与包装环保声明比对，共定位 3 项需在发布前完成整改的合规风险：
+          </p>
+
+          <!-- 10px Rounded Compliance Findings Table -->
+          <div class="rounded-block border border-border bg-surface overflow-hidden">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-raised border-b border-border-tertiary font-caption text-caption-sm text-muted">
+                  <th class="px-lg py-sm font-normal" data-design-text-token="caption-sm">站点 / 维度</th>
+                  <th class="px-lg py-sm font-normal min-w-[96px]" data-design-text-token="caption-sm">风险等级</th>
+                  <th class="px-lg py-sm font-normal" data-design-text-token="caption-sm">核查发现</th>
+                  <th class="px-lg py-sm font-normal" data-design-text-token="caption-sm">整改动作</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border-tertiary font-body text-body-sm text-ink tabular-nums">
+                <tr>
+                  <td class="px-lg py-md" data-design-text-token="body-sm">DE · VerpackG 包装法</td>
+                  <td class="px-lg py-md">
+                    <span class="inline-block px-sm py-0 rounded-pill bg-danger/10 text-danger font-badge text-badge-xs" data-design-text-token="badge-xs">高风险</span>
+                  </td>
+                  <td class="px-lg py-md text-muted" data-design-text-token="body-sm">LUCID 注册号未关联当前品牌主体</td>
+                  <td class="px-lg py-md" data-design-text-token="body-sm">补录 DE389104221 并重新校验</td>
+                </tr>
+                <tr>
+                  <td class="px-lg py-md" data-design-text-token="body-sm">FR · Triman 回收标识</td>
+                  <td class="px-lg py-md">
+                    <span class="inline-block px-sm py-0 rounded-pill bg-warning/10 text-warning font-badge text-badge-xs" data-design-text-token="badge-xs">中风险</span>
+                  </td>
+                  <td class="px-lg py-md text-muted" data-design-text-token="body-sm">说明书附图缺少法语分类投放指引</td>
+                  <td class="px-lg py-md" data-design-text-token="body-sm">替换合规版 PDF 附件并同步属性</td>
+                </tr>
+                <tr>
+                  <td class="px-lg py-md" data-design-text-token="body-sm">EU · CE 能效声明</td>
+                  <td class="px-lg py-md">
+                    <span class="inline-block px-sm py-0 rounded-pill bg-raised text-muted font-badge text-badge-xs" data-design-text-token="badge-xs">待补充</span>
+                  </td>
+                  <td class="px-lg py-md text-muted" data-design-text-token="body-sm">EPREL 型号编码与标题功率描述偏差 5W</td>
+                  <td class="px-lg py-md" data-design-text-token="body-sm">统一标题额定功率为 45W</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- 999px Citation Trust Pills -->
+          <div class="flex flex-wrap items-center gap-sm pt-xs">
+            <span data-cite-trust="verified" class="inline-flex items-center gap-xs px-md py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs tabular-nums">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><path d="m9 11 3 3L22 4"></path></svg>
+              <span data-design-text-token="badge-xs">已核验 · 合规库</span>
+            </span>
+            <span data-cite-trust="unverified" class="inline-flex items-center gap-xs px-md py-xs rounded-pill bg-raised border border-border text-muted font-badge text-badge-xs tabular-nums">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+              <span data-design-text-token="badge-xs">模型外链</span>
+            </span>
+          </div>
+        </article>
+
+        <!-- 3. 14px Rounded High-Risk Approval Action Dock -->
+        <section aria-label="高风险操作审批" class="bg-surface border border-border border-l-[3px] border-l-danger rounded-card px-lg py-md sage-shadow-floating flex flex-col gap-md">
+          <div class="flex items-center justify-between gap-md">
+            <div class="flex items-center gap-sm">
+              <span class="px-sm py-0 rounded-pill bg-danger/10 text-danger font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">高风险 · 第 1 / 1 项</span>
+              <h3 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">批量写入整改后的 Listing 属性至欧洲站后台</h3>
+            </div>
+            <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">影响 3 个 SKU</span>
+          </div>
+
+          <label class="flex items-center gap-sm cursor-pointer select-none">
+            <input type="checkbox" checked class="w-4 h-4 rounded-control border-border text-danger focus:ring-0">
+            <span class="font-body text-body-sm text-muted" data-design-text-token="body-sm">已核对 DE / FR / EU 三项整改参数，仅授权本次受控写入</span>
+          </label>
+
+          <div class="pt-sm border-t border-border-tertiary flex items-center justify-between">
+            <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">两步确认已就绪 · 仅本次生效</span>
+            <div class="flex items-center gap-md">
+              <button type="button" class="px-lg py-sm rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-body-sm transition-colors" data-design-text-token="body-sm">暂不执行</button>
+              <button type="button" class="px-lg py-sm rounded-control bg-danger text-on-primary hover:opacity-90 font-body text-body-sm transition-opacity" data-design-text-token="body-sm">确认允许这一次</button>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Bottom 14px Rounded Composer Card -->
+      <div class="w-full max-w-[780px] mx-auto px-xl pb-xl">
+        <div class="bg-surface border border-border rounded-card px-lg py-md sage-shadow-floating flex flex-col gap-md">
+          <textarea rows="2" placeholder="补充整改约束，或指定优先发布的站点…" class="w-full resize-none border-0 bg-transparent p-0 text-ink placeholder:text-faint font-body text-body-md focus:ring-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-control"></textarea>
+
+          <div class="flex items-center justify-between gap-md pt-xs">
+            <!-- 999px Context Pills -->
+            <div class="flex flex-wrap items-center gap-sm">
+              <button type="button" class="inline-flex items-center gap-xs px-md py-xs rounded-pill bg-raised border border-border-tertiary text-ink font-caption text-caption-sm">
+                <span class="w-2 h-2 rounded-pill bg-brand" aria-hidden="true"></span>
+                <span data-design-text-token="caption-sm">主责：合规专家</span>
+              </button>
+              <button type="button" class="inline-flex items-center gap-xs px-md py-xs rounded-pill bg-raised border border-border-tertiary text-ink font-caption text-caption-sm">
+                <span class="w-2 h-2 rounded-pill bg-success" aria-hidden="true"></span>
+                <span data-design-text-token="caption-sm">规划 · 已开启</span>
+              </button>
+              <button type="button" class="inline-flex items-center gap-xs px-md py-xs rounded-pill bg-surface border border-border text-muted font-caption text-caption-sm">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                <span data-design-text-token="caption-sm">受控读写</span>
+              </button>
+            </div>
+
+            <!-- 10px Rounded Solid #111111 Send Button -->
+            <button type="button" aria-label="发送消息" class="w-9 h-9 rounded-block bg-primary hover:bg-primary-hover text-on-primary flex items-center justify-center transition-colors shrink-0">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+  </div>
+
+
+</body></html>

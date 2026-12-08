@@ -83,16 +83,48 @@ export function serveDesktopDocument(request: Request): Response | null {
   })
 }
 
+export interface BootUiSessionPayload {
+  readonly draftsByMatter: Readonly<Record<string, string>>
+  readonly commandRecents: readonly string[]
+  readonly sidebarCollapsed: boolean
+  readonly expandedSidebarGroups: readonly string[]
+}
+
+function escapeHtmlAttr(raw: string): string {
+  return raw
+    .replaceAll('&', '&amp;')
+    .replaceAll('"', '&quot;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+}
+
+function hasBootUiSessionContent(uiSession: BootUiSessionPayload | undefined): uiSession is BootUiSessionPayload {
+  if (uiSession === undefined) return false
+  return uiSession.sidebarCollapsed
+    || uiSession.commandRecents.length > 0
+    || uiSession.expandedSidebarGroups.length > 0
+    || Object.keys(uiSession.draftsByMatter).length > 0
+}
+
 export async function applyDesktopDocumentTextScale(
   response: Response | null,
   request: Request,
   textScale: SageTextScaleName,
+  uiSession?: BootUiSessionPayload,
 ): Promise<Response | null> {
-  if (response === null || textScale === 'standard' || request.method !== 'GET' || response.status !== 200) {
+  const injectUi = hasBootUiSessionContent(uiSession)
+  if (response === null || (textScale === 'standard' && !injectUi) || request.method !== 'GET' || response.status !== 200) {
     return response
   }
   const pathname = new URL(request.url).pathname
   if (pathname !== '/' && pathname !== '/index.html') return response
-  const html = (await response.text()).replace('data-sage-text-scale="standard"', `data-sage-text-scale="${textScale}"`)
+  let html = await response.text()
+  if (textScale !== 'standard') {
+    html = html.replace('data-sage-text-scale="standard"', `data-sage-text-scale="${textScale}"`)
+  }
+  if (injectUi) {
+    const encoded = escapeHtmlAttr(JSON.stringify(uiSession))
+    html = html.replace('<html lang="zh-CN"', `<html lang="zh-CN" data-sage-ui-session="${encoded}"`)
+  }
   return new Response(html, { status: response.status, headers: response.headers })
 }

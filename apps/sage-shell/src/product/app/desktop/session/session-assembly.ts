@@ -549,11 +549,12 @@ export function assembleConversation(input: AssemblyInput): readonly Conversatio
       ...(reasoning.length === 0 ? {} : { reasoning }),
     })
 
+    let textPartOrdinal = 0
     for (const part of turn.parts) {
       if (part.kind !== 'text') continue
       nodes.push({
         kind: 'answer',
-        key: `answer:${String(turn.runSeq)}:${String(turn.turn ?? 'null')}:${String(part.seq)}`,
+        key: `answer:${String(turn.runSeq)}:${String(turn.turn ?? 'null')}:${String(textPartOrdinal)}`,
         turn: turn.turn,
         markdown: part.text,
         // C2: streaming is a display state only — the poll result replaces it at turn end.
@@ -562,6 +563,7 @@ export function assembleConversation(input: AssemblyInput): readonly Conversatio
         ...(isLastTurn && input.mgtAdvisor !== undefined ? { mgtAdvisor: input.mgtAdvisor } : {}),
         ...(isLastTurn && input.localTokenWarning !== undefined ? { localTokenWarning: input.localTokenWarning } : {}),
       })
+      textPartOrdinal += 1
     }
 
     if (isLastTurn) {

@@ -17,6 +17,7 @@ import {
   readNotificationSettingsValues,
   readOnboardingSettingsValues,
   readShortcutSettingsValues,
+  readUiSessionSettingsValues,
   readUsageThresholdValues,
   type SettingsFamilies,
   type SettingsStatus,
@@ -74,6 +75,7 @@ export function createSettings(deps: SettingsStoreDeps): SettingsStore {
       onboarding: readOnboardingSettingsValues(null),
       notifications: readNotificationSettingsValues(null),
       accessibility: readAccessibilitySettingsValues(null),
+      uiSession: readUiSessionSettingsValues(null),
     }
     const absent: SettingsSnapshot = { families: defaults, savedAt: null, readState: 'absent', code: null }
     const unreadable = (code: string): SettingsSnapshot => ({ families: defaults, savedAt: null, readState: 'unreadable', code })
@@ -105,6 +107,7 @@ export function createSettings(deps: SettingsStoreDeps): SettingsStore {
           // defaults — in-app on, push/email off, DND off — which is the truth for that install.
           notifications: readNotificationSettingsValues(families?.notifications),
           accessibility: readAccessibilitySettingsValues(families?.accessibility),
+          uiSession: readUiSessionSettingsValues(families?.uiSession),
         },
         savedAt: record.savedAt,
         readState: 'read',
@@ -149,6 +152,9 @@ export function createSettings(deps: SettingsStoreDeps): SettingsStore {
         accessibility: request.family === 'accessibility'
           ? readAccessibilitySettingsValues({ ...current.families.accessibility, ...request.patch })
           : current.families.accessibility,
+        uiSession: request.family === 'uiSession'
+          ? readUiSessionSettingsValues({ ...current.families.uiSession, ...request.patch })
+          : current.families.uiSession,
       }
       const savedAt = deps.now()
       try {

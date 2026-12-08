@@ -5,7 +5,7 @@ import type { DesktopRead } from '../client/client.js'
 import { useNetworkStatus } from '../client/network-status.js'
 import { SUBMIT_GATE_SENTENCE, type DesktopSession, type DesktopSessionContext, type DesktopSessionAction } from './session.js'
 import { consumeSessionStream, queryDesktopAttemptStatus, submitDesktopSession, type SessionStreamReasoningBlock } from './session-transport.js'
-import { consumeDraftRecoveryBag, writeDraftRecoveryBag } from './session-window-bag.js'
+import { consumeDraftRecoveryBag, schedulePersistDraftsToUiSession, writeDraftRecoveryBag } from './session-window-bag.js'
 import {
   createSessionStreamBuffer,
   type SessionStreamBuffer,
@@ -130,6 +130,7 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
     if (text === '') draftsByMatterRef.current.delete(key)
     else draftsByMatterRef.current.set(key, text)
     setDraft(text)
+    schedulePersistDraftsToUiSession(draftsByMatterRef.current)
   }
   useEffect(() => {
     if (typeof window === 'undefined') return

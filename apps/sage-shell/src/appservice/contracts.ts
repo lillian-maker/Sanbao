@@ -2480,6 +2480,113 @@ export function parseAccessibilityPatch(value: unknown): Partial<AccessibilitySe
   return { textScale: scale }
 }
 
+/** ADR-0642 (SRG-03): bounded device-local UI continuity state (`sage.settings.v1` seventh family). */
+export interface UiSessionSettingsValues {
+  readonly draftsByMatter: Readonly<Record<string, string>>
+  readonly commandRecents: readonly string[]
+  readonly sidebarCollapsed: boolean
+  readonly expandedSidebarGroups: readonly string[]
+}
+
+export const MAX_UI_SESSION_DRAFTS = 16
+export const MAX_UI_SESSION_DRAFT_KEY_CHARS = 128
+export const MAX_UI_SESSION_DRAFT_CHARS = 8_192
+export const MAX_UI_SESSION_COMMAND_RECENTS = 8
+export const MAX_UI_SESSION_SIDEBAR_GROUPS = 24
+
+export const UI_SESSION_SETTINGS_DEFAULTS: UiSessionSettingsValues = {
+  draftsByMatter: {},
+  commandRecents: [],
+  sidebarCollapsed: false,
+  expandedSidebarGroups: [],
+}
+
+function sanitizeUiSessionDrafts(raw: unknown): Readonly<Record<string, string>> {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const out: Record<string, string> = {}
+  let count = 0
+  for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
+    if (count >= MAX_UI_SESSION_DRAFTS) break
+    if (key.length > 0 && key.length <= MAX_UI_SESSION_DRAFT_KEY_CHARS && typeof val === 'string' && val.length > 0) {
+      out[key] = val.length > MAX_UI_SESSION_DRAFT_CHARS ? val.slice(0, MAX_UI_SESSION_DRAFT_CHARS) : val
+      count += 1
+    }
+  }
+  return out
+}
+
+function sanitizeUiSessionIdList(raw: unknown, maxItems: number, maxChars: number): readonly string[] {
+  if (!Array.isArray(raw)) return []
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (const item of raw) {
+    if (typeof item === 'string' && item.length > 0 && item.length <= maxChars && !seen.has(item)) {
+      seen.add(item)
+      out.push(item)
+      if (out.length >= maxItems) break
+    }
+  }
+  return out
+}
+
+export function readUiSessionSettingsValues(value: unknown): UiSessionSettingsValues {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return UI_SESSION_SETTINGS_DEFAULTS
+  const record = value as Record<string, unknown>
+  return {
+    draftsByMatter: sanitizeUiSessionDrafts(record.draftsByMatter),
+    commandRecents: sanitizeUiSessionIdList(record.commandRecents, MAX_UI_SESSION_COMMAND_RECENTS, 64),
+    sidebarCollapsed: typeof record.sidebarCollapsed === 'boolean' ? record.sidebarCollapsed : false,
+    expandedSidebarGroups: sanitizeUiSessionIdList(record.expandedSidebarGroups, MAX_UI_SESSION_SIDEBAR_GROUPS, 128),
+  }
+}
+
+export function parseUiSessionPatch(value: unknown): Partial<UiSessionSettingsValues> | undefined {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  if (keys.length === 0) return undefined
+  const allowed = new Set(['draftsByMatter', 'commandRecents', 'sidebarCollapsed', 'expandedSidebarGroups'])
+  if (!keys.every((key) => allowed.has(key))) return undefined
+  let draftsByMatter: Readonly<Record<string, string>> | undefined
+  if (Object.hasOwn(record, 'draftsByMatter')) {
+    const raw = record.draftsByMatter
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+    const entries = Object.entries(raw as Record<string, unknown>)
+    if (entries.length > MAX_UI_SESSION_DRAFTS) return undefined
+    const cleaned: Record<string, string> = {}
+    for (const [k, v] of entries) {
+      if (k.length === 0 || k.length > MAX_UI_SESSION_DRAFT_KEY_CHARS || typeof v !== 'string' || v.length > MAX_UI_SESSION_DRAFT_CHARS) {
+        return undefined
+      }
+      if (v.length > 0) cleaned[k] = v
+    }
+    draftsByMatter = cleaned
+  }
+  let commandRecents: readonly string[] | undefined
+  if (Object.hasOwn(record, 'commandRecents')) {
+    if (!Array.isArray(record.commandRecents) || record.commandRecents.length > MAX_UI_SESSION_COMMAND_RECENTS) return undefined
+    if (!record.commandRecents.every((item) => typeof item === 'string' && item.length > 0 && item.length <= 64)) return undefined
+    commandRecents = sanitizeUiSessionIdList(record.commandRecents, MAX_UI_SESSION_COMMAND_RECENTS, 64)
+  }
+  let sidebarCollapsed: boolean | undefined
+  if (Object.hasOwn(record, 'sidebarCollapsed')) {
+    if (typeof record.sidebarCollapsed !== 'boolean') return undefined
+    sidebarCollapsed = record.sidebarCollapsed
+  }
+  let expandedSidebarGroups: readonly string[] | undefined
+  if (Object.hasOwn(record, 'expandedSidebarGroups')) {
+    if (!Array.isArray(record.expandedSidebarGroups) || record.expandedSidebarGroups.length > MAX_UI_SESSION_SIDEBAR_GROUPS) return undefined
+    if (!record.expandedSidebarGroups.every((item) => typeof item === 'string' && item.length > 0 && item.length <= 128)) return undefined
+    expandedSidebarGroups = sanitizeUiSessionIdList(record.expandedSidebarGroups, MAX_UI_SESSION_SIDEBAR_GROUPS, 128)
+  }
+  return {
+    ...(draftsByMatter === undefined ? {} : { draftsByMatter }),
+    ...(commandRecents === undefined ? {} : { commandRecents }),
+    ...(sidebarCollapsed === undefined ? {} : { sidebarCollapsed }),
+    ...(expandedSidebarGroups === undefined ? {} : { expandedSidebarGroups }),
+  }
+}
+
 /** The one closed write request behind `POST /.sage/settings`: a family name plus that family's
  *  own closed patch. The route boundary and the main-owned store share this type, so the wire
  *  and the file cannot drift apart. */
@@ -2491,6 +2598,7 @@ export type SettingsWriteRequest =
   | { readonly family: 'notifications', readonly patch: Partial<NotificationSettingsValues> }
   | { readonly family: 'accessibility', readonly patch: Partial<AccessibilitySettingsValues> }
   | { readonly family: 'tokenLimits', readonly patch: Partial<LocalTokenLimitValues> }
+  | { readonly family: 'uiSession', readonly patch: Partial<UiSessionSettingsValues> }
 
 /** Read side: per-key fallback to `null`, so a stale or hand-edited record never half-adopts. */
 export function readGeneralSettingsValues(value: unknown): GeneralSettingsValues {
@@ -2513,7 +2621,7 @@ export function readGeneralSettingsValues(value: unknown): GeneralSettingsValues
 
 /** The read families of the settings document. Writes are per-family: each family that has a
  *  closed patch parser may be saved; a POST for any other family stays a 400 at the route. */
-export const SETTINGS_FAMILIES = ['general', 'shortcuts', 'usage', 'onboarding', 'notifications', 'accessibility'] as const
+export const SETTINGS_FAMILIES = ['general', 'shortcuts', 'usage', 'onboarding', 'notifications', 'accessibility', 'uiSession'] as const
 export type SettingsFamily = (typeof SETTINGS_FAMILIES)[number]
 
 export interface SettingsFamilies {
@@ -2528,6 +2636,8 @@ export interface SettingsFamilies {
   readonly notifications: NotificationSettingsValues
   /** Wave 2 (ADR-0636): Dynamic Type scale preference. */
   readonly accessibility: AccessibilitySettingsValues
+  /** ADR-0642 (SRG-03): Cold-restart durable drafts, command recents, and sidebar fold state. */
+  readonly uiSession: UiSessionSettingsValues
 }
 
 /** The store's snapshot and the GET DTO's values half. savedAt is null until the first save. */

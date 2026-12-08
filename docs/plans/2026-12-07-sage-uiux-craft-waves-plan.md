@@ -26,8 +26,9 @@ source: human+ai
 | **UX-W3** | 窗口几何与重载持久化、单调 `readSeq` 竞态守卫、发送挂起回显、离线只读快照、`settling-stale`、乐观开关与侧栏/页面 FSM | **done** | [ADR-0638](../adr/ADR-0638.md) (`0fcd58887`) | `design:lint` + `gate:full` 63/63 + 离线/重载/并发单测 |
 | **UX-W4** | AI 信任证据分层、高风险审批二次防护、Composer 自主性/规划/派生、多行编辑、计划微调、MCP 卖家化与二级分面/侧栏解耦 | **done** | [ADR-0639](../adr/ADR-0639.md) (`700aa9992`) | `design:lint` + `gate:full` 63/63 + 信任/分面/FSM 单测 |
 | **Track 4A (D3)** | 12 份桌面样式表 669 处裸 `px` 字号全量令牌化、30 处紧行高放宽、`compact (90%)` 动态字号档与零裸 `px` 棘轮守卫 | **done** | [ADR-0640](../adr/ADR-0640.md) | `design:lint` + `gate:full` 63/63 + 零裸 px 棘轮 |
-| **Track 4B (D4)** | 历史兼容 `DARK_MODE_STYLE` 对比度调优至 WCAG AA (`>= 4.5:1`) 与 1.4.11 (`>= 3.0:1`) | **done** | [ADR-0641](../adr/ADR-0641.md) | `gate:full` 63/63 + `theme-a2` 全 5 表面色差单测 |
-| **Track 4C（外部阻塞）** | `BC-18` / `BC-19` / `BC-22`（外部业务凭据、渠道 Webhook 出口或真实计费供应商接入） | **blocked (external)** | 待外部前提就绪后立项 | 外部契约与沙箱凭据 |
+| **Track 4B (D4)** | 历史兼容 `DARK_MODE_STYLE` 对比度调优至 WCAG AA (`>= 4.5:1`) 与 1.4.11 (`>= 3.0:1`) | **done** | [ADR-0641](../adr/ADR-0641.md) (`72b670cf5`) | `gate:full` 63/63 + `theme-a2` 全 5 表面色差单测 |
+| **SRG-W1 & W2** | Stitch 2.7 四层圆角与模态对话框重设计、流式 DOM 恒常性、`uiSession` 跨冷启持久化、更新源脚本与跨境精选技能 | **done** | [ADR-0642](../adr/ADR-0642.md) · [执行票据](2026-12-08-sage-full-closure-and-stitch-redesign-tickets.md) | `design:lint` + `gate:full` 63/63 + Electron 实拍 |
+| **SRG-W3 & W4** | `0.2.5` 打包与多轮在环取证（`SRG-07..08`）及外部租户/云服务/法务解锁（`SRG-09..10`） | **pending / blocked** | 见 [全景收口规格](../specs/2026-12-08-sage-full-closure-and-stitch-redesign-spec.md) | `packaging-sage` + 外部契约签认 |
 
 ---
 

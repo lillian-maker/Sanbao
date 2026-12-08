@@ -1504,7 +1504,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       }
       return wrapStateResponseWithEtag(request, url.pathname, await handleSageServiceRequest(request, { callerBinding, providers, businessAvailability }), rootLifecycle.currentRootGeneration())
     }
-    return (await applyDesktopDocumentTextScale(serveDesktopDocument(request), request, settings.snapshot().families.accessibility.textScale)) ?? new Response(null, { status: 404 })
+    const bootSettings = settings.snapshot().families
+    return (await applyDesktopDocumentTextScale(serveDesktopDocument(request), request, bootSettings.accessibility.textScale, bootSettings.uiSession)) ?? new Response(null, { status: 404 })
   })
 
   const window = createSageWindow(framePolicy)

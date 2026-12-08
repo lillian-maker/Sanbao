@@ -295,6 +295,13 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
 
   const hasLiveStream = streamingReasoning.length > 0 || (streaming !== null && streaming !== '')
   const hasSettlingStale = !hasLiveStream && settlingStale !== null && (matterRef === undefined || settlingStale.matterRef === matterRef)
+  const activeTailTurn = turns.length > 0 ? turns[turns.length - 1] : undefined
+  const activeTailTextCount = activeTailTurn === undefined
+    ? 0
+    : activeTailTurn.parts.filter((part) => part.kind === 'text').length
+  const liveAnswerSlotKey = activeTailTurn !== undefined && activeTailTurn.endKind === null
+    ? `answer:${String(activeTailTurn.runSeq)}:${String(activeTailTurn.turn ?? 'null')}:${String(activeTailTextCount)}`
+    : `answer:live:${String(turns.length)}`
   const hasPendingSend = pendingSend !== null && (matterRef === undefined || pendingSend.matterRef === matterRef)
   const showEmptyState = turns.length === 0 && messages.length === 0 && !hasLiveStream && !hasSettlingStale && !hasPendingSend && lastTurnEnd !== 'error'
   const emptySetup = showEmptyState ? buildEmptyTemplates(agentPreset) : { expertLabel: null, templates: [] }
@@ -456,61 +463,67 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
           templates={emptySetup.templates}
           {...(onSuggest === undefined ? {} : { onSelectTemplate: (tpl) => onSuggest(tpl.prompt, false) })}
         />
-        : renderConversationNodes(nodes, buildRenderContext(true))}
-      {hasLiveStream
-        ? <div className="assistant-message streaming-message sage-chat-answer"
-          aria-label="正在生成"
-          data-stream-matter={matterRef ?? ''}
-          data-stream-phase={streamPhase}
-          data-executing={execution === 'executing' && streamPhase !== 'settling' ? 'true' : 'false'}>
-          <div className="assistant-heading">
-            {activeExpertRecord === undefined ? null : <ExpertPortrait expertId={activeExpertRecord.id} alias={activeExpertRecord.alias} fallbackUrl={activeExpertRecord.avatar} size={20} />}
-            <strong>Sage</strong>
-            {execution === 'executing' && streamPhase !== 'settling'
-              ? <span className="sage-status-dot" aria-hidden="true" />
-              : null}
-          </div>
-          {streamingReasoning.map((block, position) => <ReasoningDisclosure
-            key={block.index} block={block}
-            expanded={expandedReasoningIndices.has(block.index)}
-            onToggle={() => toggleReasoningBlock(block.index)}
-            running={execution === 'executing' && streamPhase !== 'settling' && position === streamingReasoning.length - 1} />)}
-          {streaming !== null && streaming !== ''
-            ? <div className={streamPhase === 'streaming' ? 'reply-body sage-streaming-cursor' : 'reply-body'}>
-              <MarkdownText text={streaming} verifiedUrls={verifiedToolUrls} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} />
-            </div>
-            : null}
-        </div>
-        : null}
-      {hasSettlingStale
-        ? <div className="assistant-message streaming-message sage-chat-answer"
-          aria-label="正在同步回复"
-          data-stream-matter={matterRef ?? ''}
-          data-stream-phase="settling-stale"
-          data-executing="false">
-          <div className="assistant-heading">
-            {activeExpertRecord === undefined ? null : <ExpertPortrait expertId={activeExpertRecord.id} alias={activeExpertRecord.alias} fallbackUrl={activeExpertRecord.avatar} size={20} />}
-            <strong>Sage</strong>
-            <span className="sage-tone-badge" data-tone="muted">同步中</span>
-          </div>
-          {settlingStale.reasoning.map((block) => <ReasoningDisclosure
-            key={block.index} block={block}
-            expanded={expandedReasoningIndices.has(block.index)}
-            onToggle={() => toggleReasoningBlock(block.index)}
-            running={false} />)}
-          {settlingStale.text !== ''
-            ? <div className="reply-body">
-              <MarkdownText text={settlingStale.text} verifiedUrls={verifiedToolUrls} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} />
-            </div>
-            : null}
-          <div className="settling-stale-bar" role="status" aria-live="polite">
-            <span>回复已收到，正在同步至本机记录…</span>
-            {onVerifyQueue !== undefined
-              ? <button type="button" className="text-button" onClick={onVerifyQueue}>重新同步</button>
-              : null}
-          </div>
-        </div>
-        : null}
+        : [
+          ...renderConversationNodes(nodes, buildRenderContext(true)),
+          ...(hasLiveStream
+            ? [<div key={liveAnswerSlotKey} className="sage-node-slot" data-node-kind="answer">
+              <div className="assistant-message streaming-message sage-chat-answer"
+                aria-label="正在生成"
+                data-stream-matter={matterRef ?? ''}
+                data-stream-phase={streamPhase}
+                data-executing={execution === 'executing' && streamPhase !== 'settling' ? 'true' : 'false'}>
+                <div className="assistant-heading">
+                  {activeExpertRecord === undefined ? null : <ExpertPortrait expertId={activeExpertRecord.id} alias={activeExpertRecord.alias} fallbackUrl={activeExpertRecord.avatar} size={20} />}
+                  <strong>Sage</strong>
+                  {execution === 'executing' && streamPhase !== 'settling'
+                    ? <span className="sage-status-dot" aria-hidden="true" />
+                    : null}
+                </div>
+                {streamingReasoning.map((block, position) => <ReasoningDisclosure
+                  key={block.index} block={block}
+                  expanded={expandedReasoningIndices.has(block.index)}
+                  onToggle={() => toggleReasoningBlock(block.index)}
+                  running={execution === 'executing' && streamPhase !== 'settling' && position === streamingReasoning.length - 1} />)}
+                {streaming !== null && streaming !== ''
+                  ? <div className={streamPhase === 'streaming' ? 'reply-body sage-streaming-cursor' : 'reply-body'}>
+                    <MarkdownText text={streaming} verifiedUrls={verifiedToolUrls} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} />
+                  </div>
+                  : null}
+              </div>
+            </div>]
+            : []),
+          ...(hasSettlingStale
+            ? [<div key={liveAnswerSlotKey} className="sage-node-slot" data-node-kind="answer">
+              <div className="assistant-message streaming-message sage-chat-answer"
+                aria-label="正在同步回复"
+                data-stream-matter={matterRef ?? ''}
+                data-stream-phase="settling-stale"
+                data-executing="false">
+                <div className="assistant-heading">
+                  {activeExpertRecord === undefined ? null : <ExpertPortrait expertId={activeExpertRecord.id} alias={activeExpertRecord.alias} fallbackUrl={activeExpertRecord.avatar} size={20} />}
+                  <strong>Sage</strong>
+                  <span className="sage-tone-badge" data-tone="muted">同步中</span>
+                </div>
+                {settlingStale.reasoning.map((block) => <ReasoningDisclosure
+                  key={block.index} block={block}
+                  expanded={expandedReasoningIndices.has(block.index)}
+                  onToggle={() => toggleReasoningBlock(block.index)}
+                  running={false} />)}
+                {settlingStale.text !== ''
+                  ? <div className="reply-body">
+                    <MarkdownText text={settlingStale.text} verifiedUrls={verifiedToolUrls} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} />
+                  </div>
+                  : null}
+                <div className="settling-stale-bar" role="status" aria-live="polite">
+                  <span>回复已收到，正在同步至本机记录…</span>
+                  {onVerifyQueue !== undefined
+                    ? <button type="button" className="text-button" onClick={onVerifyQueue}>重新同步</button>
+                    : null}
+                </div>
+              </div>
+            </div>]
+            : []),
+        ]}
     </div>
     <div className="conversation-tail">
       {hasPendingSend

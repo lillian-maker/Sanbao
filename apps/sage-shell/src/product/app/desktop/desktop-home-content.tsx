@@ -74,7 +74,7 @@ function KickoffPlanSections({ plan }: { readonly plan: KickoffPlan }): ReactNod
     { label: '执行计划', value: plan.executionPlan },
   ]
   return <div className="sg-kickoff-plan" aria-label="开工计划草稿">
-    <p className="page-note">以下为 AI 生成的计划草稿，确认前可编辑；交付物与责任方以下方输入为准。</p>
+    <p className="page-note">以下为 AI 生成的计划草稿（7 项预览），供确认参考；交付物与责任方可在上方直接修改。</p>
     {sections.map((section) => <div key={section.label} className="sg-kickoff-plan-row">
       <span className="sg-kickoff-plan-label">{section.label}</span>
       <span className="sg-kickoff-plan-value">{section.value}</span>

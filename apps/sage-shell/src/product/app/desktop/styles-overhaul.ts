@@ -377,12 +377,14 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--sage-divider);
 }
 .sage-desktop .settings-modal form > .settings-modal-actions {
   position: sticky;
   bottom: 0;
   padding-top: 12px;
-  border-top: 1px solid var(--sage-divider-hairline);
+  border-top: 1px solid var(--sage-divider);
   background: var(--sage-surface);
 }
 .sage-desktop .settings-models-modelid > .text-button {
@@ -526,12 +528,13 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .settings-shortcuts-send-menu button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 8px 12px; border-radius: 6px; text-align: left; font-size: var(--sage-fs-body-sm); color: var(--sage-ink); }
 .sage-desktop .settings-shortcuts-send-menu button[aria-selected="true"] { background: var(--sage-overlay); font-weight: 600; }
 .sage-desktop .settings-modal-backdrop { position: fixed; inset: 0; display: grid; place-items: center; background: color-mix(in oklab, var(--sage-surface) 72%, transparent); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
-.sage-desktop .settings-modal { min-width: 280px; max-width: 440px; display: grid; gap: 12px; padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); box-shadow: var(--sage-shadow); }
+.sage-desktop .settings-modal { min-width: 300px; max-width: 460px; display: grid; gap: 12px; padding: 24px; border: 1px solid var(--sage-border); border-radius: 14px; background: var(--sage-surface); box-shadow: var(--sage-shadow); }
 .sage-desktop .sg-dialog.settings-modal { width: auto; animation: none; }
 .sage-desktop .settings-modal-content { display: contents; }
 .sage-desktop .settings-modal h3 { margin: 0; font-size: var(--sage-fs-section); font-weight: 600; }
 .sage-desktop .settings-modal p { margin: 0; color: var(--sage-muted); font-size: var(--sage-fs-body); overflow-wrap: anywhere; }
-.sage-desktop .settings-modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.sage-desktop .settings-modal-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 12px; border-top: 1px solid var(--sage-divider); }
+.sage-desktop .settings-modal-actions > p { margin: 0 auto 0 0; font-size: var(--sage-fs-sm); color: var(--sage-muted); }
 .sage-desktop .settings-memory-group h3 { color: var(--sage-ink); font-size: var(--sage-fs-body); font-weight: 600; }
 .sage-desktop .settings-memory-content { margin: 0; font-size: var(--sage-fs-body); font-weight: 600; color: var(--sage-ink); overflow-wrap: anywhere; }
 .sage-desktop .settings-memory-actions { padding: 0; gap: 8px; }

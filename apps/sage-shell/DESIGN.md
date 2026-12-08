@@ -229,13 +229,49 @@ components:
     typography: "{typography.mono-code}"
     rounded: "{rounded.block}"
     padding: "{spacing.md}"
+  dialog-modal:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body-md}"
+    rounded: "{rounded.card}"
+    padding: "{spacing.xl}"
+  dialog-modal-dark:
+    backgroundColor: "{colors.dark-surface}"
+    textColor: "{colors.dark-ink}"
+    typography: "{typography.body-md}"
+    rounded: "{rounded.card}"
+    padding: "{spacing.xl}"
+  composer-box:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body-md}"
+    rounded: "{rounded.card}"
+    padding: "{spacing.md} {spacing.lg}"
+  chat-user-bubble:
+    backgroundColor: "{colors.sidebar}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body-md}"
+    rounded: "{rounded.card}"
+    padding: "{spacing.md} {spacing.lg}"
+  popover-menu:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body-sm}"
+    rounded: "{rounded.block}"
+    padding: "{spacing.sm}"
+  action-dock:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body-sm}"
+    rounded: "{rounded.card}"
+    padding: "{spacing.md} {spacing.lg}"
   spacer-section:
     backgroundColor: "{colors.canvas}"
     textColor: "{colors.ink}"
     padding: "{spacing.xl} {spacing.2xl}"
 ---
 
-# Sage Desktop Design System (2.6)
+# Sage Desktop Design System (2.7)
 
 ## Overview
 
@@ -263,7 +299,7 @@ Sage ships five complete triadic visual identities plus light/dark resolution (1
 
 | Style ID | 中文名 | Canvas / Ink Character | Signature Accent | Paired Font Family | Paired 53-Expert Portrait Pack | Corner Identity (`--sage-radius`) |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `fashion-editorial` (default) | 时尚 · 编辑 | Warm alabaster `#fbfaf7` / Editorial charcoal `#0e0d0c` | Brand `#d5273c` / Unread `#c8102e` + Graphite `#111111` | `Manrope` + `Noto Sans SC` | `collage` (`assets/experts/themed-avatars/collage/`) | `3px` (architectural sharp editorial) |
+| `fashion-editorial` (default) | 时尚 · 编辑 | Warm alabaster `#fbfaf7` / Editorial charcoal `#0e0d0c` | Brand `#d5273c` / Unread `#c8102e` + Graphite `#111111` | `Manrope` + `Noto Sans SC` | `collage` (`assets/experts/themed-avatars/collage/`) | `10px` (tailored architectural editorial) |
 | `sage` | 标准 · 稳重 | Crisp white `#ffffff` / Midnight navy `#0f151c` | Slate blue `#396397` / `#4a76ad` | `Manrope` + `Noto Sans SC` | `photo` (`assets/experts/themed-avatars/photo/`) | `14px` |
 | `sharp-electric` | 新锐 · 电光 | Crisp white `#ffffff` / Deep violet-black `#0b0a14` | Electric indigo `#5b3df5` + Acid lime `#c6f432` | `Space Grotesk` + `Noto Sans SC` | `iso` (`assets/experts/themed-avatars/iso/`) | `18px` |
 | `comfortable-legible` | 舒适 · 易读 | Paper white `#ffffff` / Pine-slate `#0c1416` | Deep teal `#0f5e6b` / `#2a7f8d` | `Atkinson Hyperlegible` + `Noto Sans SC` | `flat` (`assets/experts/themed-avatars/flat/`) | `12px` |
@@ -317,12 +353,18 @@ Use three distinct luminance/material layers without card-in-card borders or red
 
 ## Shapes
 
-Four discrete radius tokens: `6px` (inputs, buttons, small badges, menu items) / `10px` (nested code blocks, tool result boxes, composer chips) / `14px` (default panels, dialogs, user message bubbles) / `999px` (pills, status dots, switches).
+Four discrete radius tokens govern every surface across all five themes (`ADR-0642` eliminates legacy `3px` square-box overrides):
 
-Theme-identity card corners consume `var(--sage-radius)` (`14 / 18 / 3 / 12 / 7 px`) so switching styles visibly shifts architectural geometry across cards, composer, and buttons without breaking inner hierarchy.
+- **Tier 1 · Controls (`6px`, `{rounded.control}`)**: Text inputs, selects, textareas, primary/secondary/ghost buttons, icon buttons, dialog close buttons, compact inline badges.
+- **Tier 2 · Floating Menus, Popovers & Nested Blocks (`10px`, `{rounded.block}`)**: Context menus (`.small-menu`, `.usage-menu`, `.composer-slash-menu`, `.model-selector-menu`, `.composer-advanced-popover`, `.ws-card-menu`, `.sg-popover`), chat L1/L2 trace cards, code blocks, markdown table wrappers, reasoning disclosures, and the tactile `.send-button`.
+- **Tier 3 · Elevated Dialogs, Composer & User Bubbles (`14px`, `{rounded.card}`)**: All modal, confirmation, and inline dialogs (`.sg-dialog`, `.settings-modal`, `.knowledge-dialog`, `.automation-dialog`, `.search-dialog`, `.mcp-form`, `.mcp-discard`, `.sg-kickoff-card`, `.usage-card[role="dialog"]`), `.sage-side-chat-drawer`, `.sage-action-dock`, `.small-menu.account-menu`, `.sg-account-menu`, main chat `.composer`, and user turn bubbles (`.sage-chat-user-bubble`, `.user-message > span`).
+- **Tier 4 · Semantic Pills & Chips (`999px`, `{rounded.pill}`)**: Context entry chips (`.composer-entry`), prompt suggestion chips, scroll-to-bottom pill, steer button, citation chips, status badges, facet chips, and switches.
+
+Theme-identity resting card corners consume `var(--sage-radius)` (`10px` `fashion-editorial` / `14px` `sage` / `18px` `sharp-electric` / `12px` `comfortable-legible` / `7px` `minimal-focus`), while elevated modal dialogs, main composer boxes, user chat bubbles (`14px`), floating menus (`10px`), and semantic pills (`999px`) preserve invariant architectural roundness across every theme.
 
 ## Components
 
+- **Modal & Confirmation Dialog Anatomy (`ADR-0642`)**: Every modal and confirmation dialog (`.sg-dialog`, `.settings-modal`, `.knowledge-dialog`, `.automation-dialog`, `.mcp-form`, `.sg-confirm-dialog`, `.sg-kickoff-card`) uses `14px` rounded corners, `24px` outer padding, `1px solid var(--sage-border)` framing, atmospheric shadow (`--sage-shadow`), a structured header row (`padding-bottom: 12px; border-bottom: 1px solid var(--sage-divider-hairline)`), an `overscroll-behavior: contain` body, and a grounded right-aligned action footer (`padding-top: 12px; border-top: 1px solid var(--sage-divider-hairline)`) over a frosted optical-centered backdrop (`padding-bottom: 6vh`).
 - **Action Hierarchy**: Maximum **one** solid primary button (`--sage-primary` / `--sage-primary-text`) per header/card section; secondary actions use outlined `--sage-surface` or quiet `.text-button` with unambiguous spacing (`gap: 8px`).
 - **Action Dock & Trust Calibration (Wave 4 / ADR-0639)**: Urgent approvals, clarifications, estimate reviews, delivery acceptance, and quota pauses live inside `.sage-action-dock` with tone-matched `3px` left rule (`danger` / `warning` / `brand`), explicit textual risk badge (`risk.badgeLabel`) alongside queue counter (`第 1 / N 项`), visible `<Checkbox>` grant scopes, automatic focus entry on activation, synchronous `inFlightRef` double-click protection, and 2-step arming + visual action separation (`.control-actions--high-risk`) for `high`-risk operations. When tool results carry observed URLs, `CiteStrip` explicitly separates `已核验` (`data-cite-trust="verified"`) from `模型外链` (`data-cite-trust="unverified"`). Composer surfaces a first-class Plan toggle, resolved `resolveExpertToolPolicy` autonomy tier badge, fork-with-summary exit on locked experts, adaptive multiline message editing, inline plan step tuning, seller-readable MCP disclosures, secondary facet filters with unified clear-all across Tasks/Knowledge/Deliverables, and decoupled sidebar workspace fold chevrons.
 - **Controls, Icons & Pickers**: Multi-option filters use underline tabs (`.page-tabs`) with full roving `handleTablistKeyDown` keyboard support or connected segments (`.sg-segmented`). Every UI glyph uses `<Icon>` SVG assets with size-compensated stroke weight (`12px: 2.0` / `14px: 1.75` / `16px: 1.6` / `>=18px: 1.5`) so small icons never look hair-thin next to text.
@@ -344,7 +386,7 @@ Theme-identity card corners consume `var(--sage-radius)` (`14 / 18 / 3 / 12 / 7 
 - **Purposeful Deceleration & Native CSS Springs (D5)**: Unified `var(--sage-motion)` (`160ms cubic-bezier(0.22, 1, 0.36, 1)`) for opacity/color fades paired with calibrated native Chromium `linear()` springs (`240ms` dialog/popover/drawer entrance, `180ms` tactile press & switch knobs) and `@starting-style` + `allow-discrete` interruptible transitions. Never import runtime animation libraries or use `transition: all`.
 - **Touch Tolerance & Progressive Rendering**: Interactive controls declare `touch-action: manipulation`; compact `<= 28px` icon/chip buttons expand effective hit-slop (`inset: -6px` via `::before`) to `>= 36px`, `@media (pointer: coarse)` raises targets to `44px`, narrow (`<= 760px`) tab/stage strips apply `scroll-snap-type: x proximity`, task rows use `content-visibility: auto`, tool tables preview the first 50 rows with full CSV export, and long markdown replies keep O(1) block-memoized streaming even with global `[1]..[N]` citations.
 - **Zero-Idle-Frame Invariant (`sage-idle-render`)**: ZERO infinite CSS animations or autonomous `requestAnimationFrame` loops may run while idle (`productFrames <= 2` over 60s). Streaming pulse/blink stays gated strictly on `[data-executing="true"]`.
-- **Hysteresis, Persistence & Continuity (Wave 3 / ADR-0638)**: Scroll anchoring uses dual thresholds (`48px` engage / `120px` release) with rAF-throttled scroll checks; sidebar hovercards use enter (`350ms`) + exit (`180ms`) hysteresis and `role="tooltip"`; page navigation preserves per-page scroll position; main persists window geometry atomically (`window-state.v1`, `0600`) with multi-display `workArea` clamping while reload-safe drafts and rail collapse states ride `session-window-bag` (zero `localStorage`); active sends surface an immediate `.pending-send-echo` status bubble, background outages retain readable transcripts in `stale-offline` read-only mode with automatic reconnect sync, >4s settling delays preserve streamed replies in `settling-stale` with an inline resync control, low-risk local toggles expose `data-pending="true"` optimistic feedback with refusal rollback, sidebar menus/modals obey a single mutually-exclusive `SidebarOverlay` FSM, and React `DesktopErrorBoundary` protects the renderer root.
+- **Hysteresis, Persistence & Continuity (Wave 3 / ADR-0638 + Closure / ADR-0642)**: Scroll anchoring uses dual thresholds (`48px` engage / `120px` release) with rAF-throttled scroll checks; sidebar hovercards use enter (`350ms`) + exit (`180ms`) hysteresis and `role="tooltip"`; page navigation preserves per-page scroll position; main persists window geometry atomically (`window-state.v1`, `0600`) with multi-display `workArea` clamping while per-matter unsent drafts, command recents, and sidebar fold state persist across both renderer reloads (`session-window-bag`) and full app cold restarts (`sage.settings.v1` `uiSession` family, zero `localStorage`); live streaming replies mount inside a deterministic `t{N}:answer` `.sage-node-slot` so settling into durable history reconciles DOM nodes in place without losing text selection; active sends surface an immediate `.pending-send-echo` status bubble, background outages retain readable transcripts in `stale-offline` read-only mode with automatic reconnect sync, >4s settling delays preserve streamed replies in `settling-stale` with an inline resync control, low-risk local toggles expose `data-pending="true"` optimistic feedback with refusal rollback, sidebar menus/modals obey a single mutually-exclusive `SidebarOverlay` FSM, and React `DesktopErrorBoundary` protects the renderer root.
 - **Reduced Motion**: `@media (prefers-reduced-motion: reduce)` collapses transitions, animations, and smooth scrolling immediately.
 
 ## Voice & Content Strategy
@@ -358,7 +400,7 @@ Theme-identity card corners consume `var(--sage-radius)` (`14 / 18 / 3 / 12 / 7 
 Authoritative specs, historical ADRs, Stitch design-system exports, and runtime gates remain linked from their single owners:
 
 - Baseline architecture & gate table: [docs/architecture.md](../../docs/architecture.md), [ADR-0491](../../docs/adr/ADR-0491.md), [ADR-0542](../../docs/adr/ADR-0542.md), [ADR-0587](../../docs/adr/ADR-0587.md), [ADR-0589](../../docs/adr/ADR-0589.md).
-- Static, session, Wave 1–4 & Track 4 craft specifications: [static surface spec](../../docs/specs/2026-12-01-static-shell-uiux-mece-upgrade-spec.md), [desktop reuse spec](../../docs/specs/2026-11-26-billing-accounts-desktop-reuse-spec.md), [Figma alignment ADR-0631](../../docs/adr/ADR-0631.md), [Wave 1 ADR-0635](../../docs/adr/ADR-0635.md), [Wave 2 ADR-0636](../../docs/adr/ADR-0636.md), [Wave 2.5 ADR-0637](../../docs/adr/ADR-0637.md), [Wave 3 ADR-0638](../../docs/adr/ADR-0638.md), [Wave 4 ADR-0639](../../docs/adr/ADR-0639.md), [Track 4A ADR-0640](../../docs/adr/ADR-0640.md), [Track 4B ADR-0641](../../docs/adr/ADR-0641.md), [UI/UX Waves Roadmap](../../docs/plans/2026-12-07-sage-uiux-craft-waves-plan.md), [Stitch design assets](../../assets/stitch-design-system/README.md).
+- Static, session, Wave 1–4, Track 4 & Full-Closure craft specifications: [static surface spec](../../docs/specs/2026-12-01-static-shell-uiux-mece-upgrade-spec.md), [desktop reuse spec](../../docs/specs/2026-11-26-billing-accounts-desktop-reuse-spec.md), [full closure & Stitch redesign spec](../../docs/specs/2026-12-08-sage-full-closure-and-stitch-redesign-spec.md), [Figma alignment ADR-0631](../../docs/adr/ADR-0631.md), [Wave 1 ADR-0635](../../docs/adr/ADR-0635.md), [Wave 2 ADR-0636](../../docs/adr/ADR-0636.md), [Wave 2.5 ADR-0637](../../docs/adr/ADR-0637.md), [Wave 3 ADR-0638](../../docs/adr/ADR-0638.md), [Wave 4 ADR-0639](../../docs/adr/ADR-0639.md), [Track 4A ADR-0640](../../docs/adr/ADR-0640.md), [Track 4B ADR-0641](../../docs/adr/ADR-0641.md), [Full Closure & Stitch Dialog Redesign ADR-0642](../../docs/adr/ADR-0642.md), [UI/UX Waves Roadmap](../../docs/plans/2026-12-07-sage-uiux-craft-waves-plan.md), [Full Closure Execution Tickets](../../docs/plans/2026-12-08-sage-full-closure-and-stitch-redesign-tickets.md), [Stitch design assets](../../assets/stitch-design-system/README.md).
 - Automated lint script: run `pnpm run design:lint` (wraps `npx --yes @google/design.md@0.4.0 lint apps/sage-shell/DESIGN.md`; kept outside offline `pnpm run gate` so local CI stays network-independent).
 - Asset & bundle budget lineage: [ADR-0544](../../docs/adr/ADR-0544.md), [ADR-0545](../../docs/adr/ADR-0545.md), [ADR-0592](../../docs/adr/ADR-0592.md), [ADR-0599](../../docs/adr/ADR-0599.md), [ADR-0608](../../docs/adr/ADR-0608.md).
 - Guardrail suites: `test/theme-tokens.spec.ts`, `test/style-matrix.spec.ts`, `test/theme-a2.spec.ts`, `test/product-app/desktop-design-scale.spec.ts`, `test/product-app/desktop-design-md-sync.spec.ts`, `test/product-app/desktop-static-surface-scale.spec.ts`, `test/product-app/desktop-copy-voice.spec.ts`, `test/product-app/desktop-orphan-classes.spec.ts`.

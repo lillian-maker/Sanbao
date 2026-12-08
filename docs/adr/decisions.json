@@ -25276,6 +25276,38 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0642",
+      "title": "ADR-0642 · 全景审计收口、Stitch 2.7 四层圆角与模态对话框重设计、流式 DOM 恒常性、跨冷启 uiSession 持久化与更新源闭环",
+      "status": "accepted（2026-12-08）",
+      "date": "2026-12-08",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "升级 DESIGN.md 至 v2.7 并同步 Stitch V2 画布资产；将 FASHION_EDITORIAL.radius 提升为 10px，确立跨全主题恒定的 6/10/14/999px 四层结构圆角（模态弹窗、主输入框、用户气泡与审批坞统一 14px，菜单 10px，胶囊 999px）及模态框头/底分隔解剖结构。",
+          "constraints": [
+            "所有桌面样式表严守 RADIUS_SCALE (6/10/14/999px)、零裸 px 字号与零裸色值",
+            "严禁将任何 Stitch/模型/渠道密钥写入仓库文件"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "将流式回复装入确定性 t{N}:answer .sage-node-slot 实现落盘原地 DOM 调和；在 sage.settings.v1 新增有界 uiSession 族持久化事项草稿、最近命令与侧栏折叠态，复用 /.sage/settings 实现跨冷启动恢复。",
+          "constraints": [
+            "保持 EXPECTED_ROUTES = 99 零新增路由与渲染端零 localStorage",
+            "旧版不含 uiSession 的 settings.v1 必须无损可读并回退默认空值"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "新建自动化在无协作流程时默认切 instruction 模式并校准首页开工卡草案文案；新增 packaging-sage/release-update-feed.sh 串联公证 .zip 与 latest-mac.json 生成；将 4 项跨境核心试点技能并入 CURATED_MARKET_SKILLS。",
+          "constraints": [
+            "更新源脚本对未公证回执或非 HTTPS/含凭据 URL 必须 fail-closed 拒绝",
+            "精选技能入库不得改动签名层 runtimeDescriptorDigest"
+          ]
+        }
+      ]
     }
   ]
 }

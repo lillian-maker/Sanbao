@@ -69,7 +69,8 @@ export function AutomationForm({ onClose, playbooks, initialName, initialInstruc
 }): ReactNode {
   const seedName = editingDefinition?.name ?? initialName ?? ''
   const seedInstruction = editingDefinition === undefined ? (initialInstruction ?? '') : ''
-  const seedContentMode: 'playbook' | 'instruction' = seedInstruction.trim() !== '' ? 'instruction' : 'playbook'
+  const noPlaybooksAvailable = editingDefinition === undefined && playbooks !== undefined && playbooks.length === 0
+  const seedContentMode: 'playbook' | 'instruction' = (seedInstruction.trim() !== '' || noPlaybooksAvailable) ? 'instruction' : 'playbook'
   const seedPlaybookRef = editingDefinition?.playbookRef ?? ''
   const seedSchedule = editingDefinition?.schedule
   const seedScheduleKind: AutomationSchedule['kind'] = seedSchedule?.kind ?? 'manual'
