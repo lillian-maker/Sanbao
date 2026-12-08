@@ -5,6 +5,8 @@ import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../../../experts/expert
 import { SKILL_DISPLAY_TITLES } from '../../../experts/skill-display-titles.js'
 import { isMgtAdvisoryRef } from '../../../experts/mgt-advisory.js'
 import { MarkdownText, normalizeCiteUrl } from '../../markdown.js'
+import { StoreRunCard } from '../extensions/store-run-card.js'
+import { storeWorkflowMarkerOf } from '../extensions/store-run-client.js'
 import type { DesktopAcceptance, DesktopArtifacts, DesktopReviews } from '../client/client.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { ExpertPortrait } from '../ui/expert-avatar.js'
@@ -311,11 +313,13 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     (item) => item.id.toLowerCase() === activePresetKey || EXPERT_PRESET_BUNDLES[item.id]?.presetId === activePresetKey,
   )
 
-  const renderUser = (node: Extract<ConversationNode, { kind: 'user' }>): ReactNode => {
+  const renderUser = (node: Extract<ConversationNode, { kind: 'user' }>, allowActions: boolean): ReactNode => {
     const flags = node.flatIndex !== undefined
       ? userFlagProps(node.flatIndex)
       : userFlagPropsForRef(node.requestId)
-    return <UserMessageItem
+    // A Store workflow message carries its own quote/run card; older folded turns stay read-only.
+    const workflow = allowActions ? storeWorkflowMarkerOf(node.text) : null
+    const message = <UserMessageItem
       text={node.text}
       messageRef={node.requestId}
       initialRecord={node.requestId !== null ? (sessionEdits?.find((r) => r.messageRef === node.requestId) ?? null) : null}
@@ -323,6 +327,9 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
       {...(onSideChatChanged === undefined ? {} : { onChanged: onSideChatChanged })}
       {...flags}
     />
+    if (workflow === null) return message
+    return <>{message}<StoreRunCard flowKey={`${matterRef ?? 'none'}|${node.requestId ?? node.text}`} workflow={workflow}
+      {...(onOpenExternal === undefined ? {} : { onOpenExternal })} /></>
   }
 
   const renderAnswer = (node: Extract<ConversationNode, { kind: 'answer' }>, allowActions: boolean): ReactNode => {
@@ -377,7 +384,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
   const buildRenderContext = (allowActions: boolean) => {
     const deliverableContract = deriveDeliverableContractFromArtifacts(artifacts)
     return {
-    renderUser,
+    renderUser: (node: Extract<ConversationNode, { kind: 'user' }>) => renderUser(node, allowActions),
     renderAnswer: (node: Extract<ConversationNode, { kind: 'answer' }>) => renderAnswer(node, allowActions),
     renderDeliveryAcceptance: () => <DeliveryAcceptanceCard
       {...(artifacts === undefined ? {} : { artifacts })}
